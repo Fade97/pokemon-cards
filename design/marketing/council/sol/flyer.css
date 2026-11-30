@@ -20,7 +20,7 @@ body {
   --bleed: 3mm;
   --gutter: 6.5mm;
   --masthead: 14mm;
-  --hero-height: 91mm;
+  --hero-height: 89.5mm;
   margin: 0;
   font-family: Schibsted, sans-serif;
   color: var(--ink);
@@ -100,6 +100,7 @@ p, h1, h2, ol { margin: 0; }
 .viewfinder i:nth-child(4) { bottom: 0; right: 0; border-width: 0 var(--stroke) var(--stroke) 0; }
 
 .hero h1,
+.sub,
 .description,
 .offline,
 .terms {
@@ -117,11 +118,19 @@ p, h1, h2, ol { margin: 0; }
   text-transform: uppercase;
 }
 
-.hero h1 span, .description span, .conditions span, .conditions strong { display: block; }
+.hero h1 span, .sub span, .description span { display: block; }
 .hero h1 span:last-child { color: var(--red); }
 
+.sub {
+  top: 46.6mm;
+  font-size: 5.5mm;
+  font-weight: 850;
+  letter-spacing: -.025em;
+  line-height: 1.02;
+}
+
 .description {
-  top: 49.8mm;
+  top: 60.4mm;
   font-size: 3.25mm;
   font-weight: 750;
   letter-spacing: -.022em;
@@ -136,10 +145,10 @@ p, h1, h2, ol { margin: 0; }
   line-height: 1.28;
 }
 
-.offline { top: 65.9mm; }
-.terms { top: 77.8mm; }
+.offline { top: 70.6mm; }
+.terms { top: 79.6mm; }
 
-.join { position: absolute; inset: 95.4mm var(--gutter) 5mm; }
+.join { position: absolute; inset: 92.6mm var(--gutter) 5mm; }
 
 .join h2 {
   font-size: 5.45mm;
@@ -175,9 +184,16 @@ p, h1, h2, ol { margin: 0; }
 
 .qr img { display: block; width: 100%; height: auto; }
 
+.tap, .appshot { display: none; }
+
+.commit, .account { position: absolute; left: 0; width: 57mm; }
+.commit { top: 7.2mm; font-size: 3.9mm; font-weight: 850; line-height: 1.08; letter-spacing: -.02em; }
+.account { top: 16.4mm; font-size: 2.9mm; line-height: 1.25; letter-spacing: -.015em; }
+
 .steps {
   position: absolute;
-  top: 8.5mm;
+  top: 24.6mm;
+  width: 57mm;
   padding: 0;
   list-style: none;
   counter-reset: step;
@@ -200,22 +216,12 @@ p, h1, h2, ol { margin: 0; }
   color: #a62b18;
 }
 
-.conditions {
-  position: absolute;
-  top: 26mm;
-  font-size: 3.08mm;
-  line-height: 1.32;
-  letter-spacing: -.018em;
-}
-
-.conditions strong { font-weight: 850; }
-
 .disclaimer {
   position: absolute;
   inset: auto 0 0;
   border-top: .27mm solid var(--ink);
-  padding-top: 1.85mm;
-  font-size: 2.54mm;
+  padding-top: 1.6mm;
+  font-size: 2.82mm;
   letter-spacing: -.025em;
   line-height: 1.14;
 }
@@ -226,7 +232,7 @@ p, h1, h2, ol { margin: 0; }
   --bleed: 0px;
   --gutter: 67px;
   --masthead: 142px;
-  --hero-height: 1126px;
+  --hero-height: 1040px;
 }
 
 .phone .brand { font-size: 69px; }
@@ -243,26 +249,25 @@ p, h1, h2, ol { margin: 0; }
   --stroke: 9px;
 }
 
-.phone .description { top: 599px; font-size: 39px; }
-.phone .offline { top: 803px; font-size: 33px; }
-.phone .terms { top: 936px; font-size: 33px; }
-.phone .join { top: 1180px; bottom: 53px; }
+.phone .sub { top: 488px; font-size: 56px; }
+.phone .description { top: 630px; font-size: 39px; }
+.phone .offline { top: 760px; font-size: 33px; }
+.phone .terms { top: 880px; font-size: 33px; }
+.phone .join { top: 1090px; bottom: 53px; }
 .phone .join h2 { font-size: 69px; }
 
-.phone .join-url {
-  top: 95px;
-  left: 0;
-  width: auto;
-  font-size: 48px;
-  text-align: left;
-  text-decoration-thickness: 4px;
-  text-underline-offset: 7px;
-}
-
-.phone .qr { top: 97px; width: 282px; padding: 34px; }
-.phone .steps { top: 193px; font-size: 35px; }
+/* Chat: nobody can scan a code on their own screen, so the card points to the link in the message and shows the
+   app where the QR code was. */
+.phone .join-url, .phone .qr { display: none; }
+.phone .tap { display: block; position: absolute; top: 92px; left: 0; right: 0; font-size: 54px; font-weight: 900;
+  line-height: 1.08; letter-spacing: -.02em; color: #c23a22; }
+.phone .tap span { display: block; color: var(--ink); text-decoration: underline #bb2918 6px; text-underline-offset: 10px; }
+.phone .commit { top: 250px; width: 640px; font-size: 44px; }
+.phone .account { top: 364px; width: 640px; font-size: 32px; }
+.phone .appshot { display: block; position: absolute; right: 0; top: 250px; width: 230px; border-radius: 18px;
+  border: 3px solid var(--ink); }
+.phone .steps { top: 500px; width: auto; font-size: 35px; }
 .phone .steps li { grid-template-columns: 43px 1fr; min-height: 58px; }
-.phone .conditions { top: 402px; font-size: 34px; }
 
 .phone .disclaimer {
   border-top-width: 3px;

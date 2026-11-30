@@ -17,5 +17,11 @@ every PNG. Don't hand a flyer out before #260 (the `/test` page) is live.
 Changes after delivery: Gemini's strip showed slots 01–04 as taken, which claimed testers that don't exist yet; now
 only 01 is marked as „yours“. Opus and Gemini use the app's Schibsted Grotesk from `android/` instead of a copy.
 
+`sol/` was then picked for the counter and chat (with `variants/e-zettel` for pinboards) and changed after three
+review rounds: „Pokémon-Karten offline scannen.“ under the headline, „Cardmarket-Preise online.“ (prices need the
+internet), „12+ Android-Tester gesucht“ (Google needs at least 12, not exactly 12), „14 Tage am Stück im Test
+bleiben.“ and the account line before the steps, and a join card without QR code that says „Tippe auf den Link in der
+Nachricht: foilark.app/test“ and shows the app scanning a card (`../assets/scan-phone-crop.jpg`).
+
 Fonts in `gemini/assets/fonts/`: Bricolage Grotesque and JetBrains Mono, both SIL Open Font License 1.1 (texts next
 to them).

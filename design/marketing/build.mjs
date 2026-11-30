@@ -2,7 +2,9 @@
 // share files in out/<name>/.
 //   node design/marketing/build.mjs [<name>]
 // Needs playwright-core and a Chromium; by default both come from the marketing-images skill
-// (MARKETING_IMAGES=<skill dir> to point elsewhere, CHROME_PATH for another Chromium).
+// (MARKETING_IMAGES=<skill dir> to point elsewhere, CHROME_PATH for another Chromium), and a Python with pymupdf
+// for the TrimBox of the bleed PDF (FOILARK_PYTHON, default ~/VorlagenWerk24/.venv/bin/python).
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const skill = process.env.MARKETING_IMAGES || join(homedir(), '.claude/skills/marketing-images');
 const { chromium } = await import(pathToFileURL(join(skill, 'node_modules/playwright-core/index.mjs')).href);
 const { findChromium } = await import(pathToFileURL(join(skill, 'scripts/chromium.mjs')).href);
+const python = process.env.FOILARK_PYTHON || join(homedir(), 'VorlagenWerk24/.venv/bin/python');
 
 const variants = readdirSync(join(here, 'variants')).filter((f) => f.endsWith('.html')).sort()
   .map((f) => [f.replace(/\.html$/, ''), readFileSync(join(here, 'variants', f), 'utf8').replace(/<!--[\s\S]*?-->\s*/, '')]);
@@ -43,6 +46,15 @@ for (const [variant, flyer] of variants) {
     await tab.goto(pathToFileURL(file).href);
     await tab.evaluate(() => document.fonts.ready);
     await tab.waitForLoadState('networkidle');
+    if (name === 'flyer-a6' || name === 'join-card') {
+      // Warn about text that runs past the bottom of the trimmed flyer (layouts are tuned by eye).
+      const spill = await tab.evaluate(() => {
+        const sheet = document.querySelector('.sheet').getBoundingClientRect();
+        return [...document.querySelectorAll('.sheet *')].filter((el) => el.childElementCount === 0 && el.textContent.trim()
+          && el.getBoundingClientRect().bottom > sheet.bottom + 1).map((el) => el.textContent.trim().slice(0, 40));
+      });
+      if (spill.length) console.warn(`  ${variant}/${name}: below the edge:`, spill.join(' | '));
+    }
     if (name === 'join-card') {
       await tab.locator('.sheet').screenshot({ path: join(out, 'join-card-1080x1920.png') });
     } else if (name === 'flyer-a6') {
@@ -51,6 +63,10 @@ for (const [variant, flyer] of variants) {
       await tab.setViewportSize({ width: 540, height: 960 });
     } else {
       await tab.pdf({ path: join(out, `${name}.pdf`), preferCSSPageSize: true, printBackground: true });
+      if (name === 'flyer-a6-bleed') {
+        const job = spawnSync(python, [join(here, 'trimbox.py'), join(out, `${name}.pdf`)], { stdio: 'inherit' });
+        if (job.status !== 0) console.warn(`  ${variant}: no TrimBox set (${python} with pymupdf needed)`);
+      }
     }
   }
   console.log('wrote', variant);

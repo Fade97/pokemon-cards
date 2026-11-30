@@ -1,0 +1,101 @@
+/* Variant J "Rave": black, liquid chrome, Unbounded at full width, acid green as the only flat colour. The
+   headline sits behind the chrome, the line-up is centred like a festival bill. */
+@font-face { font-family: "Unbounded"; src: url("../assets/fonts/Unbounded.ttf"); font-weight: 200 900; }
+
+.v-rave {
+  --acid: #c6ff1a;
+  --mist: #b9b4c9;
+  position: relative;
+  width: 100cqw;
+  height: 100cqh;
+  padding: 5cqw 5cqw 3.6cqw;
+  background: #000;
+  color: #fff;
+  font-family: "Unbounded", sans-serif;
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.v-rave > * { flex-shrink: 0; }
+.chrome {
+  position: absolute;
+  z-index: 1;
+  left: 14cqw;
+  top: 10cqw;
+  width: 72cqw;
+  height: auto;
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(#000 0 60%, transparent 84%);
+  mask-image: linear-gradient(#000 0 60%, transparent 84%);
+  transform: rotate(-8deg);
+}
+
+header { position: relative; z-index: 0; }
+.presents { display: flex; justify-content: space-between; font-size: 2.2cqw; font-weight: 500; letter-spacing: 0.14em; color: var(--mist); }
+h1 {
+  margin-top: 2cqw;
+  font-size: 16.4cqw;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  transform: scaleY(1.45);
+  transform-origin: top left;
+  margin-left: -0.8cqw;
+}
+.run { margin-bottom: 2cqw; font-size: 2.3cqw; font-weight: 500; letter-spacing: 0.12em; color: var(--acid); }
+
+.lineup { position: relative; z-index: 2; margin-top: auto; text-align: center; }
+.l1 { font-size: 4.5cqw; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; }
+.l1 i { font-style: normal; font-weight: 300; font-size: 0.7em; text-transform: lowercase; color: var(--acid); }
+.l2 { margin-top: 1.2cqw; font-size: 3.1cqw; font-weight: 600; letter-spacing: 0.02em; }
+.l3 { margin-top: 1cqw; font-size: 2.3cqw; font-weight: 400; letter-spacing: 0.14em; color: var(--mist); text-transform: none; }
+
+.free {
+  position: absolute;
+  z-index: 3;
+  right: 4cqw;
+  top: 52cqw;
+  width: 21cqw;
+  height: 21cqw;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--acid);
+  color: #000;
+  font-size: 3.6cqw;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: -0.02em;
+  transform: rotate(12deg);
+}
+
+.guest {
+  position: relative;
+  z-index: 2;
+  margin-top: 4cqw;
+  display: flex;
+  align-items: center;
+  gap: 3.4cqw;
+  padding-top: 3cqw;
+  border-top: 0.35cqw solid var(--acid);
+}
+.guest .qr { width: 23cqw; height: 23cqw; flex: none; padding: 1.4cqw; background: #fff; }
+.gl { font-size: 3.4cqw; font-weight: 800; letter-spacing: -0.01em; }
+.gl b { color: var(--acid); font-weight: 800; }
+.guest ol { margin: 1.2cqw 0 0 3.8cqw; font-size: 2.35cqw; font-weight: 400; line-height: 1.4; text-transform: none; }
+.url { margin-top: 0.8cqw; font-size: 3.2cqw; font-weight: 700; text-transform: none; color: var(--acid); }
+
+footer { position: relative; z-index: 2; margin-top: 2.4cqw; font-family: "Schibsted Grotesk", sans-serif; font-size: 2cqw;
+  line-height: 1.35; color: var(--mist); text-transform: none; }
+
+.bleed .page { background: #000; }
+
+/* Join card: a bigger sculpture and more air. */
+.story .chrome { left: 6cqw; top: 14cqw; width: 90cqw; }
+.story h1 { font-size: 16.4cqw; }
+.story .v-rave { padding-top: 7cqw; }
+.story .l1 { font-size: 5cqw; }
+.story .free { top: 80cqw; }
+.story .guest .qr { width: 27cqw; height: 27cqw; }

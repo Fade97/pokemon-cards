@@ -1,0 +1,180 @@
+/* Variant E "Abreißzettel": squared school paper (5 mm Karo), black marker headline, blue ballpoint text, a
+   taped-on photo of the app scanning a card, and five tear-off tabs. The note is its own size container, so the
+   join card can show it smaller on a cork board while the print flyer fills the sheet. Inside the note, 1cqw is
+   1% of its content box (0.924 mm on the A6), not of the sheet. */
+@font-face { font-family: "Permanent Marker"; src: url("../assets/fonts/PermanentMarker-Regular.ttf"); }
+@font-face { font-family: "Caveat"; src: url("../assets/fonts/Caveat.ttf"); font-weight: 400 700; }
+
+.v-zettel {
+  --paper: #fcfcf7;
+  --karo: #c9d6e3;
+  --pen: #1f3a8a;
+  --marker: #1c1c1c;
+  --red: #d22b3c;
+  position: relative;
+  width: 100cqw;
+  height: 100cqh;
+  font-family: "Caveat", cursive;
+  color: var(--pen);
+}
+.cork, .pin, .tap, .postit { display: none; }
+
+.note {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  padding: 6cqw 6cqw 0;
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--karo) 0.12cqw, transparent 0.12cqw),
+    linear-gradient(90deg, var(--karo) 0.12cqw, transparent 0.12cqw);
+  background-size: 4.762cqw 4.762cqw;
+  background-position: -0.6cqw 2.2cqw;
+}
+
+/* The app, as a print taped to the note. */
+.photo {
+  position: absolute;
+  z-index: 1;
+  right: 5cqw;
+  top: 4cqw;
+  width: 31cqw;
+  padding: 1.3cqw 1.3cqw 3.2cqw;
+  background: #fff;
+  box-shadow: 0 0.4cqw 1.2cqw rgba(20, 30, 60, 0.28);
+  transform: rotate(4deg);
+}
+.photo img { display: block; width: 100%; height: auto; }
+.photo::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2.2cqw;
+  width: 15cqw;
+  height: 4.6cqw;
+  margin-left: -7.5cqw;
+  background: rgba(240, 228, 190, 0.82);
+  transform: rotate(-5deg);
+  box-shadow: 0 0.2cqw 0.4cqw rgba(0, 0, 0, 0.12);
+}
+
+h1 {
+  font-family: "Permanent Marker", cursive;
+  font-weight: 400;
+  font-size: 12.6cqw;
+  line-height: 0.95;
+  color: var(--marker);
+  transform: rotate(-3deg);
+  transform-origin: left top;
+  margin-left: -0.5cqw;
+}
+.underline { display: block; width: 52cqw; height: 4.4cqw; margin: -0.6cqw 0 1cqw 1.6cqw; transform: rotate(-2deg); }
+.underline path { fill: none; stroke: var(--red); stroke-width: 3.2; stroke-linecap: round; }
+.what { font-family: "Permanent Marker", cursive; font-size: 5cqw; line-height: 1.05; color: var(--red); transform: rotate(-1.5deg);
+  transform-origin: left top; }
+
+.hi, .need { font-size: 5.6cqw; line-height: 1.02; font-weight: 600; }
+.hi { margin-top: 2cqw; }
+.need { margin-top: 1.4cqw; }
+u { text-decoration: underline wavy var(--red) 0.35cqw; text-underline-offset: 0.9cqw; }
+b { font-weight: 700; color: var(--red); }
+
+.acct { margin-top: 1.2cqw; font-size: 4.6cqw; font-weight: 700; line-height: 1; color: var(--red); }
+
+/* QR codes keep a white quiet zone of four modules (the code is 25 modules wide). */
+.row { display: flex; align-items: center; gap: 3.6cqw; margin-top: 1.6cqw; }
+.row .qr { flex: none; display: block; width: 31cqw; height: 31cqw; padding: 3.75cqw; background: #fff;
+  border: 0.5cqw solid var(--marker); border-radius: 1cqw; transform: rotate(-2deg); }
+.steps { list-style: none; counter-reset: s; display: grid; gap: 0.9cqw; font-size: 4.8cqw; font-weight: 700; line-height: 1; }
+.steps li { counter-increment: s; padding-left: 4cqw; text-indent: -4cqw; }
+.steps li::before { content: counter(s) ". "; color: var(--red); }
+.steps li.stay, .steps li.cue { counter-increment: none; text-indent: 0; padding-left: 0; color: var(--red); }
+.steps li.stay::before, .steps li.cue::before { content: none; }
+.steps li.cue { font-family: "Permanent Marker", cursive; font-size: 0.8em; }
+
+.legal { margin-top: 1.8cqw; font-family: "Schibsted Grotesk", sans-serif; font-size: 2.2cqw; line-height: 1.3; font-weight: 500;
+  color: #46507a; }
+
+.tear { position: absolute; left: 0; right: 0; bottom: 27.4cqw; padding-left: 4cqw; font-size: 3.5cqw; font-weight: 700;
+  color: var(--marker); }
+.tabs {
+  list-style: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 27cqw;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-top: 0.35cqw dashed #7d8597;
+}
+/* Under the URL about 3.5 mm stay empty, so a cutting shift of up to 3 mm never touches it. */
+.tabs li { display: flex; flex-direction: column; align-items: center; gap: 0.6cqw; padding-top: 1.2cqw;
+  border-left: 0.3cqw dashed #7d8597; }
+.tabs li:first-child { border-left: 0; }
+.tabs img { width: 15cqw; height: 15cqw; background: #fff; padding: 1.82cqw; }
+.tabs span { font-size: 3.3cqw; font-weight: 700; line-height: 0.95; text-align: center; }
+
+/* Print: the paper and its grid run into the bleed; the tabs stop at the trim. */
+.bleed .page {
+  background-color: #fcfcf7;
+  background-image: linear-gradient(#c9d6e3 0.13mm, transparent 0.13mm), linear-gradient(90deg, #c9d6e3 0.13mm, transparent 0.13mm);
+  background-size: 5mm 5mm;
+  background-position: 2.4mm 5.3mm;
+}
+
+/* Join card: the note hangs on a cork board, held by a pin. No QR code and no tabs: in a chat, people tap the
+   link in the message. */
+.story .cork { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story .note {
+  inset: auto;
+  left: 7cqw;
+  top: 10cqw;
+  width: 86cqw;
+  height: 124cqw;
+  transform: rotate(-1.6deg);
+  box-shadow: 0 1.2cqw 1.6cqw rgba(60, 30, 5, 0.35), 0 4cqw 9cqw rgba(60, 30, 5, 0.3);
+}
+.story .pin {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  left: 47cqw;
+  top: 1.4cqw;
+  width: 7cqw;
+  height: 7cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a8a, #d22b3c 45%, #8f1222 100%);
+  box-shadow: 1.2cqw 1.8cqw 1.6cqw rgba(0, 0, 0, 0.35);
+}
+.story .row .qr, .story .steps li.cue, .story .tear, .story .tabs { display: none; }
+.story .photo { width: 29cqw; top: 3cqw; }
+.story .hi { margin-top: 4cqw; }
+.story .hi, .story .need { font-size: 6.2cqw; }
+.story .steps { font-size: 5.8cqw; }
+.story .legal { font-size: 2.6cqw; }
+.story .tap {
+  display: block;
+  margin-top: 5cqw;
+  font-family: "Permanent Marker", cursive;
+  font-size: 6.6cqw;
+  line-height: 1.1;
+  color: var(--marker);
+}
+.story .tap span { display: inline-block; margin-top: 1cqw; color: var(--red); border-bottom: 0.6cqw solid var(--red); }
+.story .postit {
+  display: block;
+  position: absolute;
+  right: 6cqw;
+  top: 131cqw;
+  width: 36cqw;
+  padding: 3.4cqw 3cqw;
+  background: linear-gradient(170deg, #fff59a, #ffe95c);
+  box-shadow: 0 1.4cqw 2.4cqw rgba(60, 30, 5, 0.35);
+  transform: rotate(4deg);
+  font-family: "Permanent Marker", cursive;
+  font-size: 5.6cqw;
+  line-height: 1.05;
+  color: var(--marker);
+  text-align: center;
+}
+.story .postit b { color: var(--red); font-weight: 400; }
