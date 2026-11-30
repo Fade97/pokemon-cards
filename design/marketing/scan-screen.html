@@ -2,8 +2,11 @@
 <!-- The live scan screen at 1080 × 2400, rebuilt for marketing from the debug-build capture
      design/screenshots/pearl-98/light-03-live-hold-still.png: that capture is the page background, so the status
      bar and the lower half (hint, session row, navigation) are the real app; the camera preview, which showed the emulator's virtual scene, is
-     replaced by a photo of an art-free card, and the overlays (chips, card outline, buttons) are redrawn at the
-     same place and size. Rendered by scan-screen.mjs into assets/ui-screen-scan.png. -->
+     replaced by the card on the mat (scan_photo.py), and the overlays (chips, card outline, buttons) are redrawn at
+     the same place and size. With the art-free card it says "Hold still". With a real card (REAL_CARDS=1, body class
+     "added") it shows the moment the card is added: the result box and hint pill of ScanScreen.kt (scan_card_line,
+     scan_hint_added, camera.done for the outline) and in the tray the latest scan (LatestScan: thumbnail, number,
+     name, scan_added) and "1 added this session". Rendered by scan-screen.mjs. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -23,8 +26,33 @@
   .live i { width: 20px; height: 20px; border-radius: 50%; background: #4fd07a; }
   .hold { left: 50%; transform: translateX(-50%); top: 222px; height: 88px; padding: 0 44px; background: #666;
     border: 3px solid #7d7d7d; font-size: 38px; }
+  .added .hold, body:not(.added) .result, body:not(.added) .latest, body:not(.added) .count { display: none; }
+  body:not(.added) .quad { border-color: rgba(255, 255, 255, 0.75); border-width: 5px; }
+  /* Camera colours (ExtraColors.kt): scrim 75 % black, faint 40 % white, content #E8EEEF, muted #A7B4B8, done #3DDC84.
+     Sizes are dp × 2.625 (420 dpi). */
+  .result { position: absolute; left: 50%; transform: translateX(-50%); top: 196px; display: flex; flex-direction: column;
+    align-items: center; gap: 22px; }
+  .result .box { max-width: 840px; padding: 21px 42px 26px; background: rgba(0, 0, 0, 0.75); border: 3px solid rgba(255, 255, 255, 0.4);
+    border-radius: 37px; text-align: center; color: #e8eeef; }
+  .result .no { font-size: 118px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+  .result .no span { color: #a7b4b8; font-weight: 500; }
+  .result .line { font-size: 37px; line-height: 1.3; }
+  .result .pill { display: flex; align-items: center; gap: 21px; padding: 21px 42px; background: rgba(0, 0, 0, 0.75);
+    border: 3px solid rgba(255, 255, 255, 0.4); border-radius: 37px; color: #e8eeef; font-size: 37px; line-height: 1.2;
+    white-space: nowrap; }
+  .result .pill i { width: 21px; height: 21px; border-radius: 50%; background: #3ddc84; }
+  /* Tray: the latest scan in the place of the first-run text, then the session count. */
+  .latest { position: absolute; left: 53px; top: 1706px; width: 973px; height: 226px; display: flex; gap: 42px;
+    padding: 34px 42px; background: #eef1f3; border-radius: 42px; color: #26353c; }
+  .latest img { width: 126px; height: 176px; object-fit: contain; }
+  .latest .no { font-size: 74px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+  .latest .no span { color: #5e6a72; font-weight: 500; }
+  .latest .name { margin-top: 10px; font-size: 37px; font-weight: 600; }
+  .latest .what { margin-top: 6px; font-size: 32px; color: #5e6a72; }
+  .count { position: absolute; left: 40px; top: 1990px; width: 560px; height: 80px; display: flex; align-items: center;
+    padding-left: 14px; background: #fafbfc; color: #26353c; font-size: 42px; font-weight: 500; }
   .guide { position: absolute; border: 5px dashed rgba(255, 255, 255, 0.92); }
-  .quad { position: absolute; border: 5px solid rgba(255, 255, 255, 0.75); }
+  .quad { position: absolute; border: 6px solid #3ddc84; }
   .buttons { position: absolute; left: 0; right: 0; top: 1518px; display: flex; justify-content: center; gap: 24px; }
   .buttons span { height: 122px; display: flex; align-items: center; gap: 26px; padding: 0 52px; border-radius: 999px;
     background: rgba(20, 24, 20, 0.62); border: 3px solid rgba(20, 24, 20, 0.85); color: #fff; font-size: 38px;
@@ -36,8 +64,15 @@
   <div class="preview"><img id="photo" src="assets/source/scan-preview.png" alt=""></div>
   <p class="chip live"><i></i>Live · on device</p>
   <p class="chip hold">Hold still</p>
+  <div class="result">
+    <div class="box"><p class="no">025<span>/165</span></p><p class="line">Pikachu, 151, German</p></div>
+    <p class="pill"><i></i>Added. Take the next card.</p>
+  </div>
   <div class="guide" id="guide"></div>
   <div class="quad" id="quad"></div>
   <div class="buttons"><span><b>||</b>Pause</span><span>Light</span><span>Lab</span></div>
+  <div class="latest"><img id="thumb" src="" alt=""><div><p class="no">025<span>/165</span></p><p class="name">Pikachu</p>
+    <p class="what">Added: 151, German</p></div></div>
+  <p class="count">1 added this session</p>
 </body>
 </html>

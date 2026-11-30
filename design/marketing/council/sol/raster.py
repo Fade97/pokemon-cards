@@ -1,5 +1,6 @@
 """Screen the photo and normalize the print PDF to the exact physical dimensions."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -10,10 +11,16 @@ import pymupdf
 
 ROOT = Path(__file__).resolve().parent
 POINTS_PER_MM = 72 / 25.4
+# REAL_CARDS=1 (see ../../scan_photo.py): the photo with real cards from the gitignored local/ folder, output there too.
+REAL = os.environ.get("REAL_CARDS") == "1"
+LOCAL = ROOT.parent.parent / "local"
+PHOTO = LOCAL / "sol-card-photo.png" if REAL else ROOT / "card-photo.png"
+SCREENED = LOCAL / "sol-card-screened.png" if REAL else ROOT / "card-screened.png"
+OUT = LOCAL / "out/sol" if REAL else ROOT / "out"
 
 
 def screen_photo():
-    source = Image.open(ROOT / "card-photo.png").convert("L")
+    source = Image.open(PHOTO).convert("L")
     light = np.asarray(ImageOps.autocontrast(source, cutoff=(7, 0.5))) / 255
     height, width = light.shape
     y, x = np.ogrid[:height, :width]
@@ -27,7 +34,7 @@ def screen_photo():
     coverage *= np.clip((light - 0.026) * 16, 0, 1)
     screened = Image.new("RGBA", source.size, "#faf2df")
     screened.putalpha(Image.fromarray(np.uint8(coverage * 255)))
-    screened.save(ROOT / "card-screened.png")
+    screened.save(SCREENED)
 
 
 def export_print():
@@ -41,8 +48,8 @@ def export_print():
         page.set_trimbox(trim)
         target.set_metadata({"title": "Foilark · Karte vor die Linse"})
         target.xref_set_key(target.pdf_catalog(), "Lang", "(de)")
-        target.save(ROOT / "out/flyer-a6-bleed.pdf", deflate=True, garbage=4)
-        page.get_pixmap(dpi=300, clip=trim).save(ROOT / "out/flyer-a6.png")
+        target.save(OUT / "flyer-a6-bleed.pdf", deflate=True, garbage=4)
+        page.get_pixmap(dpi=300, clip=trim).save(OUT / "flyer-a6.png")
 
 
 if __name__ == "__main__":

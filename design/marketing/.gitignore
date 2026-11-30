@@ -1,1 +1,4 @@
 .*.html
+# Flyers with real card art (REAL_CARDS=1, real_cards.py): TPC artwork, kept out of this public repo.
+local/
+__pycache__/

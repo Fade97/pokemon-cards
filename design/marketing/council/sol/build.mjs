@@ -19,17 +19,26 @@ function raster(step) {
   if (job.status !== 0) throw new Error(`Raster step failed: ${step}`);
 }
 
+// REAL_CARDS=1: the pictures with real cards from the gitignored local/ folder (../../scan_photo.py), output to
+// local/out/sol, so TPC's artwork never lands in the public repo.
+const real = process.env.REAL_CARDS === "1";
+const out = real ? join(root, "../../local/out/sol") : join(root, "out");
+
 async function loadPage(page, format, viewport) {
   await page.setViewportSize(viewport);
   await page.goto(new URL(`flyer.html?format=${format}`, import.meta.url).href);
-  await page.evaluate(async () => {
+  await page.evaluate(async (real) => {
+    if (real) {
+      document.querySelector(".photo").src = "../../local/sol-card-screened.png";
+      document.querySelector(".appshot").src = "../../local/scan-phone-crop.jpg";
+    }
     await document.fonts.ready;
     if (!document.fonts.check("800 40px Schibsted")) throw new Error("Flyer font did not load");
     await Promise.all(Array.from(document.images, (img) => img.decode()));
-  });
+  }, real);
 }
 
-await mkdir(join(root, "out"), { recursive: true });
+await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: chromePath, args: ["--no-sandbox"] });
 try {
   raster("screen");
@@ -43,7 +52,7 @@ try {
   raster("print");
 
   await loadPage(page, "phone", { width: 1080, height: 1920 });
-  await page.screenshot({ path: join(root, "out/join-card-1080x1920.png") });
+  await page.screenshot({ path: join(out, "join-card-1080x1920.png") });
 } finally {
   await browser.close();
   await rm(join(root, ".browser-print.pdf"), { force: true });

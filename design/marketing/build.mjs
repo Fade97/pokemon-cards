@@ -1,6 +1,8 @@
 // Renders every flyer variant (variants/<name>.html + variants/<name>.css on top of base.css) into print and
 // share files in out/<name>/.
 //   node design/marketing/build.mjs [<name>]
+//   REAL_CARDS=1 node design/marketing/build.mjs e-zettel   # with the real-card photo from local/, into local/out/
+// Real cards are TPC's artwork: their pictures and flyers stay in the gitignored local/ folder (scan_photo.py).
 // Needs playwright-core and a Chromium; by default both come from the marketing-images skill
 // (MARKETING_IMAGES=<skill dir> to point elsewhere, CHROME_PATH for another Chromium), and a Python with pymupdf
 // for the TrimBox of the bleed PDF (FOILARK_PYTHON, default ~/VorlagenWerk24/.venv/bin/python).
@@ -16,8 +18,10 @@ const { chromium } = await import(pathToFileURL(join(skill, 'node_modules/playwr
 const { findChromium } = await import(pathToFileURL(join(skill, 'scripts/chromium.mjs')).href);
 const python = process.env.FOILARK_PYTHON || join(homedir(), 'VorlagenWerk24/.venv/bin/python');
 
+const real = process.env.REAL_CARDS === '1';
 const variants = readdirSync(join(here, 'variants')).filter((f) => f.endsWith('.html')).sort()
-  .map((f) => [f.replace(/\.html$/, ''), readFileSync(join(here, 'variants', f), 'utf8').replace(/<!--[\s\S]*?-->\s*/, '')]);
+  .map((f) => [f.replace(/\.html$/, ''), readFileSync(join(here, 'variants', f), 'utf8').replace(/<!--[\s\S]*?-->\s*/, '')])
+  .map(([name, html]) => [name, real ? html.replace(/assets\/(scan-photo\.jpg|scan-phone-crop\.jpg)/g, 'local/$1') : html]);
 const page = (variant, bodyClass, body, size) => `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="variants/${variant}.css"><style>@page { size: ${size}; margin: 0 }</style></head>
 <body class="${bodyClass}">${body}</body></html>`;
@@ -38,7 +42,7 @@ const tab = await ctx.newPage();
 
 for (const [variant, flyer] of variants) {
   if (only && variant !== only) continue;
-  const out = join(here, 'out', variant);
+  const out = join(here, real ? 'local/out' : 'out', variant);
   mkdirSync(out, { recursive: true });
   for (const [name, html] of Object.entries(docsFor(variant, flyer))) {
     const file = join(here, `.${name}.html`);

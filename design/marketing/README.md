@@ -51,7 +51,7 @@ Generated on 2026-11-27, no Pokémon characters, card designs, Poké Balls, bird
 | `wild/pixel-shop.png`, `wild/pixel-phone.png` (magenta keyed out) | Antigravity (Gemini), 2026-11-30 | H |
 | `wild/press-photo.png` (`assets/press-photo.jpg`, labelled „Symbolbild (KI-generiert)“ on the flyer) | Codex, 2026-11-30 | I |
 | `wild/rave-chrome.png` (`assets/rave-chrome.jpg`) | Codex, 2026-11-30 | J |
-| `scan-scene-green.png` (phone over a card, green screen) | Codex, 2026-11-30 | E, council/sol join card |
+| `scan-scene.png` (phone with a green screen over a magenta card), `blank-card.png` (art-free card) | Codex, 2026-11-30 | E, council/sol join card |
 
 The other candidates are on Vulcan in `~/data/pokemon-cards-data/marketing/flyer-gen-2026-11-27/`, prompts in
 the `prompts.md` there.
@@ -61,11 +61,26 @@ green screen with `compose_screen.py`: A the set 151 grid (`ui-screen-set.png`),
 (`ui-screen-copy.png`), D the trade binder (`ui-screen-binder.png`). Swap them for release-build screenshots once
 they exist. Type is Schibsted Grotesk from the app, colours are the Pearl tokens (ADR 0014).
 
-`assets/scan-phone.png` shows the app scanning a card: `scan-screen.html` rebuilds the live scan screen from the
-capture `design/screenshots/pearl-98/light-03-live-hold-still.png` (the emulator's virtual camera scene is replaced
-by the card from the photo, `assets/source/scan-preview.png`), `scan-screen.mjs` renders it to
-`assets/ui-screen-scan.png`, and `compose_screen.py` puts it into the phone. `scan-photo.jpg` (box 150,110–1010,1300)
-and `scan-phone-crop.jpg` (400,120–860,860) are crops of it. Swap the screen for a real capture from the phone once there is one.
+`assets/scan-phone.png` shows Foilark scanning a card. `scan_photo.py` builds it from the generated scene
+`assets/source/scan-scene.png` (Codex; the phone screen is chroma green, the card on the mat flat magenta): it puts a
+card on the mat and into the camera preview, renders the scan screen with `scan-screen.mjs` (`scan-screen.html`
+rebuilds the live screen from the capture `design/screenshots/pearl-98/light-03-live-hold-still.png`), puts it into
+the phone with `compose_screen.py` and crops `scan-photo.jpg` (e-zettel) and `scan-phone-crop.jpg` (council/sol).
+Swap the screen for a real capture from the phone once there is one.
+
+**Real cards stay local.** In the repo the card is art-free (`assets/source/blank-card.png`) and the phone says
+„Hold still“. For printing, Fabian decided on real cards (play-launch.md §3, exception for these flyers): Pikachu
+025/165 from 151 (German) on the mat and in the camera, the phone showing it just added (result box, „Added. Take
+the next card.“, the latest scan in the tray, „1 added this session“, all with the app's strings and colours), and
+real cards in Sol's hero photo. The scans are TPC's artwork and this repo is public, so `REAL_CARDS=1` fetches them
+from the TCGdex CDN (or a local copy via `FOILARK_REF`) and writes every picture and flyer with them to the
+gitignored `local/` folder:
+
+```bash
+REAL_CARDS=1 python scan_photo.py                 # local/scan-phone.png, crops, Sol's hero
+REAL_CARDS=1 node build.mjs e-zettel              # local/out/e-zettel/
+REAL_CARDS=1 node council/sol/build.mjs           # local/out/sol/
+```
 
 E–J bring their own type from Google Fonts, all in `assets/fonts/` with their licence texts: Permanent Marker and
 Arimo (Apache 2.0), Caveat, Comic Neue, Bangers, Press Start 2P, Anton, PT Serif, UnifrakturMaguntia and Unbounded
@@ -79,8 +94,7 @@ cd design/marketing
 python compose_screen.py assets/source/hero-phone-green.png assets/ui-screen-set.png assets/hero-phone.png
 python compose_screen.py assets/source/scan-green.png assets/ui-screen-copy.png assets/scan.png
 python compose_screen.py assets/source/tilt-green.png assets/ui-screen-binder.png assets/tilt.png
-node scan-screen.mjs
-python compose_screen.py assets/source/scan-scene-green.png assets/ui-screen-scan.png assets/scan-phone.png
+python scan_photo.py      # the scanning photo, art-free card (REAL_CARDS=1 for the real one, see above)
 
 ffmpeg -i assets/source/wild/pixel-phone.png -vf "colorkey=0xFF00FF:0.32:0.08,crop=640:900:190:40" assets/pixel-phone.png
 
