@@ -1,0 +1,95 @@
+/* Variant H "Arcade": black CRT screen, Press Start 2P, neon teal / magenta / yellow, a stepped pixel shadow on
+   the logo, and scan lines over everything. Fine print stays in Schibsted so it can be read. */
+@font-face { font-family: "Press Start 2P"; src: url("../assets/fonts/PressStart2P-Regular.ttf"); }
+
+.v-arcade {
+  --bg: #07060d;
+  --teal: #35f2d6;
+  --pink: #ff3fd8;
+  --yellow: #ffe14a;
+  --dim: #8f8aa8;
+  position: relative;
+  width: 100cqw;
+  height: 100cqh;
+  padding: 0 5.5cqw 3.6cqw;
+  background: var(--bg);
+  color: #fff;
+  font-family: "Press Start 2P", monospace;
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shop {
+  position: absolute;
+  left: calc(-1 * var(--bleed));
+  top: calc(-1 * var(--bleed));
+  width: calc(100cqw + 2 * var(--bleed));
+  height: calc(52cqw + var(--bleed));
+  object-fit: cover;
+  object-position: 50% 30%;
+  image-rendering: pixelated;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 100%);
+  mask-image: linear-gradient(#000 55%, transparent 100%);
+}
+
+header { position: relative; margin-top: 33cqw; text-align: center; }
+h1 {
+  font-size: 11.4cqw;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--yellow);
+  text-shadow: 0.6cqw 0.6cqw 0 var(--pink), 1.2cqw 1.2cqw 0 #6b1fb8, 1.8cqw 1.8cqw 0 #1b0b3a;
+}
+.tag { margin-top: 3cqw; font-size: 2.35cqw; line-height: 1.5; color: var(--teal); text-transform: none; }
+
+.scores { margin-top: 3.6cqw; border: 0.6cqw solid var(--teal); padding: 2cqw 2.6cqw 2.2cqw;
+  box-shadow: 0 0 2.4cqw rgba(53, 242, 214, 0.35), inset 0 0 2cqw rgba(53, 242, 214, 0.18); }
+.head { display: flex; justify-content: space-between; font-size: 2.3cqw; color: var(--pink); }
+.blink { color: var(--yellow); }
+.scores ol { list-style: none; margin-top: 2cqw; display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, auto);
+  column-gap: 6cqw; row-gap: 1.25cqw; font-size: 2.6cqw; }
+.scores li { color: var(--dim); white-space: nowrap; }
+.scores li b { font-weight: 400; color: var(--teal); margin-right: 1.6cqw; }
+.scores li.you { color: #fff; }
+.scores li.you i { font-style: normal; color: var(--yellow); }
+
+.start { position: relative; display: flex; align-items: center; gap: 3.4cqw; margin-top: 4.4cqw; }
+.qrbox { position: relative; z-index: 2; flex: none; text-align: center; }
+.qr { display: block; width: 25cqw; height: 25cqw; padding: 1.4cqw; background: #fff;
+  box-shadow: 0.8cqw 0.8cqw 0 var(--pink); }
+.qrbox p { margin-top: 2cqw; font-size: 2.2cqw; color: var(--yellow); }
+.levels { list-style: none; display: grid; gap: 1.5cqw; font-size: 2.1cqw; line-height: 1.35; text-transform: none; }
+.levels b { display: block; font-weight: 400; color: var(--pink); text-transform: uppercase; font-size: 1.9cqw; }
+.levels .boss b { color: var(--yellow); }
+.sprite { position: absolute; right: -3cqw; top: -10cqw; width: 19cqw; height: auto; image-rendering: pixelated;
+  transform: rotate(8deg); filter: drop-shadow(0 0 1.6cqw rgba(53, 242, 214, 0.5)); }
+
+footer { margin-top: auto; }
+.free { display: flex; justify-content: space-between; align-items: baseline; font-size: 2.5cqw; color: var(--teal); text-transform: none; }
+.free span { color: var(--yellow); text-transform: uppercase; }
+.fine { margin-top: 1.8cqw; font-family: "Schibsted Grotesk", sans-serif; text-transform: none; font-size: 2.05cqw;
+  line-height: 1.35; color: var(--dim); }
+
+/* CRT: scan lines and a vignette. */
+.crt {
+  position: absolute;
+  inset: calc(-1 * var(--bleed));
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 0.45cqw, rgba(0, 0, 0, 0.22) 0.45cqw 0.7cqw),
+    radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+.bleed .page { background: #07060d; }
+
+/* Join card: taller, so a bigger shop, logo and table. */
+.story .shop { height: 74cqw; }
+.story header { margin-top: 52cqw; }
+.story h1 { font-size: 12.6cqw; }
+.story .tag { font-size: 2.4cqw; }
+.story .scores { margin-top: 6cqw; }
+.story .scores ol { font-size: 2.9cqw; row-gap: 1.9cqw; }
+.story .start { margin-top: 6cqw; }
+.story .qr { width: 29cqw; height: 29cqw; }
+.story .levels { font-size: 2.35cqw; }
