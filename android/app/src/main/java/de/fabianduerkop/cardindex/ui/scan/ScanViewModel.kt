@@ -10,6 +10,8 @@ import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.fabianduerkop.cardindex.data.appContainer
+import de.fabianduerkop.cardindex.data.analytics.PROP_LANGUAGE
+import de.fabianduerkop.cardindex.data.analytics.UsageEvent
 import de.fabianduerkop.cardindex.data.collections.Milestone
 import de.fabianduerkop.cardindex.data.db.CardIndexDatabase
 import de.fabianduerkop.cardindex.data.db.CollectionEntity
@@ -158,6 +160,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val packs = application.appContainer.packs
     private val prices = application.appContainer.prices
+    private val usageStats = application.appContainer.usageStats
     private val settings = application.appContainer.settings
 
     /** Chosen languages still on their way while none is installed (first run), for the no-languages message. */
@@ -388,6 +391,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 runCatching { scans.addHit(card, scanTarget.uuid, sessionId) }
                     .onSuccess { hit ->
                         val id = hit.copyId
+                        usageStats.capture(UsageEvent.CARD_ADDED, mapOf(PROP_LANGUAGE to card.lang))
                         // An auto-added card counts as confirmed (issue #14); Undo below withdraws it again.
                         val contribution = runCatching { contributions.contribute(card.cardId, card.lang, jpeg(result.crop)) }
                             .onFailure { Log.e(TAG, "queueing the contribution failed", it) }
@@ -430,6 +434,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                         reviewQueue.enqueue(jpeg(result.crop), result.reranked, result.reading, reason, checkVariant)
                     }
                         .onSuccess { itemId ->
+                            usageStats.capture(UsageEvent.SCAN_TO_REVIEW, mapOf(PROP_LANGUAGE to card.lang))
                             _tray.update { it.record(LastScan.Queued(card, reason, itemId)) }
                             markIntroSeen()
                         }

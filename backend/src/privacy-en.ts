@@ -10,8 +10,9 @@ export const privacyEn: PrivacyText = {
   updated: "Last updated:",
   body: (c) => `
 <p>This policy explains which personal data the Android app <strong>${c.app}</strong> (“the app”) and its server
-process, why, and what rights you have. The short version: the app has no account, no ads and no analytics of its
-own. Your collection stays on your phone. Pictures leave the phone only if you turn on “Contribute my scans”.</p>
+process, why, and what rights you have. The short version: the app has no account and no ads. Your collection stays
+on your phone. Pictures leave the phone only if you turn on “Contribute my scans”, and usage statistics are sent only
+if you turn them on (section 7).</p>
 
 <h2>1. Who is responsible</h2>
 <p>Controller under the EU General Data Protection Regulation (GDPR):</p>
@@ -96,7 +97,7 @@ pictures (the model weights and the reference index), not the pictures. The lega
 GDPR. Consent under 16 needs a parent or guardian (Art. 8 GDPR); the app asks you to confirm that you are 16 or older,
 or that a parent or guardian agreed.</p>
 <h3>Recipients</h3>
-<p>The pictures are stored privately with our hosting provider Cloudflare (section 7) and used only by us, on our own
+<p>The pictures are stored privately with our hosting provider Cloudflare (section 8) and used only by us, on our own
 computers, for training and testing. Before a picture is used we look at it: a rejected picture (no card, the wrong
 card, more than the card visible) is deleted, and we keep only the record without the picture, as after a
 withdrawal.</p>
@@ -119,7 +120,32 @@ uninstall it.</li>
 </ul>
 
 
-<h2>7. Hosting: Cloudflare</h2>
+<h2>7. Usage statistics (optional)</h2>
+<p>Usage statistics are <strong>off</strong> until you turn on <strong>Settings → Share usage statistics</strong> and
+agree on the screen that follows. Before that the app does not set up the statistics library and stores nothing for it
+on your phone.</p>
+<h3>What is sent</h3>
+<p>A few events: the app was installed, updated, opened or closed; a scanned card was added or went to Review; a
+language was added; a collection was made. Each event carries a random ID the app creates when you turn statistics on,
+the time, a session ID, the app version, the phone manufacturer and model, the Android version and the phone’s language,
+and for scans and languages the card language (for example “de”). <strong>Not sent:</strong> which cards you own or
+scan, prices, collection names, pictures, location, contacts, an account, the screen or what you type.</p>
+<h3>Purpose and legal basis</h3>
+<p>To see which features are used, how often a scan needs Review and which languages matter, so we know what to improve.
+Legal basis is your consent (Art. 6(1)(a) GDPR, and § 25(1) TDDDG for storing the ID on your phone). If you are under
+16, a parent or guardian has to agree (Art. 8 GDPR).</p>
+<h3>Recipient</h3>
+<p>PostHog Inc., 2261 Market St. #4008, San Francisco, CA 94114, USA, processes the events on our behalf under a data
+processing agreement (Art. 28 GDPR) and stores them in its EU cloud (Frankfurt, Germany). We set PostHog to discard
+the IP address and not to derive a location from it. No person profiles are created. PostHog is a US company and is
+certified under the EU-U.S. Data Privacy Framework (Art. 45 GDPR); its data processing agreement also contains the EU
+standard contractual clauses (Art. 46 GDPR).</p>
+<h3>Withdrawal and retention</h3>
+<p>Turn the switch off at any time. The app then stops sending at once and deletes the random ID and any events not
+sent yet from your phone (Art. 7(3) GDPR). Without the ID we cannot tell which events were yours. Events are kept for at
+most 12 months and then deleted.</p>
+
+<h2>8. Hosting: Cloudflare</h2>
 <p>Our server runs on Cloudflare Workers, with storage in Cloudflare R2 and D1. The provider is Cloudflare, Inc.,
 101 Townsend St., San Francisco, CA 94107, USA. Cloudflare processes the data described in sections 3 and 6 on our
 behalf under a data processing agreement (Art. 28 GDPR). Cloudflare runs a worldwide network, so data may be
@@ -127,18 +153,18 @@ processed outside the EU, including in the USA. Cloudflare is certified under th
 (adequacy decision, Art. 45 GDPR), and its data processing agreement also contains the EU standard contractual
 clauses (Art. 46 GDPR).</p>
 
-<h2>8. Google Play and links</h2>
+<h2>9. Google Play and links</h2>
 <ul>
 <li>When you install the app from Google Play, Google processes data about the download and, if you allow it, crash
 and performance data (Android vitals) under its own responsibility. We see only aggregated statistics.</li>
 <li>Links to Cardmarket and TCGplayer, and to this page, open in your browser. Those sites are responsible for what they process.</li>
 </ul>
 
-<h2>9. What we don’t do</h2>
+<h2>10. What we don’t do</h2>
 <p>No advertising, no selling of data, no profiling, no tracking across apps or websites, no automated decisions with
 legal effect (Art. 22 GDPR). All connections of the app use HTTPS.</p>
 
-<h2>10. Your rights</h2>
+<h2>11. Your rights</h2>
 <p>Under the GDPR you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of
 processing (Art. 18), data portability (Art. 20) and to withdraw a consent at any time with effect for the future
 (Art. 7(3)).</p>
@@ -148,7 +174,7 @@ object at any time on grounds relating to your particular situation.</p>
 knows which pictures are yours (section 6). You can also complain to a data protection supervisory authority, in
 particular in the EU country where you live or work (Art. 77 GDPR).</p>
 
-<h2>11. Changes</h2>
+<h2>12. Changes</h2>
 <p>We update this policy when the app or the server changes what they do with data, for example before accounts or
 sync are introduced. The date at the top shows the current version. If a change needs your consent, the app asks for
 it again.</p>

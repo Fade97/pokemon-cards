@@ -71,6 +71,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenConsent: () -> Unit = {},
     onOpenContributions: () -> Unit = {},
+    onOpenUsageStatsConsent: () -> Unit = {},
     onOpenDesignGallery: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = containerViewModelFactory { container, _ -> SettingsViewModel(container) }),
@@ -150,6 +151,17 @@ fun SettingsScreen(
                     onCheckedChange = { on -> if (on) onOpenConsent() else viewModel.stopContributing() },
                 )
                 SecondaryButton(stringResource(R.string.contribute_mine), onClick = onOpenContributions)
+            }
+            // Opt-in usage statistics (#263): only in builds with a PostHog project token, on only via consent.
+            if (viewModel.usageStatsAvailable) {
+                SettingsSection(stringResource(R.string.stats_section)) {
+                    SwitchRow(
+                        title = stringResource(R.string.stats_toggle),
+                        hint = stringResource(R.string.stats_toggle_hint),
+                        checked = state.usageStats,
+                        onCheckedChange = { on -> if (on) onOpenUsageStatsConsent() else viewModel.stopUsageStats() },
+                    )
+                }
             }
             SettingsSection(stringResource(R.string.settings_backup)) {
                 SettingsHint(stringResource(R.string.settings_backup_hint))
