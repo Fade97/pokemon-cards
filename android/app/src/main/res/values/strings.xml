@@ -540,6 +540,14 @@
     <string name="contribute_age_confirm">I am 16 or older, or a parent or guardian agreed.</string>
     <string name="contribute_agree">I agree, contribute</string>
     <string name="contribute_decline">Not now</string>
+    <!-- Opt-in usage statistics (#263, ADR 0017) -->
+    <string name="stats_section">Usage statistics</string>
+    <string name="stats_toggle">Share usage statistics</string>
+    <string name="stats_toggle_hint">Off by default. When on, the app reports a few events, such as a card added or a language installed, so we can see what works and what to improve. No card ids, no collection, no pictures.</string>
+    <string name="stats_consent_title">Usage statistics</string>
+    <string name="stats_consent_body">When you turn this on, the app sends a few events to PostHog (servers in the EU), which processes them for us: the app was installed, updated, opened or closed; a scanned card was added or went to Review; a language was added; a collection was made. Each event carries a random id this app creates, the app version, the phone model, the Android version and the phone\'s language, and for scans and languages the card language (for example \"de\").\n\nNever sent: which cards you own or scan, prices, collection names, pictures, your location, contacts or any account. There is no recording of the screen and no advertising.\n\nThe statistics help us see which features are used, how often a scan needs Review and which languages matter. Turning this off stops sending right away and deletes the random id and any events not sent yet from your phone. A new id is made if you turn it on again.</string>
+    <string name="stats_consent_version">Consent text version %1$s</string>
+    <string name="stats_agree">I agree, share statistics</string>
     <string name="contribute_withdraw_hint">Withdrawing deletes a picture from the server, so it is not used for training any more. Models trained before keep what they learned from it.</string>
     <string name="contribute_none">No contributions yet.</string>
     <string name="contribute_withdraw">Withdraw</string>

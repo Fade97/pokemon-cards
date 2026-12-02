@@ -46,6 +46,7 @@ import de.fabianduerkop.cardindex.ui.scan.ScanScreen
 import de.fabianduerkop.cardindex.ui.search.searchGraph
 import de.fabianduerkop.cardindex.ui.settings.LicensesScreen
 import de.fabianduerkop.cardindex.ui.settings.SettingsScreen
+import de.fabianduerkop.cardindex.ui.settings.UsageStatsConsentScreen
 
 /**
  * App shell: bottom navigation with the four top-level destinations. Edge-to-edge: the outer scaffold pads for the
@@ -143,12 +144,14 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
                     SettingsScreen(
                         onOpenConsent = { navController.navigate(CONSENT_ROUTE) },
                         onOpenContributions = { navController.navigate(CONTRIBUTIONS_ROUTE) },
+                        onOpenUsageStatsConsent = { navController.navigate(USAGE_STATS_CONSENT_ROUTE) },
                         onOpenDesignGallery = { navController.navigate(DESIGN_ROUTE) },
                         onOpenLicenses = { navController.navigate(LICENSES_ROUTE) },
                     )
                 }
                 composable(CONSENT_ROUTE) { ContributionConsentScreen(onBack = { navController.popBackStack() }) }
                 composable(CONTRIBUTIONS_ROUTE) { ContributionsScreen(onBack = { navController.popBackStack() }) }
+                composable(USAGE_STATS_CONSENT_ROUTE) { UsageStatsConsentScreen(onBack = { navController.popBackStack() }) }
                 composable(DESIGN_ROUTE) { DesignGalleryScreen(onBack = { navController.popBackStack() }) }
                 composable(LICENSES_ROUTE) { LicensesScreen(onBack = { navController.popBackStack() }) }
             }
@@ -180,6 +183,9 @@ private fun reviewPickRoute(itemId: Long, query: String?) = "review/pick/$itemId
 /** Scan contributions (#14): the consent text, and the list of the user's uploads. */
 private const val CONSENT_ROUTE = "contribute/consent"
 private const val CONTRIBUTIONS_ROUTE = "contribute/mine"
+
+/** Consent for the opt-in usage statistics (#263). */
+private const val USAGE_STATS_CONSENT_ROUTE = "settings/usage-stats"
 
 /** The Pearl component gallery (#96), a debug-only page reached from Settings for checking the design system. */
 private const val DESIGN_ROUTE = "design"

@@ -44,6 +44,19 @@ class AppSettings(context: Context) {
     fun stopContributing() = prefs.edit { remove(KEY_CONTRIBUTION_CONSENT) }
 
     /**
+     * The consent text version the user accepted for usage statistics (#263), or null when they are off. Off by
+     * default; only the consent screen turns them on. See UsageStats.
+     */
+    val usageStatsConsent: String?
+        get() = prefs.getString(KEY_USAGE_STATS_CONSENT, null)
+
+    val usageStatsConsentFlow: Flow<String?> = observe { usageStatsConsent }
+
+    fun acceptUsageStatsConsent(version: String) = prefs.edit { putString(KEY_USAGE_STATS_CONSENT, version) }
+
+    fun withdrawUsageStatsConsent() = prefs.edit { remove(KEY_USAGE_STATS_CONSENT) }
+
+    /**
      * Language packs may download over mobile data (#137). Off by default: all packs together are about 110 MB, so
      * they wait for an unmetered network (PackSyncWorker). Change it with AppContainer.setPacksOnMobileData, which
      * also moves waiting downloads to the new rule.
@@ -156,6 +169,7 @@ class AppSettings(context: Context) {
         const val KEY_PREFER_OWN_PHOTOS = "prefer_own_photos"
         const val KEY_PRICE_SOURCE = "price_source"
         const val KEY_CONTRIBUTION_CONSENT = "contribution_consent"
+        const val KEY_USAGE_STATS_CONSENT = "usage_stats_consent"
         const val KEY_DEBUG_PRO = "debug_pro"
         const val KEY_PACKS_ON_MOBILE_DATA = "packs_on_mobile_data"
         const val KEY_SCAN_TARGET = "scan_target_collection"

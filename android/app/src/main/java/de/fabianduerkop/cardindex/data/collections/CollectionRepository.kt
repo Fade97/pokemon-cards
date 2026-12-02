@@ -62,6 +62,8 @@ class CollectionRepository(
     /** The copies' own photos, deleted with their copy. */
     private val scans: ScanImageStore? = null,
     private val clock: Clock = Clock.systemUTC(),
+    /** A custom collection was made, for the opt-in usage statistics (#263). */
+    private val onCollectionCreated: () -> Unit = {},
 ) {
     private val copyDao = db.copyDao()
     private val collectionDao = db.collectionDao()
@@ -133,7 +135,7 @@ class CollectionRepository(
             kind = CollectionKind.CUSTOM,
             updatedAt = now(),
         ),
-    )
+    ).also { onCollectionCreated() }
 
     /** Renames a collection and sets its cover (#172): a copy uuid, or null for the automatic cover. */
     suspend fun updateCollection(id: Long, name: String, description: String?, coverCopyUuid: String?) {
