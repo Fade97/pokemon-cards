@@ -369,7 +369,7 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
         let names: [(XCUIAccessibilityAuditType, String)] = [
             (.contrast, "contrast"), (.elementDetection, "elementDetection"), (.hitRegion, "hitRegion"),
             (.sufficientElementDescription, "sufficientElementDescription"), (.dynamicType, "dynamicType"),
-            (.textClipped, "textClipped"), (.trait, "trait"), (.parentChild, "parentChild"),
+            (.textClipped, "textClipped"), (.trait, "trait"),
         ]
         return names.first { $0.0 == type }?.1 ?? "type\(type.rawValue)"
     }
