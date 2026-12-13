@@ -11,6 +11,116 @@
         }
       }
     },
+    "action_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "alerts_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete alert"
+          }
+        }
+      }
+    },
+    "alerts_last_notified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last notified on %1$@"
+          }
+        }
+      }
+    },
+    "alerts_notifications_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off for this app, so price alerts can't show. Turn them on in the system settings."
+          }
+        }
+      }
+    },
+    "alerts_notified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notified on %1$@, waits until the price crosses back"
+          }
+        }
+      }
+    },
+    "alerts_rule_above": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rises to %1$@ or more"
+          }
+        }
+      }
+    },
+    "alerts_rule_below": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falls to %1$@ or less"
+          }
+        }
+      }
+    },
+    "alerts_settings_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked on this phone once a day after the morning price update, when it is online."
+          }
+        }
+      }
+    },
+    "alerts_settings_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No price alerts. Add one from a card's screen."
+          }
+        }
+      }
+    },
+    "alerts_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price alerts"
+          }
+        }
+      }
+    },
     "app_name": {
       "extractionState": "manual",
       "localizations": {
@@ -18,6 +128,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foilark"
+          }
+        }
+      }
+    },
+    "cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
@@ -67,12 +188,56 @@
         }
       }
     },
+    "collections_debug_sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add sample data (debug build)"
+          }
+        }
+      }
+    },
     "collector_number_description": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Number %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "contribute_age_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I am 16 or older, or a parent or guardian agreed."
+          }
+        }
+      }
+    },
+    "contribute_agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I agree, contribute"
+          }
+        }
+      }
+    },
+    "contribute_consent_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the app adds a scanned card, automatically or after you confirm it in Review, it uploads the cropped picture of that card together with the card id and the card's language. Nothing else: no location, no device or account data, and the picture is saved without any metadata.\n\nThe pictures are used only to train and test the card recognition. They are not published: the card artwork belongs to The Pokémon Company, so only what the models learn from the pictures is released as open source.\n\nYou can withdraw a picture or all of them at any time under My contributions. A withdrawn picture is deleted from the server right away and not used again. Models trained before keep what they learned from it.\n\nScans waiting for a connection are sent later. Turning this off deletes the ones not sent yet."
           }
         }
       }
@@ -88,6 +253,28 @@
         }
       }
     },
+    "contribute_consent_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consent text version %1$@"
+          }
+        }
+      }
+    },
+    "contribute_decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        }
+      }
+    },
     "contribute_mine": {
       "extractionState": "manual",
       "localizations": {
@@ -95,6 +282,204 @@
           "stringUnit": {
             "state": "translated",
             "value": "My contributions"
+          }
+        }
+      }
+    },
+    "contribute_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contributions yet."
+          }
+        }
+      }
+    },
+    "contribute_not_a_card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a card"
+          }
+        }
+      }
+    },
+    "contribute_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improve recognition"
+          }
+        }
+      }
+    },
+    "contribute_state_queued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting to upload"
+          }
+        }
+      }
+    },
+    "contribute_state_shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "shared"
+          }
+        }
+      }
+    },
+    "contribute_state_withdrawing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "being withdrawn"
+          }
+        }
+      }
+    },
+    "contribute_toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contribute my scans"
+          }
+        }
+      }
+    },
+    "contribute_toggle_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off by default. When on, the cropped picture of each card the app adds, automatically or after you confirm it in Review, is sent to help train and test the card recognition. The pictures are not published."
+          }
+        }
+      }
+    },
+    "contribute_withdraw": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdraw"
+          }
+        }
+      }
+    },
+    "contribute_withdraw_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdraw all"
+          }
+        }
+      }
+    },
+    "contribute_withdraw_all_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All your pictures are deleted from the server and not used for training any more. Models trained before keep what they learned from them."
+          }
+        }
+      }
+    },
+    "contribute_withdraw_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawing deletes a picture from the server, so it is not used for training any more. Models trained before keep what they learned from it."
+          }
+        }
+      }
+    },
+    "contribute_withdraw_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdraw %1$@"
+          }
+        }
+      }
+    },
+    "edition_first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1st edition"
+          }
+        }
+      }
+    },
+    "edition_first_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1st edition holo"
+          }
+        }
+      }
+    },
+    "finish_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holo"
+          }
+        }
+      }
+    },
+    "finish_normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "finish_reverse_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse holo"
           }
         }
       }
@@ -414,6 +799,61 @@
         }
       }
     },
+    "packs_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add languages"
+          }
+        }
+      }
+    },
+    "packs_mobile_data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use mobile data for language packs"
+          }
+        }
+      }
+    },
+    "packs_mobile_data_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language packs and their updates download only on Wi-Fi or another network without a data limit."
+          }
+        }
+      }
+    },
+    "packs_mobile_data_hint_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language packs and their updates also download over mobile data."
+          }
+        }
+      }
+    },
+    "packs_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No language installed yet, so scanning can't recognize cards."
+          }
+        }
+      }
+    },
     "packs_picker_later": {
       "extractionState": "manual",
       "localizations": {
@@ -443,6 +883,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
+          }
+        }
+      }
+    },
+    "packs_section_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards are recognized in the languages installed here. Downloads continue in the background and new sets arrive as small updates."
+          }
+        }
+      }
+    },
+    "price_label_cardmarket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardmarket trend, all languages"
+          }
+        }
+      }
+    },
+    "price_label_tcgplayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TCGplayer market"
           }
         }
       }
@@ -780,6 +1253,326 @@
         }
       }
     },
+    "settings_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        }
+      }
+    },
+    "settings_appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        }
+      }
+    },
+    "settings_backup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup"
+          }
+        }
+      }
+    },
+    "settings_backup_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That did not work: %1$@"
+          }
+        }
+      }
+    },
+    "settings_backup_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save your collection to a file, free. Use JSON to back up your copies, binders and wishlist; it does not hold your own photos (Android's backup does not keep them either). Use CSV to open your copies in a spreadsheet. Importing a file twice adds nothing twice."
+          }
+        }
+      }
+    },
+    "settings_credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card data and images: TCGdex. Prices: the Cardmarket price guide and TCGplayer, via TCGCSV. Cardmarket and TCGplayer are trademarks of their owners; %1$@ is not affiliated with them."
+          }
+        }
+      }
+    },
+    "settings_debug_check_alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check price alerts now"
+          }
+        }
+      }
+    },
+    "settings_debug_design_gallery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Design system gallery (debug build)"
+          }
+        }
+      }
+    },
+    "settings_debug_pro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro features"
+          }
+        }
+      }
+    },
+    "settings_debug_pro_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows price history, portfolio charts and price alerts before sign-in and billing exist. The price service needs the test token from the Gradle property cardindex.proTestToken."
+          }
+        }
+      }
+    },
+    "settings_debug_pro_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro (debug build)"
+          }
+        }
+      }
+    },
+    "settings_debug_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debug tools (debug build)"
+          }
+        }
+      }
+    },
+    "settings_disclaimer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is an unofficial fan-made app. It is not affiliated with, endorsed, sponsored or approved by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners."
+          }
+        }
+      }
+    },
+    "settings_export_csv": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export CSV"
+          }
+        }
+      }
+    },
+    "settings_export_json": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export JSON"
+          }
+        }
+      }
+    },
+    "settings_exported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Saved %lld copy."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Saved %lld copies."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings_feedback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send feedback"
+          }
+        }
+      }
+    },
+    "settings_feedback_email": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send feedback by email instead"
+          }
+        }
+      }
+    },
+    "settings_feedback_email_no_app": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No email app found. Write to %1$@"
+          }
+        }
+      }
+    },
+    "settings_feedback_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens a form on GitHub (you need a GitHub account). The app version and your phone model are filled in, and everything you send there is public."
+          }
+        }
+      }
+    },
+    "settings_feedback_no_browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No browser to open the feedback form. It is at %1$@"
+          }
+        }
+      }
+    },
+    "settings_images": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card images"
+          }
+        }
+      }
+    },
+    "settings_import": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        }
+      }
+    },
+    "settings_imported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported: %1$lld added, %2$lld updated, %3$lld unchanged, %4$lld skipped (card not on this phone)."
+          }
+        }
+      }
+    },
+    "settings_imported_alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price alerts: %1$lld added, %2$lld already here, %3$lld skipped (card not on this phone)."
+          }
+        }
+      }
+    },
+    "settings_imprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imprint"
+          }
+        }
+      }
+    },
+    "settings_imprint_no_browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No browser to open the imprint. It is at %1$@"
+          }
+        }
+      }
+    },
+    "settings_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card languages"
+          }
+        }
+      }
+    },
     "settings_licenses": {
       "extractionState": "manual",
       "localizations": {
@@ -787,6 +1580,303 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open-source licenses"
+          }
+        }
+      }
+    },
+    "settings_licenses_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is built with these open-source libraries. Tap one for its license."
+          }
+        }
+      }
+    },
+    "settings_licenses_no_browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No browser to open the page. It is at %1$@"
+          }
+        }
+      }
+    },
+    "settings_licenses_read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the license"
+          }
+        }
+      }
+    },
+    "settings_licenses_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "License not stated"
+          }
+        }
+      }
+    },
+    "settings_licenses_website": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project website"
+          }
+        }
+      }
+    },
+    "settings_main_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main price"
+          }
+        }
+      }
+    },
+    "settings_prefer_own_photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer my own photos"
+          }
+        }
+      }
+    },
+    "settings_prefer_own_photos_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card images come from the TCGdex image service and are cached on this phone. Turn this on to show your own photo of a copy instead, wherever you added one."
+          }
+        }
+      }
+    },
+    "settings_price_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        }
+      }
+    },
+    "settings_price_auto_sub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follows your region: %1$@"
+          }
+        }
+      }
+    },
+    "settings_price_cardmarket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardmarket, EUR"
+          }
+        }
+      }
+    },
+    "settings_price_cardmarket_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardmarket"
+          }
+        }
+      }
+    },
+    "settings_price_eur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices in euros (EUR)"
+          }
+        }
+      }
+    },
+    "settings_price_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price service is not reachable. Saved prices stay."
+          }
+        }
+      }
+    },
+    "settings_price_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardmarket's trend price pools all card languages, so offers for one language can be higher or lower. The card screen links to the offers in your card's language."
+          }
+        }
+      }
+    },
+    "settings_price_refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update prices now"
+          }
+        }
+      }
+    },
+    "settings_price_refreshed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices updated for %1$lld cards."
+          }
+        }
+      }
+    },
+    "settings_price_tcgplayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TCGplayer, USD"
+          }
+        }
+      }
+    },
+    "settings_price_tcgplayer_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TCGplayer"
+          }
+        }
+      }
+    },
+    "settings_price_usd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices in US dollars (USD)"
+          }
+        }
+      }
+    },
+    "settings_prices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices"
+          }
+        }
+      }
+    },
+    "settings_privacy_policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy"
+          }
+        }
+      }
+    },
+    "settings_privacy_policy_no_browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No browser to open the privacy policy. It is at %1$@"
+          }
+        }
+      }
+    },
+    "settings_source_code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source code (GPLv3)"
+          }
+        }
+      }
+    },
+    "settings_source_code_no_browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No browser to open the source code. It is at %1$@"
+          }
+        }
+      }
+    },
+    "settings_theme_follows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light or dark follows your phone's setting."
+          }
+        }
+      }
+    },
+    "settings_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %1$@ (%2$lld)"
           }
         }
       }
