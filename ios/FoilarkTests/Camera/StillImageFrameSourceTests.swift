@@ -35,7 +35,7 @@ final class StillImageFrameSourceTests: XCTestCase {
             }
             if count == 3 { looped.fulfill() }
         }
-        wait(for: [looped], timeout: 5)
+        wait(for: [looped], timeout: 20) // CI simulators share the runner; 5 s timed out once on iPad
         XCTAssertEqual(received.withLock { Array($0.prefix(3)) }, [120, 160, 120])
     }
 
