@@ -160,11 +160,13 @@ final class CardImageLoaderTests: XCTestCase {
             scans: ScanImageStore(directory: directory.appendingPathComponent("scans"))
         )
         let loader = CardImageLoader(service: service)
-        var revisions = loader.revisions(for: .ownPhoto(copyUuid: "u1")).makeAsyncIterator()
+        let revisions = loader.revisions(for: .ownPhoto(copyUuid: "u1"))
         let expectation = expectation(description: "bumped")
         Task {
-            _ = await revisions.next()
-            if await revisions.next() == 1 { expectation.fulfill() }
+            for await revision in revisions where revision == 1 {
+                expectation.fulfill()
+                break
+            }
         }
         service.photoVersions.bump("u1")
         wait(for: [expectation], timeout: 2)
