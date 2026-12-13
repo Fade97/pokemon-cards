@@ -182,7 +182,10 @@ final class CardIndexDatabaseTests: XCTestCase {
         var duplicate = stored[0]
         duplicate.id = 0
         let again = duplicate
-        await assertConstraintViolation { [db] in try await db!.write { try CopyDao($0).insert(again) } }
+        let database: AppDatabase = db
+        await assertConstraintViolation {
+            let _: Int64 = try await database.write { db -> Int64 in try CopyDao(db).insert(again) }
+        }
     }
 
     func testCachedPrices_keepEveryPrintingOfACard() async throws {
@@ -224,8 +227,9 @@ final class CardIndexDatabaseTests: XCTestCase {
         XCTAssertEqual(copy.count, 1)
         XCTAssertTrue(copy[0].card.retired)
 
-        await assertConstraintViolation { [db] in
-            try await db!.execute(sql: "DELETE FROM cards WHERE id = 'sv03.5-006' AND language = 'en'")
+        let database: AppDatabase = db
+        await assertConstraintViolation {
+            try await database.execute(sql: "DELETE FROM cards WHERE id = 'sv03.5-006' AND language = 'en'")
         }
     }
 
