@@ -1,0 +1,114 @@
+name: iOS
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    # Pure Swift core: must build and test on Linux (ADR 0017).
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    defaults:
+      run:
+        working-directory: ios/Packages/FoilarkCore
+    steps:
+      - uses: actions/checkout@v7
+      - name: Swift version
+        run: swift --version
+      - name: Build and test FoilarkCore
+        run: swift test
+
+  app:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      # Build number for CI builds; the release job sets its own (GITHUB_RUN_NUMBER).
+      CURRENT_PROJECT_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+          sw_vers
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios/.spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate --spec project.yml
+
+      - name: Pick simulators
+        id: sims
+        run: |
+          pick() {
+            xcrun simctl list devices available -j |
+              jq -r --arg kind "$1" '
+                [.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                 | select(.name | startswith($kind))] | last | .udid'
+          }
+          iphone="$(pick iPhone)"
+          ipad="$(pick iPad)"
+          echo "iPhone: $iphone / iPad: $ipad"
+          test -n "$iphone" && test -n "$ipad"
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+          echo "ipad=$ipad" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -E "iPhone|iPad" | head -20
+
+      - name: Unit tests (iPhone simulator)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.iphone }}" \
+            -only-testing:FoilarkTests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/iphone.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Unit tests (iPad simulator)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.ipad }}" \
+            -only-testing:FoilarkTests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/ipad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-xcresult
+          path: ios/build/*.xcresult
+          retention-days: 7
