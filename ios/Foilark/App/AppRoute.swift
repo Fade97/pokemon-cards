@@ -3,7 +3,7 @@ import Foundation
 
 /**
  * The four tabs, in mockup order. Port of `ui/navigation/TopLevelDestination.kt`: [route] is the Android tab route,
- * [labelKey] the Android string name, [systemImage] the SF Symbol standing in for the mockup outline icon.
+ * [labelKey] the Android string name, [icon] the mockup outline icon (`ic_nav_*`).
  */
 enum TopLevelDestination: String, CaseIterable, Identifiable, Codable, Sendable {
     case scan
@@ -26,12 +26,13 @@ enum TopLevelDestination: String, CaseIterable, Identifiable, Codable, Sendable 
         }
     }
 
-    var systemImage: String {
+    /** The Pearl outline icon, `TopLevelDestination.icon` (`R.drawable.ic_nav_*`). */
+    var icon: PearlIcon {
         switch self {
-        case .scan: "viewfinder"
-        case .collections: "rectangle.stack"
-        case .search: "magnifyingglass"
-        case .settings: "gearshape"
+        case .scan: .navScan
+        case .collections: .navCollections
+        case .search: .navSearch
+        case .settings: .navSettings
         }
     }
 

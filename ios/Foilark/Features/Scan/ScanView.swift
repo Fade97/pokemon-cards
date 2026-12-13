@@ -131,12 +131,11 @@ private struct ScanHost: View {
                 ScanStillPreview()
             }
         }
-        // The camera's dark ground runs up behind the status bar, whose icons turn light, as in the card viewer (#218).
-        .toolbarBackground(live ? PearlCamera.background : Pearl.background, for: .navigationBar)
-        .toolbarBackground(live ? .visible : .hidden, for: .navigationBar)
-        .toolbarColorScheme(live ? .dark : nil, for: .navigationBar)
-        .toolbar(live ? .visible : .hidden, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
+        // No bar above the camera: on Android the camera area starts right under the status bar. Its dark ground runs
+        // up behind the status bar (#218); iOS can't turn only this screen's status-bar icons light without a bar, so
+        // the live camera hides the status bar, as the system camera does, instead of losing a bar's height.
+        .toolbar(.hidden, for: .navigationBar)
+        .statusBarHidden(live)
         .task { await model.run() }
         .task(id: model.packs?.installedKey) { await model.loadEngine() }
         .onAppear { attach() }

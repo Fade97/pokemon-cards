@@ -11,16 +11,21 @@ import os
 /// - a pack state with English and German installed and a stored catalog (the catalog request is answered with
 ///   "not modified" on the device, nothing leaves it);
 /// - the camera replaced by `StillImageFrameSource` and recognition by a scripted engine that "sees" Charizard ex;
-/// - Pro on (debug builds) with a token that never reaches the network, since every month counts as fetched.
+/// - Pro on (debug builds) with a token that never reaches the network, since every month counts as fetched; with
+///   `-FoilarkDemoFree` as well, Pro stays off, for the screens as most people see them.
 ///
 /// Nothing is written outside a temporary directory and the `foilark.demo` defaults suite, which starts empty.
 enum DemoMode {
     static let launchArgument = "-FoilarkDemo"
+    static let freeArgument = "-FoilarkDemoFree"
     static let defaultsSuite = "foilark.demo"
 
     private static let log = Logger(subsystem: "de.fabianduerkop.foilark", category: "Demo")
 
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
+
+    /// Pro is on in the demo unless `-FoilarkDemoFree` asks for the free app.
+    static var isPro: Bool { !ProcessInfo.processInfo.arguments.contains(freeArgument) }
 
     /// The card the scripted engine recognizes on the Scan screen.
     static let scanCard = RefCard(
@@ -39,7 +44,7 @@ enum DemoMode {
         let settings = AppSettingsStore(defaults: defaults)
         settings.priceSource = .cardmarket
         #if DEBUG
-        settings.debugPro = true
+        settings.debugPro = isPro
         #endif
         let preferences = PackPreferences(defaults: defaults)
         preferences.pickerDone = true
@@ -54,6 +59,7 @@ enum DemoMode {
             packs = nil
         }
         let container = AppContainer(defaults: defaults, packs: packs, settings: settings, packPreferences: preferences)
+        let pro = isPro
         let database = try? AppDatabase.inMemory()
         let images = CardImageService(
             disk: DiskImageCache(directory: files.appendingPathComponent("card_images", isDirectory: true)),
@@ -63,7 +69,7 @@ enum DemoMode {
             into: container, database: database, importer: nil, defaults: defaults, filesDirectory: files, images: images,
             uploader: HTTPContributionUploader(baseURL: AppBootstrap.apiBaseURL),
             entitlements: DebugEntitlements(
-                current: { true }, changes: { AsyncStream { $0.yield(true) } }, testToken: "demo"
+                current: { pro }, changes: { AsyncStream { $0.yield(pro) } }, testToken: "demo"
             ),
             priceApi: OfflinePriceApi(), historyApi: OfflinePriceApi()
         )

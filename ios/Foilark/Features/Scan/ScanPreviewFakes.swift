@@ -390,10 +390,17 @@ final class PreviewScanEngine: ScanEngine, @unchecked Sendable {
     var calls: (detect: Int, ocr: Int) { lock.withLock { (detectCalls, ocrCalls) } }
 
     func detect(_ frame: ScanFrame, area: PixelRect) async throws -> Detection? {
-        lock.withLock {
+        let detection = lock.withLock {
             detectCalls += 1
             return shot.detection
         }
+        // The scripted quad is drawn for a 960 × 1280 frame; a frame of another size (the demo's 480 × 640 still) gets
+        // it scaled, so the outline lies on the card in the picture instead of overshooting it.
+        guard let detection, frame.width > 0, frame.width != ScanSamples.frameWidth else { return detection }
+        let scale = Double(frame.width) / Double(ScanSamples.frameWidth)
+        let points = detection.quad.points.map { Pt($0.x * scale, $0.y * scale) }
+        guard let quad = Quad(points: points) else { return detection }
+        return Detection(quad: quad, score: detection.score)
     }
 
     func identify(_ frame: ScanFrame, detection: Detection?) async throws -> ScanIdentification {
