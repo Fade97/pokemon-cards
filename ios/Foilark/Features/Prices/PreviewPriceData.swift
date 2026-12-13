@@ -178,17 +178,20 @@ enum PreviewPrices {
         ]
     }
 
-    /// A year of daily prices for both markets and printings, gently rising with a dip in the summer and a few days
-    /// the markets skipped.
+    /// A year of daily prices for both markets and printings, ending at today's cached price: a slow rise, a few
+    /// swings, a dip in the late summer, some day-to-day noise, and a few days the markets skipped.
     static func history(cardId: String, days: Int = 365) -> [PriceHistoryEntity] {
         func series(_ source: PriceSource, _ variant: PriceVariant, base: Double) -> [PriceHistoryEntity] {
             var byMonth: [YearMonth: [(LocalDate, Int64?)]] = [:]
             for back in stride(from: days, through: 0, by: -1) {
                 let day = today.minus(days: Int64(back))
-                let t = Double(days - back) / Double(days)
-                let wave = sin(t * .pi * 3) * 0.12 + t * 0.35 - (t > 0.55 && t < 0.7 ? 0.18 : 0)
+                let t = Double(back) / Double(days)
+                // 1 today; older days drift lower, with swings and a dip about 100 days ago.
+                let dip = back > 85 && back < 125 ? 0.22 * sin(Double(back - 85) / 40 * .pi) : 0
+                let noise = sin(Double(back) * 1.7) * 0.025 + sin(Double(back) * 0.61) * 0.02
+                let factor = 1 - 0.3 * t + 0.12 * sin(t * .pi * 5) - dip + (back == 0 ? 0 : noise)
                 let skipped = back % 23 == 5
-                byMonth[day.yearMonth, default: []].append((day, skipped ? nil : Int64((base * (0.8 + wave)).rounded())))
+                byMonth[day.yearMonth, default: []].append((day, skipped ? nil : Int64((base * factor).rounded())))
             }
             return byMonth.keys.sorted().map { month in
                 PriceHistoryCodec.entity(cardId: cardId, source: source, variant: variant, month: month, points: byMonth[month]!)
