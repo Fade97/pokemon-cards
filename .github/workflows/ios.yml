@@ -14,8 +14,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  # Integration branches keep every run (each merge must be checked); task branches cancel superseded runs.
+  group: ios-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/foilark-ios-app') && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/feat/foilark-ios-app' }}
 
 jobs:
   core:
