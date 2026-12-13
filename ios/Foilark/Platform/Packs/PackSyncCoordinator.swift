@@ -17,15 +17,15 @@ import os
 @MainActor
 final class PackSyncCoordinator {
     /// `BGTaskSchedulerPermittedIdentifiers` entry for the daily poll.
-    static let refreshIdentifier = "de.fabianduerkop.foilark.pack-sync"
+    nonisolated static let refreshIdentifier = "de.fabianduerkop.foilark.pack-sync"
     /// Android `MAX_ATTEMPTS`: eight retries after the first run.
-    static let maxAttempts = 8
+    nonisolated static let maxAttempts = 8
     /// Android `setBackoffCriteria(EXPONENTIAL, 30, SECONDS)`.
-    static let backoffBase: TimeInterval = 30
+    nonisolated static let backoffBase: TimeInterval = 30
     /// WorkManager's backoff ceiling: five hours.
-    static let backoffCeiling: TimeInterval = 5 * 60 * 60
+    nonisolated static let backoffCeiling: TimeInterval = 5 * 60 * 60
     /// The soonest a refresh may start again, however old the last poll is.
-    static let minimumRefreshDelay: TimeInterval = 15 * 60
+    nonisolated static let minimumRefreshDelay: TimeInterval = 15 * 60
 
     private static let log = Logger(subsystem: "de.fabianduerkop.foilark", category: "PackSyncCoordinator")
 
@@ -142,7 +142,7 @@ final class PackSyncCoordinator {
         }
     }
 
-    static func backoff(afterAttempt attempt: Int) -> TimeInterval {
+    nonisolated static func backoff(afterAttempt attempt: Int) -> TimeInterval {
         min(backoffBase * pow(2, Double(max(0, attempt - 1))), backoffCeiling)
     }
 
