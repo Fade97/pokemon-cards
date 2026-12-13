@@ -3,8 +3,9 @@ import Foundation
 import Observation
 
 /// The user's language choice. Port of `data/packs/PackPreferences.kt` (Android `packs` SharedPreferences), same keys.
-/// iOS keeps both Android preference files in one `UserDefaults` domain; their keys don't overlap. The packs service
-/// (Wave B) reads and writes these; the first-run gate needs them now.
+/// iOS keeps both Android preference files in one `UserDefaults` domain; their keys don't overlap. `PackManager` reads
+/// and writes these; the first-run gate reads them too. (FoilarkCore has a plain value type of the same name for the
+/// stored format; inside the app this class is the one the name means.)
 @MainActor
 @Observable
 final class PackPreferences {
