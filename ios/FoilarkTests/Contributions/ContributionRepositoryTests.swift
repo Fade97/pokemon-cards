@@ -47,7 +47,7 @@ final class ContributionRepositoryTests: XCTestCase {
         return (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
     }
 
-    private func items(_ rig: Rig) async -> [ContributionItem] {
+    private func items(_ rig: Rig) async -> [ContributionQueueItem] {
         for await value in rig.repo.observe() { return value }
         return []
     }

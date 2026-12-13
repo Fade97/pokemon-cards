@@ -110,7 +110,7 @@ final class ContributionRepository: Sendable {
         self.log = log
     }
 
-    func observe() -> AsyncStream<[ContributionItem]> { store.observeAll() }
+    func observe() -> AsyncStream<[ContributionQueueItem]> { store.observeAll() }
 
     /// Queues the crop of a confirmed scan when the user contributes; returns the queue id (to take it back with
     /// `withdraw` if the scan is undone), or nil when contributing is off. Metadata is stripped before the file is

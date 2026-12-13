@@ -53,7 +53,7 @@ actor TestGate {
 actor InMemoryContributionStore: ContributionStore {
     private(set) var records: [ContributionRecord] = []
     private var nextId: Int64 = 1
-    private var observers: [UUID: AsyncStream<[ContributionItem]>.Continuation] = [:]
+    private var observers: [UUID: AsyncStream<[ContributionQueueItem]>.Continuation] = [:]
     var failInserts = false
 
     struct InsertFailed: Error {}
@@ -72,7 +72,7 @@ actor InMemoryContributionStore: ContributionStore {
 
     func byId(_ id: Int64) -> ContributionRecord? { records.first { $0.id == id } }
 
-    nonisolated func observeAll() -> AsyncStream<[ContributionItem]> {
+    nonisolated func observeAll() -> AsyncStream<[ContributionQueueItem]> {
         AsyncStream { continuation in
             let id = UUID()
             Task { await self.subscribe(id, continuation) }
@@ -121,8 +121,8 @@ actor InMemoryContributionStore: ContributionStore {
     }
 
     /// `observeAll`'s first value: newest first.
-    func items() -> [ContributionItem] {
-        records.sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }.map { ContributionItem(contribution: $0, cardName: nil, localId: nil) }
+    func items() -> [ContributionQueueItem] {
+        records.sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }.map { ContributionQueueItem(contribution: $0, cardName: nil, localId: nil) }
     }
 
     private func update(_ id: Int64, _ change: (inout ContributionRecord) -> Void) {
@@ -131,7 +131,7 @@ actor InMemoryContributionStore: ContributionStore {
         publish()
     }
 
-    private func subscribe(_ id: UUID, _ continuation: AsyncStream<[ContributionItem]>.Continuation) {
+    private func subscribe(_ id: UUID, _ continuation: AsyncStream<[ContributionQueueItem]>.Continuation) {
         observers[id] = continuation
         continuation.yield(items())
     }

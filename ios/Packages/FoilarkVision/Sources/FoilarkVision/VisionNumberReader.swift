@@ -60,7 +60,7 @@ public final class VisionNumberReader: NumberReader {
         }
         return observations.compactMap { observation in
             let candidates = observation.topCandidates(candidatesPerLine).map(\.string)
-            return candidates.first { firstNumberMatch($0) != nil } ?? candidates.first
+            return candidates.first { parseCollectorNumber([$0]) != nil } ?? candidates.first
         }
     }
 

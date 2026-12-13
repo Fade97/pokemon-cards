@@ -84,8 +84,8 @@ struct ContributionRecord: Sendable, Equatable, CustomStringConvertible {
     }
 }
 
-/// A contribution with its card's name and number, when the catalog has the card (Android `ContributionItem`).
-struct ContributionItem: Sendable, Equatable {
+/// A contribution with its card's name and number, when the catalog has the card (Android `ContributionQueueItem`).
+struct ContributionQueueItem: Sendable, Equatable {
     var contribution: ContributionRecord
     var cardName: String?
     var localId: String?
@@ -99,7 +99,7 @@ protocol ContributionStore: Sendable {
     func insert(_ record: ContributionRecord) async throws -> Int64
     func byId(_ id: Int64) async throws -> ContributionRecord?
     /// Newest first: `ORDER BY createdAt DESC, id DESC`. Emits again after every change.
-    func observeAll() -> AsyncStream<[ContributionItem]>
+    func observeAll() -> AsyncStream<[ContributionQueueItem]>
     /// Not uploaded, not withdrawn, oldest first (`ORDER BY id`).
     func pendingUploads() async throws -> [ContributionRecord]
     /// Withdrawal requested and a server id known (`remoteId IS NOT NULL AND withdrawRequested = 1`), oldest first.
