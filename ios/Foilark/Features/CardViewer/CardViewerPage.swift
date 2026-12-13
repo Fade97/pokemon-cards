@@ -40,19 +40,6 @@ struct CardViewerPage: Sendable, Hashable, Identifiable {
     }
 }
 
-/// What a screen asks the viewer to show: its pages and the one to open on. Present it with `.cardViewer(_:)`.
-struct CardViewerPresentation: Identifiable, Hashable, Sendable {
-    let id: UUID
-    var images: [CardViewerPage]
-    var initialPage: Int
-
-    init(images: [CardViewerPage], initialPage: Int = 0) {
-        id = UUID()
-        self.images = images
-        self.initialPage = initialPage
-    }
-}
-
 /// How one page's image is doing.
 enum ViewerImageLoad: Sendable {
     case loading

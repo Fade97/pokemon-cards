@@ -658,18 +658,3 @@ enum CardViewerLabels {
         ownPhoto ? String(localized: "viewer_photo_failed") : String(localized: "viewer_image_failed")
     }
 }
-
-extension View {
-    /// Presents the card viewer full screen while `presentation` is set, and clears it when the viewer closes. The
-    /// cover's own slide is switched off for closing: the swipe down already slid the card away.
-    func cardViewer(_ presentation: Binding<CardViewerPresentation?>) -> some View {
-        fullScreenCover(item: presentation) { request in
-            CardViewer(images: request.images, initialPage: request.initialPage) {
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { presentation.wrappedValue = nil }
-            }
-            .presentationBackground(.clear)
-        }
-    }
-}
