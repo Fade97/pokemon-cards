@@ -15,6 +15,24 @@ import XCTest
 /// reads the printed number (miss rate reported, target ≥ 2/3) and the rerank then puts `rerankedTop5[0]` first.
 /// Lines starting with `[FoilarkVision]` are the report the CI job copies into its summary.
 final class RecognitionParityTests: XCTestCase {
+    func testPackChecksumsMatchKnownDigestOnSimulator() throws {
+        let payload = Data(repeating: 97, count: 9 * 1024 * 1024)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try payload.write(to: url)
+        let digest = "23ff721b5953999b01acf7b12c7e80f3ee453299b2f0b34b13b116977daef908"
+
+        let fileStart = DispatchTime.now()
+        let fileDigest = try PackChecksums.sha256Hex(file: url)
+        let fileMs = RecognitionEngine.ms(since: fileStart)
+        let bytesStart = DispatchTime.now()
+        let bytesDigest = PackChecksums.sha256Hex(payload)
+        let bytesMs = RecognitionEngine.ms(since: bytesStart)
+        XCTAssertEqual(fileDigest, digest)
+        XCTAssertEqual(bytesDigest, digest)
+        report("SHA-256 (9 MiB): streamed file \(fmt(fileMs)) ms, in-memory \(fmt(bytesMs)) ms")
+    }
+
     func testAcceleratedScoresMatchScalarDotProducts() throws {
         let dim = 257
         let cards = (0..<466).map { row in
