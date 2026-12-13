@@ -39,6 +39,17 @@ final class PackChecksumsTests: XCTestCase {
                        "6d1cf22d7cc09b085dfc25ee1a1f3ae0265804c607bc2074ad253bcc82fd81ee")
     }
 
+    func testMemoryAndFileHashesAgreeAcrossSeveralChunks() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var payload = Data((0..<131_072).map { UInt8(truncatingIfNeeded: $0) })
+        payload.append(contentsOf: "foilark".utf8)
+        try payload.write(to: url)
+        let digest = "0c07acea8ca9cc948fba9e150beb1bc7befedfee01dd0233e408821cb2cf4e25"
+        XCTAssertEqual(PackChecksums.sha256Hex(payload), digest)
+        XCTAssertEqual(try PackChecksums.sha256Hex(file: url), digest)
+    }
+
     func testGzipReadsFixedDynamicAndStoredBlocks() throws {
         let fixed = try XCTUnwrap(Data(base64Encoded: "H4sIAAAAAAACA3PLz8xJLMpWKEhMzuYCAE/37dUNAAAA"))
         let dynamic = try XCTUnwrap(Data(base64Encoded:

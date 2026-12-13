@@ -94,6 +94,9 @@ enum AppRoute: Hashable, Codable, Sendable {
     /** Open-source licenses (#136). */
     case licenses
 
+    /** Settings → Card languages. No Android route: `LanguagesSection` is a block inside Android's Settings screen. */
+    case languages
+
     /** First-run language picker (#39). No Android route: a gate in `CardIndexApp` before the NavHost. */
     case languagePicker
 
@@ -106,7 +109,7 @@ enum AppRoute: Hashable, Codable, Sendable {
         case .scanHome, .lab, .review, .reviewPick: .scan
         case .collectionsHome, .set, .collectionsCard, .collection, .wishlist: .collections
         case .searchHome, .searchCard: .search
-        case .settingsHome, .consent, .contributions, .design, .licenses, .languagePicker: .settings
+        case .settingsHome, .consent, .contributions, .design, .licenses, .languages, .languagePicker: .settings
         }
     }
 
@@ -136,6 +139,7 @@ enum AppRoute: Hashable, Codable, Sendable {
         case .contributions: "contribute/mine"
         case .design: "design"
         case .licenses: "settings/licenses"
+        case .languages: "settings/languages"
         case .languagePicker: "packs/picker"
         }
     }
@@ -178,6 +182,7 @@ enum AppRoute: Hashable, Codable, Sendable {
             case ("search", "home"): self = .searchHome
             case ("settings", "home"): self = .settingsHome
             case ("settings", "licenses"): self = .licenses
+            case ("settings", "languages"): self = .languages
             case ("contribute", "consent"): self = .consent
             case ("contribute", "mine"): self = .contributions
             case ("packs", "picker"): self = .languagePicker

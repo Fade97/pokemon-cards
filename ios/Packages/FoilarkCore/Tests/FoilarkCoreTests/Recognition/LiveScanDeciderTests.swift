@@ -11,7 +11,7 @@ final class LiveScanDeciderTests: XCTestCase {
     }
 
     private func unsure(
-        _ key: String, related: Set<String> = [], similarity: Float = 0.6, reason: ScanReviewReason = .numberNotRead
+        _ key: String, related: Set<String> = [], similarity: Float = 0.6, reason: ReviewReason = .numberNotRead
     ) -> FrameSignal<String> {
         .identified(key: key, related: related, similarity: similarity, unsure: reason, payload: "\(key)@\(similarity)")
     }

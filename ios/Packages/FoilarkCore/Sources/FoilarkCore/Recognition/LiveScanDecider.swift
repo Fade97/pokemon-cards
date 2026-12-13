@@ -2,7 +2,7 @@
 public enum FrameSignal<Payload> {
     case empty
     case unreadable
-    case identified(key: String, related: Set<String>, similarity: Float, unsure: ScanReviewReason?, payload: Payload)
+    case identified(key: String, related: Set<String>, similarity: Float, unsure: ReviewReason?, payload: Payload)
 }
 
 extension FrameSignal: Equatable where Payload: Equatable {}
@@ -10,7 +10,7 @@ extension FrameSignal: Sendable where Payload: Sendable {}
 
 public enum ScanEvent<Payload> {
     case add(Payload)
-    case review(Payload, reason: ScanReviewReason)
+    case review(Payload, reason: ReviewReason)
 
     public var payload: Payload {
         switch self {
@@ -48,14 +48,14 @@ public final class LiveScanDecider<Payload> {
     private struct Observation {
         let similarity: Float
         let payload: Payload
-        let unsure: ScanReviewReason?
+        let unsure: ReviewReason?
     }
 
     private struct Votes {
         var count = 0
         var latestFrame = 0
         var best: Observation
-        var latestReason: ScanReviewReason?
+        var latestReason: ReviewReason?
     }
 
     private final class Track {
