@@ -1,7 +1,9 @@
 # Foilark for iOS — build plan
 
 Status: draft for Fabian's approval (2026-12-13). Decision record: [ADR 0017](../adr/0017-native-swiftui-ios.md).
-Decided with Fabian: native SwiftUI, builds on GitHub Actions macOS, MVP first then parity, TestFlight on iPhone and iPad.
+Decided with Fabian: native SwiftUI, builds on GitHub Actions macOS, TestFlight on iPhone and iPad. **Changed 2026-12-13:**
+after phase 0, release 1 targets full feature and visual parity with the Android app (all of §1 incl. the "later waves"),
+built by the swarm in waves A–D (contracts → platform → screens → integration); visual reference `design/screenshots/pearl-101`.
 
 ## 1. Goal and scope
 
