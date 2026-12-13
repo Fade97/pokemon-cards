@@ -134,7 +134,9 @@ enum DemoMode {
                 let month = String(format: "%04d-%02d", date.year, date.month)
                 if !months.contains(month) { months.append(month) }
                 let t = Double(offset) / Double(days - 1)
-                let wobble = sin(Double(offset) * 0.7 + Double(item.end % 7)) * 0.025
+                // Two slow waves of different length, so the line looks like a market, not a metronome.
+                let phase = Double(item.end % 7)
+                let wobble = sin(Double(offset) * 0.21 + phase) * 0.02 + sin(Double(offset) * 0.057 + phase * 2) * 0.03
                 let amount = Double(item.start) + (Double(item.end) - Double(item.start)) * t
                 let value = offset == days - 1 ? item.end : Int64((amount * (1 + wobble)).rounded())
                 byMonth[month, default: ([], [])].days.append(String(date.day))
@@ -149,8 +151,9 @@ enum DemoMode {
                 }
             }
         }
-        for item in series {
-            for month in months { fetches.append(PriceHistoryFetchEntity(cardId: item.cardId, month: month, fetchedAt: fetchedAt)) }
+        // Every sample card counts as fetched, with history or without (the JP cards), so no chart asks the network.
+        for cardId in Set(DebugTools.sampleCards.map(\.id)).sorted() {
+            for month in months { fetches.append(PriceHistoryFetchEntity(cardId: cardId, month: month, fetchedAt: fetchedAt)) }
         }
         return (rows, fetches)
     }

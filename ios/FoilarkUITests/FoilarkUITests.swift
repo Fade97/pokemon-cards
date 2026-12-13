@@ -5,6 +5,18 @@ import XCTest
 /// The first-run gate, on the real (empty) app. Its class sorts before the flow's, so this plain launch also warms up
 /// a cold simulator before the long flow (a first launch on a busy CI runner can exceed XCUITest's launch timeout).
 final class FoilarkUIAFirstRunTests: XCTestCase {
+    /// Runs first: a launch that may hit XCUITest's launch timeout on a cold simulator, which is not the app's fault.
+    @MainActor
+    func testA0WarmUpTheSimulator() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FoilarkDemo"]
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        XCTExpectFailure("a cold simulator may time out on its first launch", options: options)
+        app.launch()
+        app.terminate()
+    }
+
     @MainActor
     func testFirstStartShowsTheLanguagePicker() {
         let app = XCUIApplication()
@@ -73,8 +85,9 @@ final class FoilarkUIFlowTests: XCTestCase {
                     _ = image.waitForExistence(timeout: 5)
                 }
 
-                let copy = element("card.copy")
-                if tap(scrollTo(copy)) {
+                // "Add a copy" is pinned under the card on every width; it opens the same sheet a copy row does.
+                let addCopy = app.buttons["Add a copy"].firstMatch
+                if tap(addCopy) {
                     let cancel = app.buttons["Cancel"].firstMatch
                     XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the copy sheet")
                     pause(1)
@@ -89,14 +102,16 @@ final class FoilarkUIFlowTests: XCTestCase {
         let field = app.textFields.firstMatch
         if field.waitForExistence(timeout: 10) {
             field.tap()
-            field.typeText("Pikachu")
+            field.typeText("Pikachu\n")
             pause(2)
         } else {
             XCTFail("the search field")
         }
         shot("08-search")
 
-        // Settings → languages → licenses.
+        // Settings → languages → licenses. The keyboard goes first, so it can't take the tap meant for the tab.
+        let searchKey = app.keyboards.buttons["search"].firstMatch
+        if searchKey.exists { searchKey.tap() }
         openTab("Settings", route: "settings")
         let languages = element("settings.languages")
         XCTAssertTrue(languages.waitForExistence(timeout: 10), "Settings")
@@ -165,11 +180,20 @@ final class FoilarkUIFlowTests: XCTestCase {
     @MainActor
     private func scrollTo(_ element: XCUIElement) -> XCUIElement {
         var tries = 0
-        while tries < 6, !(element.exists && element.isHittable) {
+        while tries < 8, !isOnScreen(element) {
             app.swipeUp()
             tries += 1
         }
         return element
+    }
+
+    /// Inside the window, not just loaded: a scroll view's rows off screen still report as hittable.
+    @MainActor
+    private func isOnScreen(_ element: XCUIElement) -> Bool {
+        guard element.exists, element.isHittable else { return false }
+        let window = app.windows.firstMatch.frame
+        let frame = element.frame
+        return !frame.isEmpty && window.insetBy(dx: 0, dy: 60).contains(CGPoint(x: frame.midX, y: frame.midY))
     }
 
     @MainActor
@@ -186,6 +210,21 @@ final class FoilarkUIFlowTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
 
+    /// The screen as a person sees it: XCUIScreen gives an iPad in landscape in the portrait buffer's orientation.
+    @MainActor
+    private func upright(_ image: UIImage) -> UIImage {
+        guard isPad, image.size.height > image.size.width else { return image }
+        let size = CGSize(width: image.size.height, height: image.size.width)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            // Landscape left: the screen's top is the buffer's right edge, so turn a quarter counter-clockwise.
+            context.cgContext.translateBy(x: 0, y: size.height)
+            context.cgContext.rotate(by: -.pi / 2)
+            image.draw(at: .zero)
+        }
+    }
+
     @MainActor
     private func shot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
@@ -197,7 +236,7 @@ final class FoilarkUIFlowTests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["FOILARK_SHOTS_DIR"], !dir.isEmpty {
             let folder = URL(fileURLWithPath: dir, isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? screenshot.pngRepresentation.write(to: folder.appendingPathComponent("\(device)-\(name).png"))
+            try? upright(screenshot.image).pngData()?.write(to: folder.appendingPathComponent("\(device)-\(name).png"))
         }
     }
 }
