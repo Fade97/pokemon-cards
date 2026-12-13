@@ -178,10 +178,8 @@ final class PackStoreTests: PackTestCase {
 
     func testPacksAndModelsAreCountedInBytes() async throws {
         try await install([en1])
-        XCTAssertEqual(
-            try XCTUnwrap(installed.packs["en"]).size,
-            Int64(en1.cardsJsonGz.count + en1.index.count)
-                + PackFileSystem.size(of: XCTUnwrap(installed.packs["en"]).dir.appendingPathComponent("pack.json"))
-        )
+        let pack = try XCTUnwrap(installed.packs["en"])
+        let meta = PackFileSystem.size(of: pack.dir.appendingPathComponent("pack.json"))
+        XCTAssertEqual(pack.size, Int64(en1.cardsJsonGz.count + en1.index.count) + meta)
     }
 }

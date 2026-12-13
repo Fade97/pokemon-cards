@@ -104,13 +104,14 @@ final class PackSyncTests: PackTestCase {
         server.status["catalog.json"] = 429
         manager.addLanguages(["en"])
 
-        XCTAssertEqual(try await sync(true), .retry(reason: "Pack service rate limit, retry after 7 s"))
+        let outcome = try await sync(true)
+        XCTAssertEqual(outcome, .retry(reason: "Pack service rate limit, retry after 7 s"))
         XCTAssertEqual(manager.state.error, "Pack service rate limit, retry after 7 s")
         XCTAssertFalse(manager.state.failed)
     }
 
     func testNothingWantedAndNothingInstalledDoesNotTouchTheNetwork() async throws {
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
         XCTAssertTrue(server.requests.isEmpty)
     }
 
@@ -138,7 +139,7 @@ final class PackSyncTests: PackTestCase {
 
         server.publish(en2, model: model, bases: [en1])
         server.clearRequests()
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
 
         XCTAssertEqual(server.paths(), ["catalog.json", "en/delta-1-2.json.gz", "en/delta-1-2.bin"])
         let pack = try XCTUnwrap(installed.packs["en"])
@@ -162,7 +163,7 @@ final class PackSyncTests: PackTestCase {
 
         let en1b = withPrintings(en1, version: 2)
         server.publish(en1b, model: model, bases: [en1])
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
 
         let pack = try XCTUnwrap(installed.packs["en"])
         XCTAssertEqual(pack.meta.version, 2)
@@ -192,13 +193,13 @@ final class PackSyncTests: PackTestCase {
         XCTAssertFalse(try XCTUnwrap(installed.packs["en"]).meta.printingsKept)
 
         server.clearRequests()
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
 
         XCTAssertTrue(Set(server.paths()).isSuperset(of: ["en/cards-1.json.gz", "en/index-1.bin"]))
         XCTAssertTrue(try XCTUnwrap(installed.packs["en"]).meta.printingsKept)
         // Once is enough.
         server.clearRequests()
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
         XCTAssertEqual(server.paths(), ["catalog.json"])
     }
 
@@ -212,7 +213,7 @@ final class PackSyncTests: PackTestCase {
             return rows
         }
         server.clearRequests()
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
 
         XCTAssertTrue(server.paths().contains("en/cards-2.json.gz"))
         XCTAssertEqual(version("en"), 2)
@@ -238,7 +239,7 @@ final class PackSyncTests: PackTestCase {
         XCTAssertTrue(PackFileSystem.exists(try XCTUnwrap(before.model).embedderFile))
 
         server.corrupt = [:]
-        XCTAssertEqual(try await sync(false), .done)
+        try await syncDone(false)
         XCTAssertEqual(installed.model?.id, m2)
         XCTAssertEqual(installed.versions, ["de": 2, "en": 2])
         XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(before.model).dir.path), "the old model is deleted after the switch")
@@ -316,7 +317,7 @@ final class PackSyncTests: PackTestCase {
         if case let .failed(reason)? = manager.state.progress["en"] { XCTAssertFalse(reason.isEmpty) } else { XCTFail("the language is marked failed") }
 
         server.clearRequests()
-        XCTAssertEqual(try await sync(false), .done)
+        try await syncDone(false)
 
         XCTAssertEqual(server.requests.map(\.path), ["en/index-1.bin"], "the verified card file and the model are not fetched again")
         XCTAssertEqual(server.requests.first?.range, "bytes=200-")
@@ -361,7 +362,7 @@ final class PackSyncTests: PackTestCase {
         _ = try await sync(true)
 
         manager = makeManager(freeSpace: { PackSyncEngine.freeSpaceMargin * 10 })
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
         XCTAssertEqual(version("en"), 1)
     }
 

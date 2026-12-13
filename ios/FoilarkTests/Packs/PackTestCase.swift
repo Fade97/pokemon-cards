@@ -94,6 +94,12 @@ class PackTestCase: XCTestCase {
         try await manager.sync(poll: poll)
     }
 
+    /// A sync that must end in `.done` (XCTest's autoclosures can't await).
+    func syncDone(_ poll: Bool = false, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let outcome = try await sync(poll)
+        XCTAssertEqual(outcome, .done, file: file, line: line)
+    }
+
     /// A model and the packs on it, wanted and installed by a first sync.
     @discardableResult
     func install(_ packs: [FxPack], corners: Data? = nil) async throws -> String {

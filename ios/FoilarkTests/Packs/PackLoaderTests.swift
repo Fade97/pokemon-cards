@@ -50,7 +50,7 @@ final class PackLoaderTests: PackTestCase {
         XCTAssertEqual(manager.installed.usable, ["en"])
         // A repair downloads the broken pack in full and clears the mark.
         manager.repair("de")
-        XCTAssertEqual(try await sync(false), .done)
+        try await syncDone(false)
         XCTAssertEqual(installed.usable, ["de", "en"])
     }
 
@@ -76,7 +76,7 @@ final class PackLoaderTests: PackTestCase {
 
         // A pack update commits v2 and deletes v1 while recognition still loads the v1 snapshot.
         server.publish(en2, model: m1)
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(v1.packs["en"]).dir.path))
         let stalePack = PackLoader.load(v1)
         XCTAssertEqual(stalePack.broken, ["en"])
@@ -87,7 +87,7 @@ final class PackLoaderTests: PackTestCase {
         let v2 = installed
         let m2 = server.publishModel("mnv4", Data(repeating: 9, count: 310))
         server.publish(FxPack("en", 3, sets: en2.sets, cards: en2.cards), model: m2)
-        XCTAssertEqual(try await sync(true), .done)
+        try await syncDone(true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(v2.model).dir.path))
         let staleModel = PackLoader.load(v2)
         XCTAssertTrue(staleModel.modelBroken)
@@ -106,7 +106,7 @@ final class PackLoaderTests: PackTestCase {
         XCTAssertTrue(load.modelBroken)
         manager.reportLoad(load)
         XCTAssertTrue(installed.usable.isEmpty)
-        XCTAssertEqual(try await sync(false), .done)
+        try await syncDone(false)
         XCTAssertFalse(installed.modelBroken)
         XCTAssertEqual(PackLoader.load(installed).loaded?.languages, ["en"])
     }
