@@ -68,6 +68,40 @@ final class StillImageFrameSourceTests: XCTestCase {
         wait(for: [resumed], timeout: 5)
     }
 
+    func testTimerDropsFramesUntilAsyncAnalysisReturns() {
+        let source = FrameSourceFactory.make(mode: .demo)
+        let (gate, continuation) = AsyncStream<Void>.makeStream()
+        defer {
+            continuation.finish()
+            source.stop()
+        }
+        let frames = OSAllocatedUnfairLock(initialState: 0)
+        let analyzing = expectation(description: "First frame begins analysis")
+        let unexpected = expectation(description: "No further frames while analysis is suspended")
+        unexpected.isInverted = true
+        let resumed = expectation(description: "Next frame begins once analysis returns")
+        let released = OSAllocatedUnfairLock(initialState: false)
+        source.start { _, _ in
+            let count = frames.withLock { value in
+                value += 1
+                return value
+            }
+            if count == 1 {
+                analyzing.fulfill()
+                for await _ in gate { break }
+            } else if !released.withLock({ $0 }) {
+                unexpected.fulfill()
+            } else if count == 2 {
+                resumed.fulfill()
+            }
+        }
+        wait(for: [analyzing], timeout: 5)
+        wait(for: [unexpected], timeout: 0.6)
+        released.withLock { $0 = true }
+        continuation.yield(())
+        wait(for: [resumed], timeout: 5)
+    }
+
     #if targetEnvironment(simulator)
     func testSimulatorLiveModeUsesStillSource() {
         XCTAssertTrue(FrameSourceFactory.make() is StillImageFrameSource)

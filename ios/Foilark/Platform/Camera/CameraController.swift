@@ -280,7 +280,7 @@ private final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
         session.commitConfiguration()
 
         guard let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(0),
-              output.availableVideoCVPixelFormatTypes.contains(NSNumber(value: kCVPixelFormatType_32BGRA)) else {
+              output.availableVideoPixelFormatTypes.contains(kCVPixelFormatType_32BGRA) else {
             session.beginConfiguration()
             session.removeOutput(output)
             session.removeInput(input)
@@ -423,7 +423,7 @@ private final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
             let uprightSize = preview.orientation.uprightSize(size)
             guard let area = preview.searchArea(in: uprightSize),
                   let upright = frame.upright(preview.orientation) else { return nil }
-            return (upright, area)
+            return (ScanPixelBuffer(value: upright), area)
         }
     }
 }

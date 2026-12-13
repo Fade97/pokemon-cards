@@ -96,7 +96,7 @@ private final class StillImageCapture: @unchecked Sendable {
         if delivery.offer({
             let width = CVPixelBufferGetWidth(image.value)
             let height = CVPixelBufferGetHeight(image.value)
-            return (image.value, ScanGuide.forFrame(width: width, height: height).searchArea)
+            return (image, ScanGuide.forFrame(width: width, height: height).searchArea)
         }) {
             nextImage = (nextImage + 1) % images.count
         }

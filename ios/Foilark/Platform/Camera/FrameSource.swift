@@ -4,9 +4,10 @@ import FoilarkCore
 import Foundation
 
 /// The buffer is upright, 32BGRA, and read-only. The rectangle includes the guide's search margin.
-/// Run recognition synchronously in this handler, on the source's analysis queue. Returning releases the
-/// source to deliver the next frame. An admitted frame can finish after a pause or stop.
-typealias ScanFrameHandler = @Sendable (CVPixelBuffer, PixelRect) -> Void
+/// Await recognition in this handler so the next capture is admitted only after the engine returns.
+/// Copy the buffer into the engine's image type before crossing into its actor. An admitted frame can
+/// finish after a pause or stop.
+typealias ScanFrameHandler = @Sendable (CVPixelBuffer, PixelRect) async -> Void
 
 enum FrameAnalysisMode: Sendable {
     case gpu
@@ -41,8 +42,8 @@ enum FrameSourceFactory {
     }
 }
 
-/// The owner's serial queue is the only caller. The analysis queue invokes the handler and then releases
-/// the slot on the owner's queue. Captures which arrive while it is occupied are dropped.
+/// The owner's serial queue is the only caller. Frame preparation runs on the analysis queue.
+/// The slot stays occupied across awaits in the handler, with no pending frame backlog.
 final class FrameDelivery: @unchecked Sendable {
     private let ownerQueue: DispatchQueue
     private let analysisQueue = DispatchQueue(label: "app.foilark.scan.analysis", qos: .userInitiated)
@@ -54,17 +55,25 @@ final class FrameDelivery: @unchecked Sendable {
     }
 
     @discardableResult
-    func offer(_ makeFrame: @escaping @Sendable () -> (CVPixelBuffer, PixelRect)?) -> Bool {
+    func offer(_ makeFrame: @escaping @Sendable () -> (ScanPixelBuffer, PixelRect)?) -> Bool {
         dispatchPrecondition(condition: .onQueue(ownerQueue))
         let milliseconds = DispatchTime.now().uptimeNanoseconds / 1_000_000
         guard let handler, throttle.begin(at: milliseconds) else { return false }
         analysisQueue.async {
-            if let (buffer, rect) = makeFrame() {
-                handler(buffer, rect)
+            guard let (buffer, rect) = makeFrame() else {
+                self.releaseFrame()
+                return
             }
-            self.ownerQueue.async { self.throttle.finish() }
+            Task.detached(priority: .userInitiated) {
+                await handler(buffer.value, rect)
+                self.releaseFrame()
+            }
         }
         return true
+    }
+
+    private func releaseFrame() {
+        ownerQueue.async { self.throttle.finish() }
     }
 }
 
