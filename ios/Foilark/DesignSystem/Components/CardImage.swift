@@ -45,20 +45,26 @@ struct CardPlaceholder: View {
 
 /// A card face from an image URL (the TCGdex CDN) or the user's own photo. The numbered placeholder sits underneath, so
 /// it shows while loading, offline before the first load, and for cards without an image. `missing` cards are drawn in
-/// black and white, as in the set grid's Cards view (ADR 0010). The disk cache and the choice between own photo and CDN
-/// image (`cardImageModel` on Android) belong to the image loader of the platform layer, which passes the final URL.
+/// black and white, as in the set grid's Cards view (ADR 0010). The choice between own photo and CDN image
+/// (`cardImageModel` on Android) is `CardImageSource.choose`; the memory and disk cache are `CardImageLoader`'s
+/// (`Platform/Images`), which `CachedCardImage` reads from the environment.
 struct CardImage: View {
-    let url: URL?
+    let source: CardImageSource
     let localId: String
     let printedTotal: Int?
     var missing = false
     @Environment(\.colorScheme) private var colorScheme
 
-    init(url: URL?, localId: String, printedTotal: Int?, missing: Bool = false) {
-        self.url = url
+    init(source: CardImageSource, localId: String, printedTotal: Int?, missing: Bool = false) {
+        self.source = source
         self.localId = localId
         self.printedTotal = printedTotal
         self.missing = missing
+    }
+
+    /// A CDN image by URL; nil shows the placeholder only.
+    init(url: URL?, localId: String, printedTotal: Int?, missing: Bool = false) {
+        self.init(source: url.map(CardImageSource.cdn) ?? .placeholder, localId: localId, printedTotal: printedTotal, missing: missing)
     }
 
     var body: some View {
@@ -70,9 +76,9 @@ struct CardImage: View {
             .overlay {
                 ZStack {
                     CardPlaceholder(localId: localId, printedTotal: printedTotal)
-                    if let url {
-                        AsyncImage(url: url) { phase in
-                            if let image = phase.image {
+                    if source != .placeholder {
+                        CachedCardImage(source: source) { image in
+                            if let image {
                                 ZStack {
                                     // Once the image is in, the placeholder goes: under a faded missing card its number
                                     // showed through the art (#218). The plain card colour stays behind the faded image.
