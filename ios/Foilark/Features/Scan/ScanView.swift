@@ -1,17 +1,496 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import FoilarkCore
 import SwiftUI
+import UIKit
 
-/// Stub for `ui/scan/ScanScreen.kt` (route `scan/home`). Replaced by the Scan feature.
+/// Live scan (DESIGN.md, Recognition; Pearl scanner, #98), route `scan/home`. Port of `ui/scan/ScanScreen.kt`: no
+/// shutter. A card held in the guide is added to All Cards as soon as its number confirms it, unsure cards go to
+/// Review, and the camera never stops for either. A chip in the tray picks a custom collection the scans go into as well
+/// (#139). The camera area says what is happening (searching, reading, added, saved for review, not recognized, paused,
+/// camera error); the tray below shows the count, the review queue and the latest card with its finish, edition and
+/// condition, plus Undo.
 struct ScanView: View {
+    @Environment(AppContainer.self) private var container: AppContainer?
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(AppSettingsStore.self) private var environmentSettings: AppSettingsStore?
+    @Environment(\.scanServices) private var environmentServices
+
     var body: some View {
-        ComingSoonView(title: Text("scan_title"), links: links)
+        let settings = container?.settings ?? environmentSettings ?? AppSettingsStore(defaults: .standard)
+        let services = environmentServices ?? container?.scanServices ?? .none
+        let packs: (any ScanPackSource)? = container?.packManager
+        ScanHost(services: services, settings: settings, packs: packs, actions: ScanActions(router: router))
+            // The services arrive after the first frame: a screen built for the old ones starts over.
+            .id(ScanHostIdentity(services: services, packs: packs))
+    }
+}
+
+/// Which services a `ScanHost` was built for: the slots are filled once at start, so their presence is enough.
+private struct ScanHostIdentity: Hashable {
+    let slots: [Bool]
+    let packs: ObjectIdentifier?
+
+    @MainActor
+    init(services: ScanServices, packs: (any ScanPackSource)?) {
+        slots = [services.scans != nil, services.reviewQueue != nil, services.collections != nil, services.prices != nil,
+                 services.milestones != nil, services.contributions != nil]
+        self.packs = packs.map { ObjectIdentifier($0) }
+    }
+}
+
+/// Where the Scan screen leads (`CardIndexApp.kt`: Review and the Lab open above Scan; Collections, a set, a card and
+/// the languages leave the tab).
+struct ScanActions {
+    var openReview: () -> Void = {}
+    var openLab: (() -> Void)? = nil
+    var openLanguages: () -> Void = {}
+    var openCollections: () -> Void = {}
+    var openSet: (String) -> Void = { _ in }
+    var openCard: (RefCard) -> Void = { _ in }
+
+    @MainActor
+    init(router: AppRouter?) {
+        openReview = { router?.navigate(.review) }
+        #if DEBUG
+        // The lab is a test bench for the models; release builds don't offer it.
+        openLab = { router?.navigate(.lab) }
+        #endif
+        openLanguages = { router?.navigateTopLevel(.settings) }
+        openCollections = { router?.navigateTopLevel(.collections) }
+        openSet = { router?.open(.set(setId: $0, languages: [])) }
+        openCard = { router?.open(.collectionsCard(cardId: $0.cardId, language: $0.lang)) }
     }
 
-    private var links: [ComingSoonView.Link] {
-        var links = [ComingSoonView.Link(label: "Review", route: .review)]
-        #if DEBUG
-        links.append(.init(label: "Recognition lab", route: .lab))
-        #endif
-        return links
+    init() {}
+}
+
+/// The camera as the screen shows it: permission, problems and the light.
+struct ScanCameraStatus: Equatable {
+    var permission: CameraPermissionState = .authorized
+    var problem: ScanCameraProblem? = nil
+    var hasTorch = false
+    var torchOn = false
+    /// Asking for the camera is running (the system alert is up).
+    var requesting = false
+}
+
+/// Owns the view model and the frame source for as long as the Scan tab lives.
+private struct ScanHost: View {
+    @State private var model: ScanViewModel
+    /// Made once, on first appearance: a camera session is too heavy to build on every `init` of this view.
+    @State private var source: (any FrameSource)?
+    @Environment(\.scenePhase) private var scenePhase
+    private let actions: ScanActions
+
+    init(services: ScanServices, settings: AppSettingsStore, packs: (any ScanPackSource)?, actions: ScanActions) {
+        _model = State(initialValue: ScanViewModel(services: services, settings: settings, packs: packs))
+        self.actions = actions
+    }
+
+    private var camera: CameraController? { source as? CameraController }
+
+    private func attach() {
+        let current = source ?? FrameSourceFactory.make(mode: .live)
+        source = current
+        model.attach(current)
+    }
+
+    private var cameraStatus: ScanCameraStatus {
+        guard let camera else { return ScanCameraStatus() }
+        return ScanCameraStatus(
+            permission: camera.permission.state,
+            problem: ScanCameraProblem(camera.status),
+            hasTorch: camera.hasTorch,
+            torchOn: camera.isTorchOn,
+            requesting: camera.permission.isRequesting
+        )
+    }
+
+    var body: some View {
+        let status = cameraStatus
+        let live = model.isLive && status.permission == .authorized
+        ScanScreen(
+            model: model,
+            camera: status,
+            actions: actions,
+            onRequestPermission: { Task { await camera?.requestPermission() } },
+            onRefocus: { camera?.focusOnGuide() },
+            onToggleTorch: { camera?.toggleTorch() }
+        ) {
+            if let camera {
+                CameraPreviewView(controller: camera, scaling: .fit)
+            } else if source != nil {
+                ScanStillPreview()
+            }
+        }
+        // The camera's dark ground runs up behind the status bar, whose icons turn light, as in the card viewer (#218).
+        .toolbarBackground(live ? PearlCamera.background : Pearl.background, for: .navigationBar)
+        .toolbarBackground(live ? .visible : .hidden, for: .navigationBar)
+        .toolbarColorScheme(live ? .dark : nil, for: .navigationBar)
+        .toolbar(live ? .visible : .hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await model.run() }
+        .task(id: model.packs?.installedKey) { await model.loadEngine() }
+        .onAppear { attach() }
+        .onDisappear { model.detach() }
+        .onChange(of: scenePhase, initial: true) { _, phase in source?.setSceneActive(phase == .active) }
+        .onChange(of: status.permission) { _, permission in
+            // Coming back from Settings (or a revoked permission) must show the right state without a restart.
+            if permission == .authorized { attach() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            camera?.permission.refresh()
+        }
+    }
+}
+
+/// The simulator's stand-in for the camera picture: the bundled demo frame the still-image source analyses, shown
+/// aspect-fit like the camera preview.
+private struct ScanStillPreview: View {
+    var body: some View {
+        if let url = Bundle.main.url(forResource: "CameraDemoFrame", withExtension: "png"),
+           let image = UIImage(contentsOfFile: url.path) {
+            Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
+        } else {
+            PearlCamera.background
+        }
+    }
+}
+
+/// The screen itself, free of the camera hardware: `preview` is the picture (the camera layer, a still image in the
+/// simulator and in screenshots). `scrollable` false lays the tray out at its full height (`ImageRenderer` draws no
+/// scroll views); `staticHalo` pins the reveal's halo for screenshots.
+struct ScanScreen<Preview: View>: View {
+    let model: ScanViewModel
+    let camera: ScanCameraStatus
+    let actions: ScanActions
+    var onRequestPermission: () -> Void = {}
+    var onRefocus: () -> Void = {}
+    var onToggleTorch: () -> Void = {}
+    var scrollable = true
+    var staticHalo: Double? = nil
+    @ViewBuilder let preview: () -> Preview
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let live = model.isLive && camera.permission == .authorized
+        ZStack {
+            (live ? PearlCamera.background : Pearl.background).ignoresSafeArea()
+            switch model.engineState {
+            case let .failed(message):
+                ScanMessage(scrollable: scrollable) {
+                    StatusNotice(ScanLabels.string("scan_engine_failed", message), tone: .error)
+                    if let openLab = actions.openLab { SecondaryButton(ScanLabels.string("scan_open_lab"), action: openLab) }
+                }
+            case let .noLanguages(broken):
+                ScanMessage(scrollable: scrollable) {
+                    if let wait = model.packWait {
+                        ScanPackWaitNotice(wait: wait)
+                    } else {
+                        StatusNotice(ScanLabels.string("scan_no_languages"), tone: .warning)
+                    }
+                    if !broken.isEmpty {
+                        let names = broken.sorted().map { ScanLabels.languageName($0) }.joined(separator: ", ")
+                        StatusNotice(ScanLabels.string("scan_broken_languages", names), tone: .error)
+                    }
+                    PrimaryButton(ScanLabels.string("scan_open_languages"), action: actions.openLanguages)
+                    if let openLab = actions.openLab { SecondaryButton(ScanLabels.string("scan_open_lab"), action: openLab) }
+                }
+            case .loading, .ready:
+                if camera.permission == .authorized {
+                    ScanLive(model: model, camera: camera, actions: actions, onRefocus: onRefocus,
+                             onToggleTorch: onToggleTorch, scrollable: scrollable, staticHalo: staticHalo, preview: preview)
+                } else {
+                    permissionMessage
+                }
+            }
+        }
+    }
+
+    /// iOS asks for the camera once; after a no, only the Settings app can turn it on (Android asks again first).
+    private var permissionMessage: some View {
+        ScanMessage(scrollable: scrollable) {
+            if let message = camera.permission.message {
+                StatusNotice(String(localized: message), tone: camera.permission == .notDetermined ? .info : .warning)
+            }
+            if let action = camera.permission.actionTitle {
+                PrimaryButton(String(localized: action), enabled: !camera.requesting, fillWidth: true) {
+                    if let url = camera.permission.settingsURL {
+                        openURL(url)
+                    } else {
+                        onRequestPermission()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A full-screen state instead of the camera: title, notices and actions, scrollable for large text.
+private struct ScanMessage<Content: View>: View {
+    var scrollable = true
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let column = VStack(alignment: .leading, spacing: Spacing.md) {
+            Text(ScanLabels.string("scan_title"))
+                .pearlText(.headlineMedium)
+                .foregroundStyle(Pearl.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(.horizontal, Spacing.gutter)
+        .padding(.vertical, Spacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if scrollable {
+            ScrollView { column }
+        } else {
+            column.frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+/// The first languages are downloading or waiting for a network: scanning starts when they are in.
+struct ScanPackWaitNotice: View {
+    let wait: PackWait
+
+    var body: some View {
+        let text: String = switch wait {
+        case let .downloading(done, total) where total > 0:
+            ScanLabels.string("scan_packs_downloading", ScanLabels.fileSize(done), ScanLabels.fileSize(total))
+        case .downloading: ScanLabels.string("scan_packs_starting")
+        case .installing: ScanLabels.string("scan_packs_installing")
+        case let .waiting(wifiOnly): ScanLabels.string(wifiOnly ? "scan_packs_waiting_wifi" : "scan_packs_waiting")
+        }
+        StatusNotice(text)
+        if case let .downloading(done, total) = wait {
+            // Before the first file starts there is no total yet: an empty track, as the bar has nothing to show.
+            ScanProgressBar(fraction: total > 0 ? Double(done) / Double(total) : 0)
+                .accessibilityValue(total > 0 ? "\(Int(100 * Double(done) / Double(total))) %" : "")
+        }
+    }
+}
+
+/// Which sheet the tray has open.
+private enum ScanSheet: Identifiable, Hashable {
+    case receipt, target
+    case variant(copyId: Int64)
+
+    var id: Self { self }
+}
+
+/// The camera with its overlay and readings, the button strip under it and the tray.
+private struct ScanLive<Preview: View>: View {
+    let model: ScanViewModel
+    let camera: ScanCameraStatus
+    let actions: ScanActions
+    let onRefocus: () -> Void
+    let onToggleTorch: () -> Void
+    let scrollable: Bool
+    let staticHalo: Double?
+    let preview: () -> Preview
+
+    @State private var focusTaps = 0
+    @State private var halo = 0.0
+    @State private var playedHalo: Int64 = 0
+    @State private var sheet: ScanSheet?
+    @State private var haptics = ScanHaptics()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                cameraArea
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .background(PearlCamera.background)
+                // Under the picture, not over it: over it, the buttons covered the guide's lower edge, where the
+                // collector number sits (#218).
+                buttonStrip
+                // The preview keeps at least about half the screen; a tall tray (large text) scrolls instead.
+                tray(maxHeight: proxy.size.height * 0.5)
+            }
+        }
+        .onChange(of: model.tray) { before, after in feel(before, after) }
+        .onChange(of: model.milestone) { before, after in
+            // A set milestone (#169) gets its own, stronger feel, once per milestone.
+            if let after, after != before { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+        }
+        .task(id: haloDecision) { await playHalo(haloDecision) }
+        .sheet(item: $sheet) { sheet in
+            sheetContent(sheet)
+                .presentationDragIndicator(.visible)
+                .presentationDetents(sheet == .receipt ? [.large] : [.medium, .large])
+        }
+    }
+
+    // MARK: Camera
+
+    private var cameraArea: some View {
+        let viewfinder = model.viewfinder
+        return ZStack {
+            preview()
+            if viewfinder.frameWidth > 0 {
+                ScanFrameOverlay(
+                    frameWidth: viewfinder.frameWidth,
+                    frameHeight: viewfinder.frameHeight,
+                    guide: ScanGuide.forFrame(width: viewfinder.frameWidth, height: viewfinder.frameHeight).box,
+                    // A paused camera shows no live outline: nothing is being read.
+                    outline: model.paused ? nil : viewfinder.outline,
+                    outlineColor: scanOutlineColor(viewfinder.hint),
+                    halo: staticHalo ?? halo
+                )
+            }
+            // Over the picture, under the readings: a tap anywhere refocuses on the guide (#197). VoiceOver gets the same
+            // as a named button, since the hint tells everyone to tap it (#218).
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    onRefocus()
+                    focusTaps += 1
+                }
+                .accessibilityElement()
+                .accessibilityLabel(ScanLabels.string("scan_refocus"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction {
+                    onRefocus()
+                    focusTaps += 1
+                }
+            ScanFocusCue(taps: focusTaps)
+            // The status chip, then the reading under it: stacked, so a larger font moves the reading down (#218).
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                ScanLiveStatus(paused: model.paused, ready: !model.engineState.isLoading, cameraOff: camera.problem != nil)
+                ScanCameraReading(
+                    engine: model.engineState, viewfinder: viewfinder, hit: model.hit, priceSource: model.priceSource,
+                    paused: model.paused, problem: camera.problem, onResume: { model.setPaused(false) }
+                )
+                .padding(.horizontal, Spacing.xs)
+            }
+            .padding(.horizontal, Spacing.gutter)
+            .padding(.vertical, Spacing.md)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private var buttonStrip: some View {
+        HStack(spacing: Spacing.sm) {
+            ScanCameraButton(
+                title: ScanLabels.string(model.paused ? "scan_resume" : "scan_pause"),
+                icon: model.paused ? .play : .pause
+            ) { model.setPaused(!model.paused) }
+            // Only on a camera with a light, and off while the camera reports an error (#250).
+            if camera.hasTorch {
+                ScanCameraButton(title: ScanLabels.string(camera.torchOn ? "scan_light_off" : "scan_light"),
+                                 enabled: camera.problem == nil, action: onToggleTorch)
+            }
+            if let openLab = actions.openLab {
+                ScanCameraButton(title: ScanLabels.string("scan_open_lab"), action: openLab)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.sm)
+        .background(PearlCamera.background)
+    }
+
+    // MARK: Tray
+
+    private func tray(maxHeight: CGFloat) -> some View {
+        let content = ScanTrayContent(
+            model: model,
+            onOpenReview: actions.openReview,
+            onOpenCollections: actions.openCollections,
+            onOpenSet: actions.openSet,
+            onOpenCard: actions.openCard,
+            onChangeVariant: { sheet = .variant(copyId: $0.copyId) },
+            onChooseTarget: { sheet = .target },
+            onOpenReceipt: { sheet = .receipt }
+        )
+        let shape = UnevenRoundedRectangle(topLeadingRadius: PearlShapes.extraLarge, topTrailingRadius: PearlShapes.extraLarge,
+                                           style: .circular)
+        return Group {
+            if scrollable {
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView { content }
+                }
+            } else {
+                content
+            }
+        }
+        .frame(maxHeight: scrollable ? maxHeight : nil)
+        .fixedSize(horizontal: false, vertical: !scrollable)
+        .background(Pearl.surface, in: shape)
+        // The sheet's rounded top gets a hairline: in dark mode the page and the camera ground are nearly the same
+        // (#221). Only the top, so it never doubles the tab bar's own line below.
+        .overlay {
+            shape.stroke(Pearl.outlineVariant, lineWidth: 1)
+                .mask(alignment: .top) { Rectangle().frame(height: 22) }
+                .allowsHitTesting(false)
+        }
+        // On the camera's dark ground, so the tray's rounded top corners show under the button strip (#218).
+        .background(PearlCamera.background)
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: ScanSheet) -> some View {
+        switch sheet {
+        case .receipt:
+            ScanReceiptSheet(model: model) { self.sheet = nil }
+        case .target:
+            ScanTargetSheet(collections: model.collections, chosenId: model.target?.id) { id in
+                model.chooseTarget(id)
+                self.sheet = nil
+            }
+        case let .variant(copyId):
+            // The latest version of that copy's choices, so chips update while the sheet is open.
+            if let added = model.tray.history.compactMap(\.asAdded).first(where: { $0.copyId == copyId }) {
+                ScanVariantSheet(added: added, onChoose: { model.chooseVariant(copyId: copyId, $0) }, onDone: { self.sheet = nil })
+            }
+        }
+    }
+
+    // MARK: Reveal
+
+    /// The decision whose valuable halo shows now, if any (#168).
+    private var haloDecision: Int64? {
+        let hit = model.hit
+        guard HitFeel.showsValueHalo(hit, hint: model.viewfinder.hint, primary: model.priceSource, reducedMotion: reduceMotion)
+        else { return nil }
+        return hit?.decision
+    }
+
+    /// In, a short hold, out, about 1.2 s, once per decision. The next decision or the card leaving the frame stops it at
+    /// once, and a card that moves and settles again doesn't replay it.
+    private func playHalo(_ decision: Int64?) async {
+        guard let decision, decision != playedHalo else {
+            halo = 0
+            return
+        }
+        playedHalo = decision
+        halo = 0
+        withAnimation(.easeIn(duration: 0.15)) { halo = 1 }
+        do {
+            try await Task.sleep(for: ScanRevealTiming.haloIn + ScanRevealTiming.haloHold)
+        } catch {
+            halo = 0
+            return
+        }
+        withAnimation(.easeOut(duration: 0.6)) { halo = 0 }
+    }
+
+    /// Only a new decision buzzes (or a price that makes the hit on screen valuable); Undo and coming back to the screen
+    /// don't. Each kind of hit has its own feel, so the hand can tell them apart without looking (#161, #162, #168).
+    private func feel(_ before: ScanTray, _ after: ScanTray) {
+        let onScreen = hitFor(after.latest, decision: model.viewfinder.decision) != nil
+        switch HitFeel.between(before, after, primary: model.priceSource, hitOnScreen: onScreen) {
+        case nil: break
+        case .queued?: UISelectionFeedbackGenerator().selectionChanged()
+        case .wishlist?: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .added?: haptics.added()
+        // Two quick pulses; the next decision cancels the second one rather than waiting for it.
+        case .valuable?: haptics.reveal()
+        }
     }
 }
