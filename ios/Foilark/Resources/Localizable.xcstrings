@@ -520,6 +520,17 @@
         }
       }
     },
+    "collections_secret_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secret rares %1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "collections_your_copies": {
       "extractionState": "manual",
       "localizations": {
@@ -1879,6 +1890,40 @@
         }
       }
     },
+    "receipt_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "receipt_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "+ %lld more print"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "+ %lld more prints"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "review_condition_hp": {
       "extractionState": "manual",
       "localizations": {
@@ -2263,6 +2308,459 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find a card"
+          }
+        }
+      }
+    },
+    "set_share_certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificate"
+          }
+        }
+      }
+    },
+    "set_share_certificate_main_overline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main set complete"
+          }
+        }
+      }
+    },
+    "set_share_certificate_overline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set complete"
+          }
+        }
+      }
+    },
+    "set_share_complete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete. Nothing missing."
+          }
+        }
+      }
+    },
+    "set_share_completed_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed %1$@"
+          }
+        }
+      }
+    },
+    "set_share_cut_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numbers only, the first %lld. Share as text for the full list."
+          }
+        }
+      }
+    },
+    "set_share_hide_missing_numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide missing numbers"
+          }
+        }
+      }
+    },
+    "set_share_hide_owned_numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide owned numbers"
+          }
+        }
+      }
+    },
+    "set_share_image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share image"
+          }
+        }
+      }
+    },
+    "set_share_legend_any_language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A copy in any of these languages fills a square."
+          }
+        }
+      }
+    },
+    "set_share_legend_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing"
+          }
+        }
+      }
+    },
+    "set_share_legend_owned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Owned"
+          }
+        }
+      }
+    },
+    "set_share_legend_wanted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wanted most"
+          }
+        }
+      }
+    },
+    "set_share_main_completed_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main set completed %1$@"
+          }
+        }
+      }
+    },
+    "set_share_main_owned_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld main-set cards owned"
+          }
+        }
+      }
+    },
+    "set_share_map": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slot map"
+          }
+        }
+      }
+    },
+    "set_share_map_caption_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: a copy in any of these languages fills a square. Numbers only, no card pictures."
+          }
+        }
+      }
+    },
+    "set_share_map_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slot map of %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "set_share_map_no_art": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numbers only, no card pictures."
+          }
+        }
+      }
+    },
+    "set_share_map_overline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My set"
+          }
+        }
+      }
+    },
+    "set_share_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing list"
+          }
+        }
+      }
+    },
+    "set_share_missing_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld card missing"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cards missing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "set_share_missing_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing list of %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "set_share_missing_overline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still missing"
+          }
+        }
+      }
+    },
+    "set_share_no_art": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numbers and names only, no card pictures."
+          }
+        }
+      }
+    },
+    "set_share_numbers_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing (%lld)"
+          }
+        }
+      }
+    },
+    "set_share_numbers_owned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Owned (%lld)"
+          }
+        }
+      }
+    },
+    "set_share_numbers_wanted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the wishlist (%lld)"
+          }
+        }
+      }
+    },
+    "set_share_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "set_share_secret": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld secret rare"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld secret rares"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "set_share_secret_owned_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld secret rares owned"
+          }
+        }
+      }
+    },
+    "set_share_show_missing_numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show missing numbers"
+          }
+        }
+      }
+    },
+    "set_share_show_owned_numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show owned numbers"
+          }
+        }
+      }
+    },
+    "set_share_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share as text"
+          }
+        }
+      }
+    },
+    "set_share_text_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From my Foilark collection"
+          }
+        }
+      }
+    },
+    "set_share_text_heading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "set_share_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this set"
+          }
+        }
+      }
+    },
+    "set_share_trade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These are the ones I need. Got any to trade?"
+          }
+        }
+      }
+    },
+    "set_share_wanted_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "★ wanted most"
           }
         }
       }
@@ -2891,6 +3389,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version %1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "share_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This could not be shared. Try again."
           }
         }
       }
