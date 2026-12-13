@@ -21,7 +21,8 @@ build_slice() {
   for module in calib dnn features highgui imgcodecs java js ml objdetect photo ptcloud python stereo stitching ts video videoio world; do
     options+=(--without "$module")
   done
-  for feature in ADE EIGEN HARFBUZZ IPP ITT KLEIDICV LAPACK OPENCL; do
+  # The upstream framework builder also archives installed third-party libraries.
+  for feature in ADE EIGEN FLATBUFFERS HARFBUZZ IPP ITT JPEG KLEIDICV LAPACK OPENCL PNG PROTOBUF; do
     options+=(--disable "$feature")
   done
   python3 "$work/opencv/platforms/ios/build_framework.py" "$work/build" \
@@ -35,6 +36,7 @@ build_slice() {
   cp "$contents/Resources/Info.plist" "$contents/Resources/PrivacyInfo.xcprivacy" "$framework/"
   cp "$contents/opencv2" "$framework/"
   xcrun strip -S "$framework/opencv2"
+  cp -R "$work/build/build/build-$arch-$platform/install/share/licenses/opencv5" "$output/ThirdPartyLicenses"
   cp "$work/opencv/LICENSE" "$output/LICENSE-OpenCV"
   if [[ -f "$work/opencv/NOTICE" ]]; then
     cp "$work/opencv/NOTICE" "$output/NOTICE-OpenCV"
@@ -55,6 +57,7 @@ assemble() {
   xcrun lipo -create "$arm_sim/opencv2" "$x86_sim/opencv2" -output "$simulator/opencv2"
   xcodebuild -create-xcframework -framework "$device" -framework "$simulator" -output "$xcframework"
   cp "${device%/*}/"*OpenCV "$xcframework/"
+  cp -R "${device%/*}/ThirdPartyLicenses" "$xcframework/"
   ditto -c -k --keepParent "$xcframework" "$asset"
   {
     xcodebuild -version
