@@ -5,11 +5,11 @@ import XCTest
 
 func refCard(
     _ localId: String, official: Int = 165, lang: String = "en", setId: String = "sv1",
-    image: String = "https://x", printings: [String]? = nil
+    image: String = "https://x", printings: Printings? = nil
 ) -> RefCard {
     let id = "\(setId)-\(localId)"
     return RefCard(key: "\(lang)/\(id)", cardId: id, lang: lang, setId: setId, setName: "Set",
-                   localId: localId, official: official, name: "Card \(localId)", imageUrl: image, printings: printings)
+                   localId: localId, official: official, name: "Card \(localId)", imageUrl: image, printingVariants: printings)
 }
 
 final class ReferenceIndexTests: XCTestCase {
@@ -45,7 +45,7 @@ final class ReferenceIndexTests: XCTestCase {
         XCTAssertThrowsError(try ReferenceIndex.parseVectors(Data([0])))
     }
 
-    func testMappedAndHeapSegmentsMatchPlainLoopBitForBit() throws {
+    func testMappedAndHeapSegmentsMatchPlainLoop() throws {
         let dim = 16
         let counts = [("de", 135), ("en", 1), ("ja", 64), ("pt", 130)]
         let cards = counts.flatMap { lang, count in (0..<count).map { refCard(String($0), lang: lang) } }
@@ -64,8 +64,16 @@ final class ReferenceIndexTests: XCTestCase {
                     guard filter?.contains(cards[row].lang) != false else { return -2 }
                     return query.indices.reduce(Float(0)) { $0 + all[row * dim + $1] * query[$1] }
                 }
-                XCTAssertEqual(try index.similarities(query: query, languages: filter), expected)
-                XCTAssertEqual(try heap.similarities(query: query, languages: filter), expected)
+                for candidateIndex in [index, heap] {
+                    let scores = try candidateIndex.similarities(query: query, languages: filter)
+                    for row in cards.indices {
+                        #if canImport(Accelerate)
+                        XCTAssertEqual(scores[row], expected[row], accuracy: 1e-6, "row \(row)")
+                        #else
+                        XCTAssertEqual(scores[row].bitPattern, expected[row].bitPattern, "row \(row)")
+                        #endif
+                    }
+                }
             }
         }
     }
@@ -116,5 +124,15 @@ final class ReferenceIndexTests: XCTestCase {
         XCTAssertFalse(parsed.unseen)
         XCTAssertNil(parsed.thumbnailUrl)
         XCTAssertEqual(refCard("1", image: " https://x/ ").thumbnailUrl, "https://x/low.webp")
+    }
+
+    func testLabCardDecodesPrintingsAsTheDomainType() throws {
+        let bytes = Data("""
+        [{"key":"en/sv1-001","cardId":"sv1-001","lang":"en","setId":"sv1","setName":"Set","localId":"001",
+          "official":165,"name":"Card","imageUrl":"","printings":["holo","future","holo","wPromo"]}]
+        """.utf8)
+        let card = try XCTUnwrap(ReferenceIndex.parseCards(bytes).first)
+        XCTAssertEqual(card.printings, Printings.of([.holo, .wPromo]))
+        XCTAssertEqual(card.printings?.onlyFinish, .holo)
     }
 }

@@ -15,6 +15,32 @@ import XCTest
 /// reads the printed number (miss rate reported, target ≥ 2/3) and the rerank then puts `rerankedTop5[0]` first.
 /// Lines starting with `[FoilarkVision]` are the report the CI job copies into its summary.
 final class RecognitionParityTests: XCTestCase {
+    func testAcceleratedScoresMatchScalarDotProducts() throws {
+        let dim = 257
+        let cards = (0..<466).map { row in
+            let lang = row.isMultiple(of: 3) ? "de" : "en"
+            return RefCard(key: "\(lang)/\(row)", cardId: "\(row)", lang: lang, setId: "test", setName: "Test",
+                           localId: "\(row)", official: 466, name: "Card", imageUrl: "")
+        }
+        let embeddings = cards.indices.map { row in
+            ReferenceIndex.normalized((0..<dim).map { Float(($0 * 13 + row * 17 + $0 * row) % 103 - 51) })
+        }
+        let bits = embeddings.flatMap { $0.map { $0.bitPattern.littleEndian } }
+        var storage = Data([0])
+        bits.withUnsafeBytes { storage.append(contentsOf: $0) }
+        let index = try ReferenceIndex(cards: cards, segments: [storage.dropFirst()], dim: dim)
+        let query = ReferenceIndex.normalized((0..<dim).map { Float(($0 * 19) % 71 - 35) })
+        let scores = try index.similarities(query: query, languages: ["en"])
+        let expected = cards.indices.map { row -> Float in
+            guard cards[row].lang == "en" else { return -2 }
+            return query.indices.reduce(0) { $0 + embeddings[row][$1] * query[$1] }
+        }
+        for row in cards.indices {
+            XCTAssertEqual(scores[row], expected[row], accuracy: 1e-6, "row \(row)")
+        }
+        XCTAssertEqual(try index.topK(sims: scores, k: 5).map(\.index), topKIndices(values: expected, k: 5))
+    }
+
     private struct Tally {
         var n = 0
         var quad = 0

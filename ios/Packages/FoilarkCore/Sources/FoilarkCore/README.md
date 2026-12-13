@@ -1,9 +1,8 @@
 # FoilarkCore: Android → Swift map
 
-Pure logic shared by the iOS app: Foundation only, Swift 6, tested on Linux (`swift test`). Android reference:
+Pure logic shared by the iOS app, with Accelerate and CryptoKit when available. Swift 6, tested on Linux (`swift test`). Android reference:
 `android/app/src/main/java/de/fabianduerkop/cardindex/`. Type names follow Kotlin, with Swift casing for enum cases
-(`Finish.REVERSE_HOLO` → `Finish.reverseHolo`, raw value `"REVERSE_HOLO"`). Folders `Packs/` and `Recognition/`
-belong to task a2.
+(`Finish.REVERSE_HOLO` → `Finish.reverseHolo`, raw value `"REVERSE_HOLO"`).
 
 | Android | Swift folder | Swift types / functions |
 |---|---|---|
@@ -21,7 +20,11 @@ belong to task a2.
 | `org.json` (Android) | `Backup/JSONValue.swift` | `JSONValue`, `JSONObject`: ordered keys, Android's `toString(2)` layout and escaping |
 | `data/backup/AndroidBackup.kt` | – | Android Auto Backup only; iOS uses `CollectionStore.isCollectionEmpty` + the same JSON |
 | `data/search/CardSearch.kt` + `CatalogDao.searchBy*` SQL | `Search/` | `SearchTerms`, `CardSearch.search` (the SQL filter and order in Swift), `SearchCatalog`, `SearchPage` |
-| `recognition/CollectorNumberReading.kt` | `Numbers/CollectorNumberReading.swift` | `NumberReading`, `numberKey`, `parseCollectorNumber`, generic `rerank` |
+| `recognition/CollectorNumberReading.kt` | `Numbers/CollectorNumberReading.swift` | `NumberReading`, `recognitionNumberKey`, `parseCollectorNumber`, stable `rerank` |
+| `data/db/Entities.kt` (`CardEntity.numberKey`) | `Model/Entities.swift` | `CardEntity.searchNumberKey` |
+| `data/scan/ScanRepository.kt` (`CopyDefaults`) | `Model/CopyDefaults.swift` | Typed defaults and the single-finish rule |
+| `recognition/ReferenceIndex.kt`, `LiveScanDecider.kt` | `Recognition/` | `RefCard`, `ReferenceIndex`, `ScanDecision`, `LiveScanDecider` |
+| `data/packs/PackContent.kt`, `recognition/PackChecksums.kt` | `Packs/` | `PackCard.printingVariants`, `PackChecksums` |
 | `data/collections/SetSlots.kt` | `Collections/SetSlots.swift` | `SetSlot`, `buildSetSlots`, `SetProgress`, `SetMissing`, `SetDetail`, `slotNumberKey`, `printOrderLess` |
 | `data/collections/SetMilestones.kt` | `Collections/SetMilestones.swift` | `Milestone`, `Milestones`, `SetMilestones` (actor) |
 | `data/collections/Recap.kt` | `Collections/Recap.swift` | `RecapPeriod`, `Recap`, `Recaps` |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreML
 import Dispatch
+import FoilarkCore
 import Foundation
 import Vision
 

@@ -11,10 +11,21 @@ final class CollectorNumberReadingTests: XCTestCase {
     }
 
     func testNumberKeyStripsLeadingZerosOfNumericIdsOnly() {
-        XCTAssertEqual(numberKey("006"), "6")
-        XCTAssertEqual(numberKey("000"), "0")
-        XCTAssertEqual(numberKey("tg01"), "TG01")
-        XCTAssertEqual(numberKey(" 025 "), "25")
+        XCTAssertEqual(recognitionNumberKey("006"), "6")
+        XCTAssertEqual(recognitionNumberKey("000"), "0")
+        XCTAssertEqual(recognitionNumberKey("tg01"), "TG01")
+        XCTAssertEqual(recognitionNumberKey(" 025 "), "25")
+    }
+
+    func testRecognitionUsesKotlinDecimalDigitsAndKeepsSearchRulesSeparate() {
+        XCTAssertEqual(recognitionNumberKey(" 00١٢ "), "١٢")
+        XCTAssertEqual(recognitionNumberKey("00０１"), "０１")
+        XCTAssertEqual(recognitionNumberKey("00²"), "00²")
+        XCTAssertEqual(recognitionNumberKey("00𝟙"), "00𝟙") // Kotlin Char sees two UTF-16 surrogates.
+        XCTAssertEqual(recognitionNumberKey("00TG01"), "00TG01")
+        XCTAssertEqual(CardEntity.searchNumberKey("00TG01"), "TG01")
+        XCTAssertEqual(CardEntity.searchNumberKey("000"), "")
+        XCTAssertNil(parseCollectorNumber(["١٢/١٦٥"])) // Java's OCR regex still matches ASCII digits only.
     }
 
     func testParsesCollectorNumberWithTotal() {
