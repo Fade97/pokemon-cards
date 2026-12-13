@@ -35,15 +35,17 @@ private struct TabShell: View {
 
     var body: some View {
         @Bindable var router = router
-        TabView(selection: $router.selectedTab) {
-            ForEach(TopLevelDestination.allCases) { tab in
-                TabStack(tab: tab)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if !keyboardShown {
-                            AppNavigationBar(selected: router.selectedTab) { router.navigateTopLevel($0) }
-                        }
-                    }
-                    .tag(tab)
+        // The bar sits under the tabs, not over them: an inset on a tab's stack does not reach the screens pushed on
+        // it, so their own bottom bars (the card's "Add a copy") ended up behind it.
+        VStack(spacing: 0) {
+            TabView(selection: $router.selectedTab) {
+                ForEach(TopLevelDestination.allCases) { tab in
+                    TabStack(tab: tab)
+                        .tag(tab)
+                }
+            }
+            if !keyboardShown {
+                AppNavigationBar(selected: router.selectedTab) { router.navigateTopLevel($0) }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
