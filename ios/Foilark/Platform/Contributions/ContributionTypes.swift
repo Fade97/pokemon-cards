@@ -84,7 +84,8 @@ struct ContributionRecord: Sendable, Equatable, CustomStringConvertible {
     }
 }
 
-/// A contribution with its card's name and number, when the catalog has the card (Android `ContributionQueueItem`).
+/// A contribution with its card's name and number, when the catalog has the card (Android `ContributionItem`; named
+/// `ContributionQueueItem` here because the persistence layer's `ContributionItem` holds the GRDB entity).
 struct ContributionQueueItem: Sendable, Equatable {
     var contribution: ContributionRecord
     var cardName: String?
