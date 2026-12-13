@@ -67,6 +67,17 @@
         }
       }
     },
+    "collections_only_all_cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All cards only"
+          }
+        }
+      }
+    },
     "collector_number_description": {
       "localizations": {
         "en": {
@@ -95,6 +106,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "My contributions"
+          }
+        }
+      }
+    },
+    "first_goal_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then see what they are worth."
+          }
+        }
+      }
+    },
+    "first_goal_no_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Their prices show up once the phone is online."
+          }
+        }
+      }
+    },
+    "first_goal_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See your collection"
+          }
+        }
+      }
+    },
+    "first_goal_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First goal: %1$lld of %2$lld cards"
+          }
+        }
+      }
+    },
+    "first_goal_reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal reached: your first %1$lld cards"
+          }
+        }
+      }
+    },
+    "first_goal_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They are worth %1$@."
           }
         }
       }
@@ -370,6 +447,50 @@
         }
       }
     },
+    "milestone_certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the certificate"
+          }
+        }
+      }
+    },
+    "milestone_complete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ complete"
+          }
+        }
+      }
+    },
+    "milestone_open_set": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open set"
+          }
+        }
+      }
+    },
+    "milestone_reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld %% of %2$@"
+          }
+        }
+      }
+    },
     "nav_collections": {
       "extractionState": "manual",
       "localizations": {
@@ -447,6 +568,362 @@
         }
       }
     },
+    "price_as_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices from %1$@"
+          }
+        }
+      }
+    },
+    "price_label_cardmarket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardmarket trend, all languages"
+          }
+        }
+      }
+    },
+    "price_label_tcgplayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TCGplayer market"
+          }
+        }
+      }
+    },
+    "price_oldest_as_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oldest price from %1$@"
+          }
+        }
+      }
+    },
+    "price_oldest_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oldest price %1$@"
+          }
+        }
+      }
+    },
+    "receipt_best_find": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best find"
+          }
+        }
+      }
+    },
+    "receipt_cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld card added"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cards added"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "receipt_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "receipt_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing from this session is in your collection any more."
+          }
+        }
+      }
+    },
+    "receipt_heading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan session"
+          }
+        }
+      }
+    },
+    "receipt_line_copies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ×%2$lld"
+          }
+        }
+      }
+    },
+    "receipt_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "+ %lld more print"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "+ %lld more prints"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "receipt_new_slots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new set slot"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new set slots"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "receipt_no_art": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numbers, names and prices only, no card pictures. Cards you took back or deleted, and unsure scans you confirm later in Review, are not on it."
+          }
+        }
+      }
+    },
+    "receipt_no_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no price"
+          }
+        }
+      }
+    },
+    "receipt_no_prices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No prices yet"
+          }
+        }
+      }
+    },
+    "receipt_sets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld set"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "receipt_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share image"
+          }
+        }
+      }
+    },
+    "receipt_share_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share session receipt"
+          }
+        }
+      }
+    },
+    "receipt_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session receipt"
+          }
+        }
+      }
+    },
+    "review_condition_hp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heavily played"
+          }
+        }
+      }
+    },
+    "review_condition_lp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lightly played"
+          }
+        }
+      }
+    },
+    "review_condition_mp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderately played"
+          }
+        }
+      }
+    },
+    "review_condition_nm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Near mint"
+          }
+        }
+      }
+    },
+    "review_condition_poor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poor"
+          }
+        }
+      }
+    },
+    "review_edition_first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1st edition"
+          }
+        }
+      }
+    },
+    "review_edition_shadowless": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadowless"
+          }
+        }
+      }
+    },
+    "review_edition_unlimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited"
+          }
+        }
+      }
+    },
     "review_find_title": {
       "extractionState": "manual",
       "localizations": {
@@ -454,6 +931,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find the card"
+          }
+        }
+      }
+    },
+    "review_finish_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holo"
+          }
+        }
+      }
+    },
+    "review_finish_normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "review_finish_other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other finish"
+          }
+        }
+      }
+    },
+    "review_finish_reverse_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse holo"
+          }
+        }
+      }
+    },
+    "review_reason_check_variant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "check the edition"
+          }
+        }
+      }
+    },
+    "review_reason_number_differs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the number doesn't match the picture"
+          }
+        }
+      }
+    },
+    "review_reason_number_not_read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the number couldn't be read"
+          }
+        }
+      }
+    },
+    "review_reason_similar_cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "two cards look alike"
           }
         }
       }
@@ -480,6 +1045,713 @@
         }
       }
     },
+    "scan_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added: %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "scan_broken_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These languages failed their check and are skipped: %1$@."
+          }
+        }
+      }
+    },
+    "scan_camera_allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow camera"
+          }
+        }
+      }
+    },
+    "scan_camera_ask_again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask again"
+          }
+        }
+      }
+    },
+    "scan_camera_denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access is off, so cards can't be scanned. Pictures would stay on this device."
+          }
+        }
+      }
+    },
+    "scan_camera_disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera is turned off on this device, for example by a privacy or work setting."
+          }
+        }
+      }
+    },
+    "scan_camera_dnd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Disturb is blocking the camera. Turn it off to scan."
+          }
+        }
+      }
+    },
+    "scan_camera_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera stopped. Leave this screen and come back to try again."
+          }
+        }
+      }
+    },
+    "scan_camera_in_use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app is using the camera. Close it, then come back."
+          }
+        }
+      }
+    },
+    "scan_camera_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device has no back camera to scan with."
+          }
+        }
+      }
+    },
+    "scan_camera_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera unavailable"
+          }
+        }
+      }
+    },
+    "scan_camera_rationale_live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning needs the camera. Pictures stay on this device."
+          }
+        }
+      }
+    },
+    "scan_camera_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open app settings"
+          }
+        }
+      }
+    },
+    "scan_card_line": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "scan_engine_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card recognition can't start: %1$@"
+          }
+        }
+      }
+    },
+    "scan_hint_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added. Take the next card."
+          }
+        }
+      }
+    },
+    "scan_hint_hold_still": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold still"
+          }
+        }
+      }
+    },
+    "scan_hint_looking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold a card inside the frame"
+          }
+        }
+      }
+    },
+    "scan_hint_queued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sure, saved for review. Take the next card."
+          }
+        }
+      }
+    },
+    "scan_hint_reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the number…"
+          }
+        }
+      }
+    },
+    "scan_hint_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not recognized. Tap to refocus or add languages in Settings."
+          }
+        }
+      }
+    },
+    "scan_hint_valuable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worth %1$@ or more. Added."
+          }
+        }
+      }
+    },
+    "scan_hint_wishlist": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your wishlist. Added."
+          }
+        }
+      }
+    },
+    "scan_hint_wishlist_valuable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your wishlist, worth %1$@ or more. Added."
+          }
+        }
+      }
+    },
+    "scan_light": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        }
+      }
+    },
+    "scan_light_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light off"
+          }
+        }
+      }
+    },
+    "scan_live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · on device"
+          }
+        }
+      }
+    },
+    "scan_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading card recognition…"
+          }
+        }
+      }
+    },
+    "scan_no_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No card language is installed, so cards can't be recognized yet."
+          }
+        }
+      }
+    },
+    "scan_nothing_to_review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to review"
+          }
+        }
+      }
+    },
+    "scan_open_lab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lab"
+          }
+        }
+      }
+    },
+    "scan_open_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose languages"
+          }
+        }
+      }
+    },
+    "scan_packs_downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading card languages: %1$@ of %2$@. Scanning starts when they're in."
+          }
+        }
+      }
+    },
+    "scan_packs_installing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing card languages…"
+          }
+        }
+      }
+    },
+    "scan_packs_starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading card languages. Scanning starts when they're in."
+          }
+        }
+      }
+    },
+    "scan_packs_waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card languages download as soon as the phone is online."
+          }
+        }
+      }
+    },
+    "scan_packs_waiting_wifi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card languages download on Wi-Fi. Connect to Wi-Fi, or allow mobile data under Choose languages."
+          }
+        }
+      }
+    },
+    "scan_pause": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "scan_paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused"
+          }
+        }
+      }
+    },
+    "scan_paused_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning is paused. Cards in the frame are not added."
+          }
+        }
+      }
+    },
+    "scan_price_cardmarket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Cardmarket trend"
+          }
+        }
+      }
+    },
+    "scan_price_dated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "scan_price_tcgplayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · TCGplayer market"
+          }
+        }
+      }
+    },
+    "scan_queued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved for review: %1$@"
+          }
+        }
+      }
+    },
+    "scan_receipt_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session receipt"
+          }
+        }
+      }
+    },
+    "scan_refocus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refocus the camera"
+          }
+        }
+      }
+    },
+    "scan_removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Took back %1$@."
+          }
+        }
+      }
+    },
+    "scan_resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        }
+      }
+    },
+    "scan_review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        }
+      }
+    },
+    "scan_review_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Review, %lld scan waiting"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Review, %lld scans waiting"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "scan_review_empty_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to review, open the review queue"
+          }
+        }
+      }
+    },
+    "scan_save_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save %1$@. Keep it in view to try again."
+          }
+        }
+      }
+    },
+    "scan_session_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld added this session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld added this session"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "scan_session_queued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld needs checking"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld need checking"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "scan_session_unpriced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld without a %2$@ price"
+          }
+        }
+      }
+    },
+    "scan_starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting · on device"
+          }
+        }
+      }
+    },
+    "scan_target_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning into %1$@. Change"
+          }
+        }
+      }
+    },
+    "scan_target_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every scan is in All cards. Pick a collection to add the next scans there too."
+          }
+        }
+      }
+    },
+    "scan_target_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning into:"
+          }
+        }
+      }
+    },
+    "scan_target_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every scan is in All cards. Create a collection in Collections to scan straight into it."
+          }
+        }
+      }
+    },
+    "scan_target_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan into"
+          }
+        }
+      }
+    },
     "scan_title": {
       "extractionState": "manual",
       "localizations": {
@@ -487,6 +1759,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan cards"
+          }
+        }
+      }
+    },
+    "scan_tray_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confident matches are added automatically. Unsure matches wait in Review, so you can keep scanning. Blurry? Tap the picture to refocus."
+          }
+        }
+      }
+    },
+    "scan_tray_nothing_left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing left to undo from this session. Keep scanning."
+          }
+        }
+      }
+    },
+    "scan_tray_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards you add show up here, with Undo."
+          }
+        }
+      }
+    },
+    "scan_undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
+    "scan_undo_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo adding %1$@"
+          }
+        }
+      }
+    },
+    "scan_undo_queued_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo saving %1$@ for review"
+          }
+        }
+      }
+    },
+    "scan_variant_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        }
+      }
+    },
+    "scan_variant_change_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change finish, edition and condition of %1$@"
+          }
+        }
+      }
+    },
+    "scan_variant_chosen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@ (your choice)"
+          }
+        }
+      }
+    },
+    "scan_variant_default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@ (defaults, not detected)"
+          }
+        }
+      }
+    },
+    "scan_variant_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
           }
         }
       }
@@ -780,6 +2173,17 @@
         }
       }
     },
+    "set_share_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "settings_licenses": {
       "extractionState": "manual",
       "localizations": {
@@ -809,6 +2213,105 @@
           "stringUnit": {
             "state": "translated",
             "value": "en"
+          }
+        }
+      }
+    },
+    "variant_condition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condition"
+          }
+        }
+      }
+    },
+    "variant_edition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edition"
+          }
+        }
+      }
+    },
+    "variant_finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish"
+          }
+        }
+      }
+    },
+    "variant_not_detected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera can't see finish, edition or condition. Pick what this copy is."
+          }
+        }
+      }
+    },
+    "variant_state_check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "check this"
+          }
+        }
+      }
+    },
+    "variant_state_chosen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your choice"
+          }
+        }
+      }
+    },
+    "variant_state_default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "default"
+          }
+        }
+      }
+    },
+    "variant_state_separator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · "
+          }
+        }
+      }
+    },
+    "variant_your_choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice"
           }
         }
       }

@@ -26,6 +26,10 @@ settings:
 packages:
   FoilarkCore:
     path: Packages/FoilarkCore
+  # On-device recognition (LiteRT embedder and corner model, OpenCV detection via FoilarkCV, Vision OCR) for the
+  # live scan (Features/Scan/VisionScanEngine.swift).
+  FoilarkVision:
+    path: Packages/FoilarkVision
   # SQLite persistence (Platform/Persistence), the iOS counterpart of Room. Exact pin: schema and query behaviour
   # are tested against this version.
   GRDB:
@@ -42,6 +46,7 @@ targets:
           - Info.plist
     dependencies:
       - package: FoilarkCore
+      - package: FoilarkVision
       - package: GRDB
         product: GRDB
     info:
