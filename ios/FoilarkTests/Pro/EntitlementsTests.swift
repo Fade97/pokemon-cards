@@ -84,6 +84,16 @@ final class EntitlementsTests: XCTestCase {
 
     // MARK: The gate in the repository
 
+    /// Review d5a: the key comes from the Debug-only build setting; the release workflow checks the archive for it.
+    func testTheTokenKeyIsADebugOnlyInfoPlistEntry() {
+        let value = Bundle(for: AppContainer.self).object(forInfoDictionaryKey: ProTestToken.infoKey)
+        #if DEBUG
+        XCTAssertNotNil(value as? String, "Debug builds carry the key (empty unless a developer set the token)")
+        #else
+        XCTAssertNil(value, "no other configuration may ship the key")
+        #endif
+    }
+
     func testReleaseEntitlementsKeepTheHistoryRepositoryOffTheNetwork() async throws {
         let database = try inMemoryDatabase()
         let api = FakePriceHistoryApi { _, _ in [:] }
