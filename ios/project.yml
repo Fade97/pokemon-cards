@@ -94,6 +94,9 @@ targets:
       # refuse such a bundle ("missing or invalid CFBundleExecutable"). Nothing loads it at run time.
       - name: Remove static opencv2.framework copy
         basedOnDependencyAnalysis: false
+        # The copy as input: the build system runs the script after the copy, not alongside it.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/opencv2.framework
         script: |
           rm -rf "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/opencv2.framework"
 
