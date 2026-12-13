@@ -114,23 +114,23 @@ public enum WeeklyPriceChange {
                 order.append(key)
                 current[key] = quote.amountMinor
             }
-            quantity[key, default: 0] += copy.quantity
+            quantity[key] = (quantity[key] ?? 0).saturatingAdd(copy.quantity)
         }
         let groups = order.map { key in
             (points: series(historyByCard[key.cardId] ?? [], source: source, variant: key.variant), currentMinor: current[key]!, quantity: quantity[key]!)
         }
-        let priced = groups.reduce(0) { $0 + $1.quantity }
-        let pricedValue = groups.reduce(Int64(0)) { $0 + $1.currentMinor * Int64($1.quantity) }
+        let priced = groups.saturatingSum(\.quantity)
+        let pricedValue = groups.reduce(Int64(0)) { $0.addingValue($1.currentMinor, times: $1.quantity) }
         guard let end = groups.compactMap({ $0.points.last?.date }).max(), !end.isBefore(today.minus(days: maxGapDays)) else { return nil }
 
         var startSum: Int64 = 0, endSum: Int64 = 0, coveredValue: Int64 = 0
         var covered = 0
         for group in groups {
             guard let (startPrice, endPrice) = ends(group.points, end: end) else { continue }
-            startSum += startPrice * Int64(group.quantity)
-            endSum += endPrice * Int64(group.quantity)
-            covered += group.quantity
-            coveredValue += group.currentMinor * Int64(group.quantity)
+            startSum = startSum.addingValue(startPrice, times: group.quantity)
+            endSum = endSum.addingValue(endPrice, times: group.quantity)
+            covered = covered.saturatingAdd(group.quantity)
+            coveredValue = coveredValue.addingValue(group.currentMinor, times: group.quantity)
         }
         if covered == 0 { return nil }
         if Double(coveredValue) < Double(pricedValue) * minCoveredValue { return nil }
@@ -156,12 +156,12 @@ public enum WeeklyPriceChange {
         for copy in copies {
             let prices = pricesByCard[copy.cardId] ?? []
             guard let quote = PriceSelection.quote(prices, source: source, copy: copy) else { continue }
-            priced += copy.quantity
-            pricedValue += quote.amountMinor * Int64(copy.quantity)
+            priced = priced.saturatingAdd(copy.quantity)
+            pricedValue = pricedValue.addingValue(quote.amountMinor, times: copy.quantity)
             guard let start = weekAgo(prices, source: source, variant: quote.variant, today: today) else { continue }
-            covered += copy.quantity
-            startSum += start * Int64(copy.quantity)
-            endSum += quote.amountMinor * Int64(copy.quantity)
+            covered = covered.saturatingAdd(copy.quantity)
+            startSum = startSum.addingValue(start, times: copy.quantity)
+            endSum = endSum.addingValue(quote.amountMinor, times: copy.quantity)
         }
         if covered == 0 { return nil }
         if Double(endSum) < Double(pricedValue) * minCoveredValue { return nil }

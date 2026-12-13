@@ -128,7 +128,7 @@ public enum Recaps {
         }
         return Recap(
             period: period,
-            cardsAdded: added.reduce(0) { $0 + $1.copy.quantity },
+            cardsAdded: added.saturatingSum(\.copy.quantity),
             valueAdded: PriceSelection.total(added.map(\.copy), pricesByCard: pricesByCard, source: source),
             topFind: topFind,
             setsCompleted: completed,
@@ -162,11 +162,11 @@ public enum Recaps {
             let points = series(history, source, item)
             let owned = item.copy.createdAt.localDate(in: zone)
             if !owned.isAfter(period.start), let price = priceOn(points, period.start) {
-                start += price * Int64(item.copy.quantity)
+                start = start.addingValue(price, times: item.copy.quantity)
                 any = true
             }
             if !owned.isAfter(last), let price = priceOn(points, last) {
-                end += price * Int64(item.copy.quantity)
+                end = end.addingValue(price, times: item.copy.quantity)
                 any = true
             }
         }

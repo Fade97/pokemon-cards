@@ -108,7 +108,7 @@ public enum PriceHistorySelection {
         for copy in priced {
             let key = GroupKey(cardId: copy.cardId, finish: copy.finish, edition: copy.edition)
             if quantities[key] == nil { order.append(key) }
-            quantities[key, default: 0] += copy.quantity
+            quantities[key] = (quantities[key] ?? 0).saturatingAdd(copy.quantity)
         }
         let groups: [(points: [PricePoint], quantity: Int)] = order.compactMap { key in
             let points = series(historyByCard[key.cardId] ?? [], source: source, finish: key.finish, edition: key.edition)
@@ -128,8 +128,8 @@ public enum PriceHistorySelection {
                     cursor[g] += 1
                 }
                 if let price = last[g] {
-                    value += price * Int64(group.quantity)
-                    count += group.quantity
+                    value = value.addingValue(price, times: group.quantity)
+                    count = count.saturatingAdd(group.quantity)
                 }
             }
             return PortfolioPoint(date: date, valueMinor: value, pricedCopies: count)
