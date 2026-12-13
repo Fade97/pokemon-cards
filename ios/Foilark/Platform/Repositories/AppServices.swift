@@ -4,14 +4,15 @@ import Foundation
 
 /*
  * The objects behind the container's `prices` and `contributions` slots. The screens cast a slot to the contract they
- * need (`prices as? any PriceRepository`, `prices as? any PriceAlertStore`, `contributions as? any ContributionRecords`),
- * so each slot holds one object that is all of them and hands every call to the repository that owns it.
+ * need (`prices as? any PriceRepository` / `PriceHistoryRepository` / `PriceAlertStore`,
+ * `contributions as? any ContributionRecords`), so each slot holds one object that is all of them and hands every call to the repository that owns it.
  */
 
 /// Prices, price history, alerts and Pro (Android `AppContainer.prices`, `priceHistory`, `priceAlerts`,
-/// `entitlements`). As `PriceRepository` it is the cached current prices; as `PriceAlertStore` the alerts, where a
-/// write also keeps the daily check's schedule in line (`PriceAlertRepository.syncSchedule`).
-final class PricesHub: PricesService, PriceRepository, PriceAlertStore, Sendable {
+/// `entitlements`). As `PriceRepository` it is the cached current prices, as `PriceHistoryRepository` the Pro history
+/// cache, and as `PriceAlertStore` the alerts, where a write also keeps the daily check's schedule in line
+/// (`PriceAlertRepository.syncSchedule`).
+final class PricesHub: PricesService, PriceRepository, PriceHistoryRepository, PriceAlertStore, Sendable {
     let prices: GRDBPriceRepository
     let history: GRDBPriceHistoryRepository
     let alerts: PriceAlerts
@@ -35,6 +36,13 @@ final class PricesHub: PricesService, PriceRepository, PriceAlertStore, Sendable
     func observe(cardId: String) -> AsyncStream<[CachedPriceEntity]> { prices.observe(cardId: cardId) }
     func cached(cardId: String) async throws -> [CachedPriceEntity] { try await prices.cached(cardId: cardId) }
     func refresh(cardIds: Set<String>, force: Bool) async -> RefreshResult { await prices.refresh(cardIds: cardIds, force: force) }
+
+    // MARK: PriceHistoryRepository
+
+    func today() -> LocalDate { history.today() }
+    func observeCard(cardId: String, from: LocalDate) -> AsyncStream<[PriceHistoryEntity]> { history.observeCard(cardId: cardId, from: from) }
+    func observeAll(from: LocalDate) -> AsyncStream<[String: [PriceHistoryEntity]]> { history.observeAll(from: from) }
+    func refresh(cardIds: Set<String>, from: LocalDate) async -> HistoryRefresh { await history.refresh(cardIds: cardIds, from: from) }
 
     // MARK: PriceAlertStore
 
