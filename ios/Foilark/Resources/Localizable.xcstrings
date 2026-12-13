@@ -586,6 +586,17 @@
         }
       }
     },
+    "collections_all_empty_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan a card"
+          }
+        }
+      }
+    },
     "collections_all_languages": {
       "extractionState": "manual",
       "localizations": {
@@ -675,6 +686,28 @@
         }
       }
     },
+    "collections_collection_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in here yet. Scan cards straight into it, or pick it in a card's copy sheet."
+          }
+        }
+      }
+    },
+    "collections_collection_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan into this collection"
+          }
+        }
+      }
+    },
     "collections_copy_line": {
       "extractionState": "manual",
       "localizations": {
@@ -727,6 +760,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add sample data (debug build)"
+          }
+        }
+      }
+    },
+    "collections_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
           }
         }
       }
@@ -1084,6 +1128,17 @@
         }
       }
     },
+    "collections_set_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This set is not on this device."
+          }
+        }
+      }
+    },
     "collections_set_value_coverage": {
       "extractionState": "manual",
       "localizations": {
@@ -1147,6 +1202,50 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "collections_sort_by": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by"
+          }
+        }
+      }
+    },
+    "collections_sort_newest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newest"
+          }
+        }
+      }
+    },
+    "collections_sort_number": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number"
+          }
+        }
+      }
+    },
+    "collections_sort_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value"
           }
         }
       }
