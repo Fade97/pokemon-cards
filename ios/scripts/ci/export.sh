@@ -67,7 +67,7 @@ if [ "$destination" = export ]; then
   tmp=$(mktemp -d)
   unzip -q "$ipa" -d "$tmp"
   app=$(find "$tmp/Payload" -maxdepth 1 -name '*.app' | head -n1)
-  codesign -dv "$app" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)=' || true
+  codesign -dvv "$app" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)=' || true
   /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$app/Info.plist" |
     paste -sd' ' - | sed 's/^/export: version /'
   rm -rf "$tmp"

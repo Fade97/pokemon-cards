@@ -43,7 +43,7 @@ case "${1:-}" in
     : "${ASC_ISSUER_ID:?ASC_ISSUER_ID not set}"
     [ -f "$(key_file)" ] || { echo "upload: run 'upload.sh key' first" >&2; exit 1; }
     help=$(xcrun altool --help 2>&1 || true)
-    echo "upload: $(xcrun altool --version 2>&1 | head -n1)"
+    echo "upload: altool $(xcrun altool --version 2>&1 | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n1)"
     # Xcode 26's altool documents --api-key/--api-issuer; older ones only know --apiKey/--apiIssuer.
     if grep -q -- '--api-key' <<<"$help"; then
       auth=(--api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID")
