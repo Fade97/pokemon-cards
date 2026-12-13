@@ -119,7 +119,8 @@ final class CardViewerScreenshotTests: XCTestCase {
         }
         let plain = try meanLuminance(render("foil-layer-off", size: size, scheme: .light, card(nil, tilt: .rest)))
         let rest = try meanLuminance(render("foil-layer-holo-rest", size: size, scheme: .light, card(.holo, tilt: .rest)))
-        let tilted = try meanLuminance(render("foil-layer-holo-tilted", size: size, scheme: .light, card(.holo, tilt: Tilt(x: 0.2, y: 0.1))))
+        // x + y = 0 keeps the band where it is at rest: only its strength and the glare change.
+        let tilted = try meanLuminance(render("foil-layer-holo-tilted", size: size, scheme: .light, card(.holo, tilt: Tilt(x: 0.4, y: -0.4))))
         let reverse = try meanLuminance(render("foil-layer-reverse-rest", size: size, scheme: .light, card(.reverseHolo, tilt: .rest)))
         XCTAssertGreaterThan(rest, plain + 0.5, "the holo light at rest lightens the card")
         XCTAssertGreaterThan(reverse, plain, "the reverse holo light lightens the card")
