@@ -46,6 +46,8 @@ targets:
         NSCameraUsageDescription: >-
           Foilark uses the camera to identify your cards on this device. No image ever leaves your phone.
         ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - SchibstedGrotesk-Variable.ttf
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
