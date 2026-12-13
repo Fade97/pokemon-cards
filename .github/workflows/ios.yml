@@ -126,6 +126,113 @@ jobs:
           path: ios/build/*.xcresult
           retention-days: 7
 
+  ui:
+    # The UI flow on demo data (`-FoilarkDemo`, FoilarkUITests): every tab and the main routes on an iPhone and an iPad
+    # simulator. Each step's screenshot is uploaded as the artifact `ui-flow`.
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      CURRENT_PROJECT_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios/.spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate --spec project.yml
+
+      - name: Pick simulators
+        id: sims
+        run: |
+          pick() {
+            xcrun simctl list devices available -j |
+              jq -r --arg kind "$1" '
+                [.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                 | select(.name | startswith($kind))] | last | .udid'
+          }
+          iphone="$(pick iPhone)"
+          ipad="$(pick iPad)"
+          echo "iPhone: $iphone / iPad: $ipad"
+          test -n "$iphone" && test -n "$ipad"
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+          echo "ipad=$ipad" >> "$GITHUB_OUTPUT"
+
+      - name: UI flow (iPhone simulator)
+        env:
+          # FoilarkUIFlowTests writes each step's PNG here (the simulator shares the host file system).
+          TEST_RUNNER_FOILARK_SHOTS_DIR: ${{ runner.temp }}/ui-flow
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.iphone }}" \
+            -only-testing:FoilarkUITests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/ui-iphone.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: UI flow (iPad simulator)
+        if: success() || failure()
+        env:
+          TEST_RUNNER_FOILARK_SHOTS_DIR: ${{ runner.temp }}/ui-flow
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.ipad }}" \
+            -only-testing:FoilarkUITests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/ui-ipad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Export screenshot attachments from the result bundles
+        if: always()
+        run: |
+          for device in iphone ipad; do
+            if [ -d "build/ui-$device.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "build/ui-$device.xcresult" \
+                --output-path "$RUNNER_TEMP/ui-flow/xcresult-$device" || true
+            fi
+          done
+          ls -R "$RUNNER_TEMP/ui-flow" || true
+
+      - name: Upload UI flow screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-flow
+          path: ${{ runner.temp }}/ui-flow
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload UI test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-xcresult
+          path: ios/build/ui-*.xcresult
+          retention-days: 7
+
   vision:
     # FoilarkVision (recognition engine: OpenCV detection, LiteRT embedder + corner model, Vision OCR) on an iPhone
     # simulator. The synthetic tests download the current pack models from the public catalog (network, no secrets);

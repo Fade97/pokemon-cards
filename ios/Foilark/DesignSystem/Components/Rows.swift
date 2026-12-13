@@ -82,15 +82,25 @@ struct DataRow: View {
         self.init(label: [label], value: value)
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // At the accessibility sizes the value goes under its label: side by side, both wrap to many lines and the
+        // label ran over the divider.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: Spacing.lg))
         VStack(spacing: 0) {
-            HStack(spacing: Spacing.lg) {
+            layout {
                 JoinedText(parts: label, style: .bodyMedium, color: Pearl.onSurfaceVariant)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(value)
                     .pearlText(.labelLarge)
                     .foregroundStyle(Pearl.onSurface)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(stacked ? .leading : .trailing)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
             }
             .frame(minHeight: Spacing.touchTarget)
             .padding(.vertical, Spacing.md)

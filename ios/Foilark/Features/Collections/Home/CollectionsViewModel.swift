@@ -119,6 +119,13 @@ final class CollectionsViewModel {
     @ObservationIgnored private var pinnedSet: String?
     @ObservationIgnored private var preferOwnPhotos: Bool
 
+    /// The Pro portfolio chart's range and fetch state (#17), and the cached history from its first day on.
+    let portfolioChart: HistoryChart
+    private(set) var portfolioRows: [String: [PriceHistoryEntity]] = [:]
+    @ObservationIgnored private var portfolioTask: Task<Void, Never>?
+    /// Which `run` owns the background tasks: SwiftUI may start a new `.task` before the cancelled one has cleaned up.
+    @ObservationIgnored private var runGeneration = 0
+
     @ObservationIgnored private var refreshedIds: Set<String>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var historyTask: Task<Void, Never>?
@@ -138,6 +145,7 @@ final class CollectionsViewModel {
         zone: TimeZone = .current
     ) {
         self.source = source
+        self.portfolioChart = HistoryChart(repository: source.historyRepository)
         self.priceSource = priceSource
         self.isPro = isPro
         self.pinnedSet = pinnedSet
@@ -155,7 +163,10 @@ final class CollectionsViewModel {
     /// Observes the collection, prices, photos and wishlist until the calling task is cancelled.
     func run() async {
         let source = source
+        runGeneration += 1
+        let generation = runGeneration
         startHistory()
+        observePortfolio()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { for await value in source.observeAllCopies() { await self.receiveCopies(value) } }
             group.addTask { for await value in source.observeCustomCollections() { await self.receiveCollections(value) } }
@@ -164,14 +175,19 @@ final class CollectionsViewModel {
             group.addTask { for await value in source.observeCopiesWithPhoto() { await self.receivePhotos(value) } }
             group.addTask { for await value in source.observeWishlist() { await self.receiveWishlist(value) } }
         }
+        // A newer run started meanwhile (the view's task restarted): its tasks are not ours to stop.
+        guard generation == runGeneration else { return }
         refreshTask?.cancel()
         historyTask?.cancel()
         recapTask?.cancel()
+        portfolioTask?.cancel()
+        portfolioChart.stop()
     }
 
     private func receiveCopies(_ value: [CopyWithCard]) {
         copies = value
         recompute()
+        portfolioChart.update(isPro: isPro, cardIds: Set(value.map(\.card.id)))
         // Keep the cached prices of owned cards fresh (Android `init`: `collectLatest { prices.refresh(it) }`).
         let ids = Set(value.map(\.card.id))
         if ids != refreshedIds {
@@ -229,6 +245,42 @@ final class CollectionsViewModel {
         }
     }
 
+    // MARK: Portfolio (#17)
+
+    /// Every copy, as in the value header, valued with each day's prices (Android `portfolio`). Nil without Pro.
+    var portfolio: HistoryUiState? {
+        guard isPro, let copies else { return nil }
+        let points = PriceHistorySelection.portfolio(
+            copies.map(\.copy), historyByCard: portfolioRows, source: priceSource, from: portfolioChart.from
+        ).map { PricePoint(date: $0.date, amountMinor: $0.valueMinor) }
+        return HistoryUiState(
+            range: portfolioChart.range, points: points, currency: priceSource.currency, status: portfolioChart.status
+        )
+    }
+
+    func setPortfolioRange(_ range: HistoryRange) {
+        portfolioChart.setRange(range)
+        observePortfolio()
+    }
+
+    /// The cached history of the chart's range, again after every change; only with Pro.
+    private func observePortfolio() {
+        portfolioTask?.cancel()
+        portfolioTask = nil
+        guard isPro else {
+            portfolioRows = [:]
+            return
+        }
+        let source = source
+        let from = portfolioChart.from
+        portfolioTask = Task { [weak self] in
+            for await rows in source.observeHistory(from: from) {
+                guard let self, !Task.isCancelled else { return }
+                self.portfolioRows = rows
+            }
+        }
+    }
+
     // MARK: Inputs from settings
 
     /// The main market changed in Settings.
@@ -243,6 +295,7 @@ final class CollectionsViewModel {
         guard value != isPro else { return }
         isPro = value
         startHistory()
+        observePortfolio()
         recomputeWeekly()
         refreshedIds = nil
         if let copies { receiveCopies(copies) }

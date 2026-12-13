@@ -29,6 +29,8 @@ protocol CollectionsHomeSource: Sendable {
     func observeHistory(from: LocalDate) -> AsyncStream<[String: [PriceHistoryEntity]]>
     /// Pro: fetches the history `cardIds` lack from `from` on. Nothing without a history repository.
     func refreshHistory(cardIds: Set<String>, from: LocalDate) async
+    /// The Pro history behind the portfolio chart (#17); nil keeps the chart offline. Defaults to nil.
+    var historyRepository: (any PriceHistoryRepository)? { get }
     /// Keeps the cached prices of owned cards fresh; the repository skips cards fetched in the last 12 hours.
     func refreshPrices(cardIds: Set<String>) async
     func createCollection(name: String, description: String?) async throws
@@ -37,6 +39,11 @@ protocol CollectionsHomeSource: Sendable {
 
 /// `CollectionsHomeSource` over the FoilarkCore contracts. Prices, history and photos are optional: without them the
 /// screen shows what Android shows before the first price arrives ("No prices yet", no weekly trend, catalog art).
+extension CollectionsHomeSource {
+    /// The Pro history behind the portfolio chart (#17); nil keeps the chart offline.
+    var historyRepository: (any PriceHistoryRepository)? { nil }
+}
+
 struct StoreCollectionsHomeSource: CollectionsHomeSource {
     let store: any CollectionStore
     var prices: (any PriceRepository)? = nil
@@ -55,6 +62,8 @@ struct StoreCollectionsHomeSource: CollectionsHomeSource {
     func observeCopiesWithPhoto() -> AsyncStream<Set<String>> {
         images?.observeCopiesWithPhoto() ?? .stayingHome([])
     }
+
+    var historyRepository: (any PriceHistoryRepository)? { history }
 
     func today() -> LocalDate { history?.today() ?? Instant.now().utcDate }
 

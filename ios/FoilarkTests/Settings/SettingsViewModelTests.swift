@@ -57,14 +57,14 @@ final class SettingsViewModelTests: XCTestCase {
         let model = makeModel(settings: settings)
         settings.acceptContributionConsent("cc0-1")
         XCTAssertFalse(model.contributing)
-        settings.acceptContributionConsent(ContributionConsentText.version)
+        settings.acceptContributionConsent(ContributionConsent.version)
         XCTAssertTrue(model.contributing)
-        XCTAssertEqual(ContributionConsentText.version, "train-1")
+        XCTAssertEqual(ContributionConsent.version, "train-1")
     }
 
     func testStoppingContributingTurnsItOffAndDropsQueuedScans() async {
         let settings = AppSettingsStore(defaults: freshDefaults())
-        settings.acceptContributionConsent(ContributionConsentText.version)
+        settings.acceptContributionConsent(ContributionConsent.version)
         let records = PreviewContributionRecords()
         let model = makeModel(contributions: records, settings: settings)
         XCTAssertTrue(model.contributing)
@@ -80,7 +80,7 @@ final class SettingsViewModelTests: XCTestCase {
 
     func testStoppingContributingWorksWithoutTheService() {
         let settings = AppSettingsStore(defaults: freshDefaults())
-        settings.acceptContributionConsent(ContributionConsentText.version)
+        settings.acceptContributionConsent(ContributionConsent.version)
         let model = makeModel(settings: settings)
         model.stopContributing()
         XCTAssertFalse(model.contributing)

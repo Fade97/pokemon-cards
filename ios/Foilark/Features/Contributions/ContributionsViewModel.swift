@@ -32,7 +32,7 @@ final class ContributionsViewModel {
 
     /// The user agreed to the consent text shown: contributing is on from now.
     func accept() {
-        settings.acceptContributionConsent(ContributionConsentText.version)
+        settings.acceptContributionConsent(ContributionConsent.version)
     }
 
     func withdraw(id: Int64) {

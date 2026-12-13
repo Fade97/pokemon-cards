@@ -32,6 +32,8 @@ struct BGAlertScheduler: AlertBackgroundScheduling {
     }
 
     func submit(earliestBegin: Instant) {
+        // Submitting before the launch handler is registered raises (demo mode and tests never register it).
+        guard Self.registered.withValue({ $0 }) else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.identifier)
         request.earliestBeginDate = earliestBegin.date
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.identifier)

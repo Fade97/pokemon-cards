@@ -593,6 +593,7 @@ private struct ViewerBar: View {
             .focusEffectDisabled()
             .foregroundStyle(PearlCamera.content)
             .accessibilityLabel(Text("action_close"))
+            .accessibilityIdentifier("viewer.close")
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: label)

@@ -2797,6 +2797,17 @@
         }
       }
     },
+    "history_portfolio_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your cards today, valued with each day's prices."
+          }
+        }
+      }
+    },
     "history_range_month": {
       "extractionState": "manual",
       "localizations": {

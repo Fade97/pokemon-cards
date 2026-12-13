@@ -84,6 +84,17 @@ final class ReviewQueueRepository: ReviewRepository, Sendable {
     func enqueue(
         cropJpeg: Data, candidates: [Match], reading: NumberReading?, reason: ReviewReason, checkVariant: Bool
     ) async throws -> Int64 {
+        let numberRead = reading.map { r in r.total.map { "\(r.number)/\($0)" } ?? r.number }
+        return try await enqueue(
+            cropJpeg: cropJpeg, candidates: candidates, numberRead: numberRead, reason: reason, checkVariant: checkVariant
+        )
+    }
+
+    /// `enqueue` with the collector number already as text (`"025/165"`), as the Scan screen holds it.
+    @discardableResult
+    func enqueue(
+        cropJpeg: Data, candidates: [Match], numberRead: String?, reason: ReviewReason, checkVariant: Bool
+    ) async throws -> Int64 {
         var seen = Set<String>()
         let picks = Array(candidates.filter { seen.insert($0.card.key).inserted }.prefix(Self.maxCandidates))
         guard !picks.isEmpty else { throw ReviewQueueError.noCandidates }
@@ -93,7 +104,6 @@ final class ReviewQueueRepository: ReviewRepository, Sendable {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try cropJpeg.write(to: file, options: .atomic)
         let now = clock()
-        let numberRead = reading.map { r in r.total.map { "\(r.number)/\($0)" } ?? r.number }
         do {
             return try await database.write { db in
                 try ScanCatalog.ensure(picks.map(\.card), in: db)

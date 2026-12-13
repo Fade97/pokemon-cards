@@ -263,6 +263,7 @@ struct CardDetailScreen: View {
                     width: width,
                     onClick: { onEditCopy(item.copy) }
                 )
+                .accessibilityIdentifier("card.copy")
             }
             // An owned card is rarely wished for: a quiet action after its copies (#250). Not offered for a print the
             // user owns in this language, where a want would read "You own it now" at once; one already on the
@@ -342,6 +343,7 @@ private struct CardDetailHeader: View {
             .focusRing(shape)
             .accessibilityLabel(heroDescription)
             .accessibilityHint(openLabel)
+            .accessibilityIdentifier("card.image")
         } else {
             image
         }

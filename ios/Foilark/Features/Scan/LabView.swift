@@ -9,8 +9,17 @@ struct LabView: View {
     @Environment(AppRouter.self) private var router: AppRouter?
 
     var body: some View {
+        #if DEBUG
+        lab
+        #else
+        // Release builds (TestFlight) have no lab, even through a restored route.
+        ScanView()
+        #endif
+    }
+
+    private var lab: some View {
         let manager = container?.packManager
-        LabHost(
+        return LabHost(
             loader: { [weak manager] in
                 guard let manager else { throw LabEngineError.noPacks }
                 return try await manager.loadLabEngine()

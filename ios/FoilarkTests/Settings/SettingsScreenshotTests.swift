@@ -20,7 +20,7 @@ final class SettingsScreenshotTests: XCTestCase {
         settings.preferOwnPhotos = ownPhotos
         settings.packsOnMobileData = packsOnMobileData
         settings.priceSource = priceSource
-        if contributing { settings.acceptContributionConsent(ContributionConsentText.version) }
+        if contributing { settings.acceptContributionConsent(ContributionConsent.version) }
         return SettingsViewModel(
             settings: settings, regionSource: region,
             backup: CollectionStoreBackupService(store: SettingsFixtures.emptyStore()),

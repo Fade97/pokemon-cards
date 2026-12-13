@@ -7,12 +7,7 @@ import SwiftUI
 // conforms its stores to them, previews and tests use fakes. Every slot is optional; a missing one turns its part of
 // the screen off (no review count, no target chip choices, a decision that can't be saved says so) instead of failing.
 
-/// A copy `ScanSessionStore.addHit` made: its row id, and whether it was the first copy of a wanted print (Android
-/// `ScanHit`).
-struct ScanHit: Equatable, Sendable {
-    var copyId: Int64
-    var wishlistFound: Bool
-}
+// `ScanHit` is the repository's (`Platform/Repositories/ScanRepository.swift`).
 
 /// The live scan's writes into the collection and the session ledger (Android `ScanRepository` and `ScanSessionDao`).
 protocol ScanSessionStore: Sendable {
@@ -97,19 +92,7 @@ extension EnvironmentValues {
 }
 
 extension AppContainer {
-    /// The services of the app, from whichever slots implement the Scan protocols.
-    var scanServices: ScanServices {
-        ScanServices(
-            scans: collections as? any ScanSessionStore,
-            // The same queue Review works through (`ReviewRepository`), when its store also takes scans.
-            reviewQueue: (resolvedReviewRepository as? any ScanReviewQueueStore)
-                ?? (collections as? any ScanReviewQueueStore) ?? (contributions as? any ScanReviewQueueStore),
-            collections: collections as? any CollectionStore,
-            prices: prices as? any PriceRepository,
-            milestones: collections as? any ScanMilestoneStore,
-            contributions: contributions as? any ScanContributionStore
-        )
-    }
+    // `scanServices` is wired in `Platform/Repositories/ScanServiceAdapters.swift`.
 
     /// The main market (`AppContainer.primaryPriceSource`): the user's choice, or the region's market.
     var scanPriceSource: PriceSource { ScanLabels.priceSource(settings.priceSource) }

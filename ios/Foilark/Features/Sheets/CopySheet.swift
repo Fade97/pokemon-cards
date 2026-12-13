@@ -25,6 +25,12 @@ struct CopySheet: View {
     @State private var pickingDate = false
     @State private var confirmingDelete = false
     @State private var creatingCollection = false
+    /// The custom collections as they are now: the request's list, then the store's after every change, so a
+    /// collection made with "New collection" shows up (and is chosen) without reopening the sheet.
+    @State private var liveCollections: [CollectionSummary]?
+    /// The name typed in "New collection", chosen once the store has the collection.
+    @State private var pendingNewName: String?
+    @Environment(AppContainer.self) private var container: AppContainer?
     @Environment(\.sheetSnapshot) private var snapshot
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -100,9 +106,10 @@ struct CopySheet: View {
         .sheet(isPresented: $creatingCollection) {
             CollectionSheet(
                 mode: .create,
-                takenNames: Set(collections.map { binderNameKey($0.name) }),
+                takenNames: Set(shownCollections.map { binderNameKey($0.name) }),
                 onDismiss: { creatingCollection = false },
                 onSave: { name, description, _ in
+                    pendingNewName = name
                     onCreateCollection?(name, description)
                     creatingCollection = false
                 }
@@ -115,6 +122,7 @@ struct CopySheet: View {
         } message: {
             Text("copy_delete_confirm_message")
         }
+        .task { await observeCollections() }
         .onChange(of: model.changed) { _, changed in
             // Android's live region: the note appearing is read out.
             if changed { AccessibilityNotification.Announcement(String(localized: "copy_unsaved")).post() }
@@ -139,7 +147,7 @@ struct CopySheet: View {
             graded
             if model.isGraded { gradeFields } else { condition }
             purchase.padding(.top, Spacing.sm)
-            if !collections.isEmpty || onCreateCollection != nil { collectionChoices }
+            if !shownCollections.isEmpty || onCreateCollection != nil { collectionChoices }
             if let photo, !model.isNew { OwnPhotoField(copyUuid: model.draft.uuid, photo: photo) }
             if onDelete != nil {
                 TextAction(String(localized: "copy_delete"), destructive: true) { confirmingDelete = true }
@@ -289,6 +297,23 @@ struct CopySheet: View {
         }
     }
 
+    private var shownCollections: [CollectionSummary] { liveCollections ?? collections }
+
+    /// Follows the store's custom collections while the sheet is open (none in previews and tests).
+    private func observeCollections() async {
+        guard let store = container?.collections as? any CollectionStore else { return }
+        for await list in store.observeCustomCollections() {
+            let custom = list.filter { $0.kind == .custom }
+            let known = Set(shownCollections.map(\.id))
+            if let name = pendingNewName,
+               let made = custom.first(where: { !known.contains($0.id) && binderNameKey($0.name) == binderNameKey(name) }) {
+                pendingNewName = nil
+                if !model.chosenCollections.contains(made.id) { model.toggleCollection(made.id) }
+            }
+            liveCollections = custom
+        }
+    }
+
     @ViewBuilder
     private var collectionChoices: some View {
         SheetFieldLabel(String(localized: "copy_collections"))
@@ -296,7 +321,7 @@ struct CopySheet: View {
             ChoiceChip(String(localized: "collections_only_all_cards"), selected: model.chosenCollections.isEmpty) {
                 model.clearCollections()
             }
-            ForEach(collections, id: \.id) { collection in
+            ForEach(shownCollections, id: \.id) { collection in
                 ChoiceChip(collection.name, selected: model.chosenCollections.contains(collection.id)) {
                     model.toggleCollection(collection.id)
                 }

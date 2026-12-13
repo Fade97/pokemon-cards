@@ -104,6 +104,8 @@ struct JoinedText: View {
             .pearlText(style)
             .foregroundStyle(color)
             .multilineTextAlignment(alignment)
+            // Its full height for the lines it wraps to, so nothing below (a divider) is drawn over.
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: frameAlignment)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width

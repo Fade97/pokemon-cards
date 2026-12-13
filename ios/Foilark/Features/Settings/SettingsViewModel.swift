@@ -80,10 +80,10 @@ final class SettingsViewModel {
     }
 
     /// Pro (#76). There is no billing on iOS yet, so only the debug switch grants it.
-    var isPro: Bool { settings.debugPro }
+    var isPro: Bool { ProAccess.isPro(settings) }
 
     /// Scan contributions are on: the current consent text was accepted (`consent == ContributionConsent.VERSION`).
-    var contributing: Bool { settings.contributionConsent == ContributionConsentText.version }
+    var contributing: Bool { settings.contributionConsent == ContributionConsent.version }
 
     var canExport: Bool { backup != nil && !backupBusy }
     var canRefreshPrices: Bool { prices != nil && !refreshing }
