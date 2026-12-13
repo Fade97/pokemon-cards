@@ -18,10 +18,10 @@ enum PackLanguageNames {
     static func languageName(_ code: String, locale: Locale = UiLocale.current) -> String {
         guard code == traditionalChinese else { return SearchLabels.languageName(code, locale: locale) }
         // TCGdex's zh-tw covers Taiwan and Hong Kong: name the script, not one region.
-        guard let language = locale.localizedString(forLanguageCode: "zh"),
-              let script = locale.localizedString(forScriptCode: "Hant")
-        else { return code }
-        let name = "\(language) (\(script))"
+        // ICU names the script "Traditional Han" on its own but "Chinese (Traditional)" inside the language name, which
+        // is what Android shows; Foundation only offers the first, so English is spelled out.
+        if locale.language.languageCode?.identifier == "en" { return "Chinese (Traditional)" }
+        let name = locale.localizedString(forIdentifier: "zh-Hant") ?? code
         return name.prefix(1).uppercased(with: locale) + name.dropFirst()
     }
 }
