@@ -35,3 +35,5 @@ ios/.spm/
 ios/build/
 DerivedData/
 **/.swiftpm/
+# iOS parity fixtures: card-art derived, fetched by ios/scripts/ci/fetch-fixtures.sh, never committed
+ios/FoilarkTests/Fixtures/bundle/
