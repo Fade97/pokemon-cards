@@ -44,7 +44,7 @@ public struct SearchTerms: Sendable, Hashable {
         let id = withoutHash.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
         if id.isEmpty || id.count > maxNumber || !id.contains(where: \.isNumber) { return nil }
         if !id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) { return nil }
-        return CardEntity.numberKey(id)
+        return CardEntity.searchNumberKey(id)
     }
 
     /// `025/165` → 165; nil without a total or with one that is not a plain number.

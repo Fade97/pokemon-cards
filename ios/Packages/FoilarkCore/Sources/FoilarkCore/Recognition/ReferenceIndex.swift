@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+#if canImport(Accelerate)
+import Accelerate
+#endif
 
 public struct RefCard: Decodable, Equatable, Sendable {
     public let key: String
@@ -12,7 +15,7 @@ public struct RefCard: Decodable, Equatable, Sendable {
     public let name: String
     public let imageUrl: String
     public let unseen: Bool
-    public let printings: [String]?
+    public let printings: Printings?
 
     private enum CodingKeys: String, CodingKey {
         case key, cardId, lang, setId, setName, localId, official, name, imageUrl, unseen, printings
@@ -20,7 +23,7 @@ public struct RefCard: Decodable, Equatable, Sendable {
 
     public init(
         key: String, cardId: String, lang: String, setId: String, setName: String, localId: String,
-        official: Int, name: String, imageUrl: String, unseen: Bool = false, printings: [String]? = nil
+        official: Int, name: String, imageUrl: String, unseen: Bool = false, printingVariants: Printings? = nil
     ) {
         self.key = key
         self.cardId = cardId
@@ -32,7 +35,17 @@ public struct RefCard: Decodable, Equatable, Sendable {
         self.name = name
         self.imageUrl = imageUrl
         self.unseen = unseen
-        self.printings = PackPrintings.knownKeys(printings)
+        self.printings = printingVariants
+    }
+
+    @available(*, deprecated, message: "Pass typed printings with the printingVariants label.")
+    public init(
+        key: String, cardId: String, lang: String, setId: String, setName: String, localId: String,
+        official: Int, name: String, imageUrl: String, unseen: Bool = false, printings: [String]?
+    ) {
+        self.init(key: key, cardId: cardId, lang: lang, setId: setId, setName: setName, localId: localId,
+                  official: official, name: name, imageUrl: imageUrl, unseen: unseen,
+                  printingVariants: printings.flatMap(Printings.ofKeys))
     }
 
     public init(from decoder: Decoder) throws {
@@ -48,15 +61,11 @@ public struct RefCard: Decodable, Equatable, Sendable {
             name: fields.decode(String.self, forKey: .name),
             imageUrl: fields.decode(String.self, forKey: .imageUrl),
             unseen: fields.decodeIfPresent(Bool.self, forKey: .unseen) ?? false,
-            printings: fields.decodeIfPresent([String].self, forKey: .printings)
+            printingVariants: fields.decodeIfPresent([String].self, forKey: .printings).flatMap(Printings.ofKeys)
         )
     }
 
-    public var thumbnailUrl: String? {
-        var base = imageUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        while base.last == "/" { base.removeLast() }
-        return base.isEmpty ? nil : base + "/low.webp"
-    }
+    public var thumbnailUrl: String? { cardImageUrl(imageUrl, quality: .low) }
 }
 
 public struct Match: Equatable, Sendable {
@@ -120,7 +129,7 @@ public struct ReferenceIndex: Sendable {
                 return RefCard(
                     key: "\(pack.lang)/\(card.id)", cardId: card.id, lang: pack.lang, setId: card.setId,
                     setName: set?.name ?? card.setId, localId: card.localId, official: set?.official ?? set?.total ?? 0,
-                    name: card.name, imageUrl: card.image ?? "", printings: card.printings
+                    name: card.name, imageUrl: card.image ?? "", printingVariants: card.printingVariants
                 )
             }
         }
@@ -153,17 +162,41 @@ public struct ReferenceIndex: Sendable {
     /// Rows outside the language filter receive Android's -2 sentinel.
     public func similarities(query: [Float], languages: Set<String>? = nil) throws -> [Float] {
         guard query.count == dim else { throw PackIntegrityException("query dimension \(query.count) does not match \(dim)") }
+        #if canImport(Accelerate) && _endian(little)
+        // Pack segments are little-endian bytes and may begin at an unaligned address.
+        // Reuse a single aligned row buffer and copy only rows that pass the language filter.
+        return withUnsafeTemporaryAllocation(of: Float.self, capacity: dim) { row in
+            query.withUnsafeBufferPointer { query in
+                let rowBytes = UnsafeMutableRawBufferPointer(row)
+                return scoreRows(languages: languages) { buffer, offset in
+                    rowBytes.copyMemory(from: UnsafeRawBufferPointer(rebasing: buffer[offset..<(offset + rowWidth)]))
+                    var sum: Float = 0
+                    vDSP_dotpr(row.baseAddress!, 1, query.baseAddress!, 1, &sum, vDSP_Length(dim))
+                    return sum
+                }
+            }
+        }
+        #else
+        return scoreRows(languages: languages) { buffer, offset in
+            var sum: Float = 0
+            for dimension in query.indices {
+                sum += Self.float(buffer, offset: offset + dimension * 4) * query[dimension]
+            }
+            return sum
+        }
+        #endif
+    }
+
+    private func scoreRows(
+        languages: Set<String>?, dot: (UnsafeRawBufferPointer, Int) -> Float
+    ) -> [Float] {
         var scores = Array(repeating: Float(-2), count: cards.count)
         var row = 0
         for segment in segments {
             segment.withUnsafeBytes { buffer in
                 for offset in stride(from: 0, to: buffer.count, by: rowWidth) {
                     if languages?.contains(cards[row].lang) != false {
-                        var sum: Float = 0
-                        for dimension in query.indices {
-                            sum += Self.float(buffer, offset: offset + dimension * 4) * query[dimension]
-                        }
-                        scores[row] = sum
+                        scores[row] = dot(buffer, offset)
                     }
                     row += 1
                 }

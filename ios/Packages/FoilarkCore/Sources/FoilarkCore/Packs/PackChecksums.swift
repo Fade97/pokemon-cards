@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 public struct PackIntegrityException: Error, Equatable, LocalizedError, Sendable {
     public let message: String
@@ -10,7 +13,7 @@ public struct PackIntegrityException: Error, Equatable, LocalizedError, Sendable
 
 public enum PackChecksums {
     public static func sha256Hex(_ bytes: Data) -> String {
-        var hash = SHA256()
+        var hash = PackSHA256()
         hash.update(bytes)
         return hash.finalize()
     }
@@ -19,8 +22,8 @@ public enum PackChecksums {
     public static func sha256Hex(file: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
-        var hash = SHA256()
-        while let chunk = try handle.read(upToCount: 65_536), !chunk.isEmpty {
+        var hash = PackSHA256()
+        while let chunk = try handle.read(upToCount: PackSHA256.fileChunkSize), !chunk.isEmpty {
             hash.update(chunk)
         }
         return hash.finalize()
@@ -37,8 +40,22 @@ public enum PackChecksums {
     }
 }
 
+#if canImport(CryptoKit)
+private struct PackSHA256 {
+    // Keep the model loader's previous read size for CryptoKit.
+    static let fileChunkSize = 1 << 20
+
+    private var hash = SHA256()
+
+    mutating func update(_ data: Data) { hash.update(data: data) }
+
+    func finalize() -> String { hash.finalize().map { String(format: "%02x", $0) }.joined() }
+}
+#else
 /// SHA-256 as specified in FIPS 180-4, with a reusable schedule and one partial block.
-private struct SHA256 {
+private struct PackSHA256 {
+    static let fileChunkSize = 1 << 16
+
     private static let roundConstants: [UInt32] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
         0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -124,3 +141,4 @@ private struct SHA256 {
         state[7] &+= h
     }
 }
+#endif
