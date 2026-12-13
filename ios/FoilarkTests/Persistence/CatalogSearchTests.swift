@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import FoilarkCore
-import GRDB
 import XCTest
 
 @testable import Foilark
@@ -41,10 +40,10 @@ final class CatalogSearchTests: XCTestCase {
         let page = try await okIterator.next()
         XCTAssertEqual(page.map(ids), ["sv03.5-025", "sv03.5-180"])
 
-        try await db.writer.writeWithoutTransaction { db in
-            try db.execute(sql: "PRAGMA foreign_keys = OFF")
-            try db.execute(sql: "DROP TABLE cards")
-        }
+        // The search counts owned copies; a table that is gone stands in for a damaged database.
+        try await db.execute(sql: "DROP TABLE scan_session_copies")
+        try await db.execute(sql: "DROP TABLE collection_copies")
+        try await db.execute(sql: "DROP TABLE owned_copies")
         let broken = store.observeSearchThrowing(SearchTerms.parse("Pikachu")!, languages: ["en"], limit: 10, query: nil)
         do {
             for try await _ in broken {}
