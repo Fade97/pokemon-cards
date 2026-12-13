@@ -17,6 +17,7 @@ on:
         default: altool
   push:
     tags: ["ios-v*"]
+    branches: ["swarm/20261213-104630/t5"] # TEMP validation trigger, removed before handoff
 
 permissions:
   contents: read
