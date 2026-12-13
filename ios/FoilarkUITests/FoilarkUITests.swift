@@ -37,12 +37,48 @@ final class FoilarkUIFlowTests: XCTestCase {
         continueAfterFailure = true
     }
 
+    /// Shot names carry this prefix: "" for the light flow, "dark-" for the dark one, "free-" without Pro.
+    private var prefix = ""
+
     @MainActor
     func testDemoFlowThroughEveryScreen() {
+        launch()
+        runFlow()
+    }
+
+    /// The same flow in dark mode (`-FoilarkAppearance dark`), shots named `…-dark-NN-…`.
+    @MainActor
+    func testDemoFlowDark() {
+        prefix = "dark-"
+        launch(["-FoilarkAppearance", "dark"])
+        runFlow()
+    }
+
+    /// Collections as most people see it: no Pro, so no value chart (`-FoilarkDemoFree`).
+    @MainActor
+    func testDemoCollectionsWithoutPro() {
+        prefix = "free-"
+        launch(["-FoilarkDemoFree", "-FoilarkAppearance", "light"])
+        openTab("Collections", route: "collections")
+        let set = element("collections.set.sv03.5")
+        XCTAssertTrue(set.waitForExistence(timeout: 15), "the 151 set on Collections")
+        pause(1.5)
+        shot("03-collections")
+        _ = scrollTo(set)
+        pause(1)
+        shot("03b-collections-sets")
+    }
+
+    @MainActor
+    private func launch(_ arguments: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-FoilarkDemo"]
+        app.launchArguments = ["-FoilarkDemo"] + arguments
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         app.launch()
+    }
+
+    @MainActor
+    private func runFlow() {
 
         // Scan: the still "camera" and the scripted engine add Charizard ex; the review queue holds the samples.
         openTab("Scan", route: "scan")
@@ -65,7 +101,10 @@ final class FoilarkUIFlowTests: XCTestCase {
         pause(1.5)
         shot("03-collections")
 
-        if tap(scrollTo(set)) {
+        _ = scrollTo(set)
+        pause(1)
+        shot("03b-collections-sets")
+        if tap(set) {
             let slot = element("set.slot.006")
             XCTAssertTrue(slot.waitForExistence(timeout: 10), "slot 006 of 151")
             pause(1)
@@ -141,21 +180,23 @@ final class FoilarkUIFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// The tab bar on an iPhone, the sidebar on an iPad.
+    /// Pearl's bottom bar on an iPhone (`tab.<route>`), the sidebar on an iPad (`sidebar.<route>`). Not by label: the
+    /// header's Scan shortcut carries the same label as the Scan tab.
     @MainActor
     private func openTab(_ label: String, route: String) {
-        let tab = app.tabBars.buttons[label]
-        if tab.waitForExistence(timeout: 3) {
-            tab.tap()
-            return
+        // The bar steps aside while the keyboard is up: put the keyboard away first.
+        if app.keyboards.firstMatch.exists {
+            for key in ["search", "Search", "return", "Return", "done", "Done"] where app.keyboards.buttons[key].exists {
+                app.keyboards.buttons[key].tap()
+                break
+            }
         }
-        // The sidebar row is a cell or a button; its identifier may sit on the row's icon, which is not hittable on
-        // its own, so `tap` falls back to a coordinate tap on it.
-        let candidates = [app.cells.containing(NSPredicate(format: "label == %@", label)).firstMatch, element("sidebar.\(route)"),
-                          app.buttons[label].firstMatch]
-        for candidate in candidates where candidate.exists {
-            tap(candidate)
-            return
+        for identifier in ["tab.\(route)", "sidebar.\(route)"] {
+            let candidate = element(identifier)
+            if candidate.waitForExistence(timeout: 3) {
+                tap(candidate)
+                return
+            }
         }
         XCTFail("no way to open the \(label) tab")
     }
@@ -227,13 +268,13 @@ final class FoilarkUIFlowTests: XCTestCase {
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         let device = isPad ? "ipad" : "iphone"
-        attachment.name = "\(device)-\(name)"
+        attachment.name = "\(device)-\(prefix)\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
         if let dir = ProcessInfo.processInfo.environment["FOILARK_SHOTS_DIR"], !dir.isEmpty {
             let folder = URL(fileURLWithPath: dir, isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? upright(screenshot.image).pngData()?.write(to: folder.appendingPathComponent("\(device)-\(name).png"))
+            try? upright(screenshot.image).pngData()?.write(to: folder.appendingPathComponent("\(device)-\(prefix)\(name).png"))
         }
     }
 }

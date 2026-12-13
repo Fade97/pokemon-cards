@@ -21,11 +21,27 @@ struct FoilarkApp: App {
                 // service bumps; the shared fallback is for previews only (review d5a).
                 .environment(\.cardImageLoader, container.imageLoader ?? .shared)
                 .tint(Pearl.seaGlass)
+                // `-FoilarkAppearance dark|light` (UI flow screenshots); otherwise the app follows the system, as on
+                // Android ("settings_theme_follows").
+                .preferredColorScheme(LaunchAppearance.requested)
                 // `foilark://card/{cardId}/{language}` (price alerts, #76), registered in project.yml.
                 .onOpenURL { container.router.handle(url: $0) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { container.appDidBecomeActive() }
                 }
+        }
+    }
+}
+
+/// The appearance a launch argument asks for: `-FoilarkAppearance dark` or `light`; nil follows the system.
+enum LaunchAppearance {
+    static var requested: ColorScheme? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-FoilarkAppearance"), index + 1 < arguments.count else { return nil }
+        switch arguments[index + 1].lowercased() {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
         }
     }
 }
