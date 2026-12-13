@@ -427,8 +427,17 @@ final class RecordingImporter: PackCatalogImporting, @unchecked Sendable {
         let cards: [PackCard]
     }
 
+    struct Failure: Error {}
+
     private let lock = NSLock()
     private var recorded: [Import] = []
+    private var failingLanguages: Set<String> = []
+
+    /// Imports of these languages throw (the database refused the write).
+    var failing: Set<String> {
+        get { lock.withLock { failingLanguages } }
+        set { lock.withLock { failingLanguages = newValue } }
+    }
 
     var imports: [Import] {
         lock.lock()
@@ -437,6 +446,7 @@ final class RecordingImporter: PackCatalogImporting, @unchecked Sendable {
     }
 
     func importPack(lang: String, sets: [PackSet], cards: [PackCard]) async throws {
+        if failing.contains(lang) { throw Failure() }
         let record = Import(lang: lang, setIds: sets.map(\.id), cardIds: cards.map(\.id), cards: cards)
         lock.withLock { recorded.append(record) }
     }

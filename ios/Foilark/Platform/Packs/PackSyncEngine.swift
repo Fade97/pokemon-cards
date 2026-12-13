@@ -17,6 +17,8 @@ final class PackSyncEngine: Sendable {
     let importer: (any PackCatalogImporting)?
     /// Free bytes on the pack volume; nil when unknown (then nothing is checked).
     let freeSpace: @Sendable () -> Int64?
+    /// The catalog request in flight, which concurrent refreshes join instead of racing it (review d5a).
+    private let catalogRefresh = CatalogRefreshGate()
 
     init(
         store: PackStore, http: PackHttp, importer: (any PackCatalogImporting)? = nil,
@@ -30,18 +32,32 @@ final class PackSyncEngine: Sendable {
 
     // MARK: Catalog
 
-    /// Asks the backend for a newer catalog (`If-None-Match`); a `304` keeps the stored one.
+    /// Asks the backend for a newer catalog (`If-None-Match`); a `304` keeps the stored one. Refreshes that overlap
+    /// (the language screen's and a sync's) share one request.
     func refreshCatalog() async throws -> PackCatalog {
+        try await catalogRefresh.run { [self] in try await fetchCatalog() }
+    }
+
+    private func fetchCatalog() async throws -> PackCatalog {
         let cached = store.cachedCatalog()
         let cachedCatalog = cached.flatMap { try? PackCatalog.parse($0.body) }
         let etag = cachedCatalog == nil ? nil : cached?.etag
         switch try await http.fetchCatalog(etag: etag) {
         case .notModified:
+            // A 304 confirms the version it was asked about, nothing newer: if the stored catalog changed meanwhile,
+            // the stored one stands.
+            if let current = store.cachedCatalog(), current.etag != etag || current.body != cached?.body,
+               let stored = try? PackCatalog.parse(current.body) {
+                return stored
+            }
             guard let cachedCatalog else { throw PackIOError("Pack catalog: 304 without a stored catalog") }
             return cachedCatalog
-        case let .fetched(body, etag):
+        case let .fetched(body, newEtag):
             let catalog = try PackCatalog.parse(body)
-            try store.saveCatalog(body: body, etag: etag)
+            try Task.checkCancellation()
+            // Catalog and ETag are committed together, and only over the pair this request started from.
+            if try store.saveCatalog(body: body, etag: newEtag, ifStoredIs: cached) { return catalog }
+            if let current = store.cachedCatalog(), let stored = try? PackCatalog.parse(current.body) { return stored }
             return catalog
         }
     }
@@ -76,9 +92,15 @@ final class PackSyncEngine: Sendable {
         do { try await fillCatalog(report: report) } catch {
             if Self.isCancellation(error) { throw CancellationError() }
             Self.log.error("filling the card catalog failed: \(String(describing: error), privacy: .public)")
+            // iOS (review d5a): the packs are verified on disk, but search and the collection don't know their cards
+            // yet, so the sync is not done; the retry imports again from the files, without downloading.
+            if outcome == .done { return .retry(reason: Self.catalogImportReason(error)) }
         }
         return outcome
     }
+
+    /// The `SyncOutcome` reason of a failed card catalog import.
+    static func catalogImportReason(_ error: Error) -> String { "Card catalog import failed: \(message(error))" }
 
     private func run(_ catalog: PackCatalog, wanted: Set<String>, report: PackSyncReporter) async throws -> SyncOutcome {
         let now = store.installed
@@ -314,17 +336,28 @@ final class PackSyncEngine: Sendable {
 
     // MARK: Card catalog
 
-    /// Puts the cards of every installed pack that isn't in the card catalog yet into it (idempotent, crash-safe).
+    /// Puts the cards of every installed pack that isn't in the card catalog yet into it (idempotent, crash-safe). A
+    /// language whose import fails doesn't stop the others; the first failure is thrown once all were tried, and the
+    /// failed ones stay out of `catalogFilled` (`InstalledPacks.catalogPending`) for the next attempt.
     func fillCatalog(report: PackSyncReporter) async throws {
         guard let importer else { return }
         let now = store.installed
+        var firstFailure: Error?
         for (lang, pack) in now.packs.sorted(by: { $0.key < $1.key }) {
             if now.catalogFilled[lang] == pack.dir.lastPathComponent || now.broken.contains(lang) { continue }
-            let content = try PackCards.parse(cardsJsonGz: Data(contentsOf: pack.cardsFile))
-            try await importer.importPack(lang: lang, sets: content.sets, cards: content.cards)
-            try store.commit(collectGarbage: false) { change in change.catalogFilled[lang] = pack.dir.lastPathComponent }
-            report(.installedChanged)
+            do {
+                try Task.checkCancellation()
+                let content = try PackCards.parse(cardsJsonGz: Data(contentsOf: pack.cardsFile))
+                try await importer.importPack(lang: lang, sets: content.sets, cards: content.cards)
+                try store.commit(collectGarbage: false) { change in change.catalogFilled[lang] = pack.dir.lastPathComponent }
+                report(.installedChanged)
+            } catch {
+                if Self.isCancellation(error) { throw error }
+                Self.log.error("importing \(lang, privacy: .public) into the card catalog failed: \(String(describing: error), privacy: .public)")
+                if firstFailure == nil { firstFailure = error }
+            }
         }
+        if let firstFailure { throw firstFailure }
     }
 
     // MARK: Checks
@@ -389,5 +422,70 @@ final class PackSyncEngine: Sendable {
         // Integrity, storage, or a malformed catalog or pack file (bad JSON, missing field): retrying the same
         // bytes won't help.
         return .failed(reason: message(error))
+    }
+}
+
+/// One catalog request at a time: a refresh that starts while one is in flight waits for that one's answer instead of
+/// sending its own (review d5a). A waiter that is cancelled leaves at once with `CancellationError`; the request itself
+/// is cancelled only when its last waiter left, and a refresh after that starts a fresh one.
+final class CatalogRefreshGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var generation: UInt64 = 0
+    private var request: Task<Void, Never>?
+    private var nextWaiter: UInt64 = 0
+    private var waiters: [UInt64: CheckedContinuation<PackCatalog, Error>] = [:]
+
+    func run(_ fetch: @escaping @Sendable () async throws -> PackCatalog) async throws -> PackCatalog {
+        try Task.checkCancellation()
+        let id: UInt64 = lock.withLock {
+            nextWaiter &+= 1
+            return nextWaiter
+        }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<PackCatalog, Error>) in
+                lock.lock()
+                if Task.isCancelled {
+                    lock.unlock()
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                waiters[id] = continuation
+                if request == nil {
+                    generation &+= 1
+                    let mine = generation
+                    request = Task { [self] in
+                        let result: Result<PackCatalog, Error>
+                        do { result = .success(try await fetch()) } catch { result = .failure(error) }
+                        finish(mine, result)
+                    }
+                }
+                lock.unlock()
+            }
+        } onCancel: { [self] in
+            lock.lock()
+            let continuation = waiters.removeValue(forKey: id)
+            var orphan: Task<Void, Never>?
+            if continuation != nil, waiters.isEmpty {
+                // Nobody waits for this answer any more: stop it, and let the next refresh start its own.
+                orphan = request
+                request = nil
+            }
+            lock.unlock()
+            continuation?.resume(throwing: CancellationError())
+            orphan?.cancel()
+        }
+    }
+
+    private func finish(_ finished: UInt64, _ result: Result<PackCatalog, Error>) {
+        lock.lock()
+        guard finished == generation, request != nil else {
+            lock.unlock()
+            return // abandoned: its waiters left already
+        }
+        let all = waiters
+        waiters = [:]
+        request = nil
+        lock.unlock()
+        for continuation in all.values { continuation.resume(with: result) }
     }
 }

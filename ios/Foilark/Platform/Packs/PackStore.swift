@@ -169,14 +169,35 @@ final class PackStore: @unchecked Sendable {
 
     // MARK: Catalog cache
 
+    /// The stored catalog and its ETag, read as one pair (a save in another thread can't slip in between).
     func cachedCatalog() -> (body: Data, etag: String?)? {
+        lock.withLock { readCatalog() }
+    }
+
+    /// Stores the catalog first and its ETag second, so an ETag never describes a catalog that isn't stored (a crash in
+    /// between leaves a catalog without ETag: the next poll fetches it in full). Both under the store lock.
+    func saveCatalog(body: Data, etag: String?) throws {
+        try lock.withLock { try writeCatalog(body: body, etag: etag) }
+    }
+
+    /// `saveCatalog` only while the stored pair is still `expected` (what the request was based on, nil for none):
+    /// a slower refresh can't put an older catalog or ETag over a newer one (review d5a). False when it was skipped.
+    func saveCatalog(body: Data, etag: String?, ifStoredIs expected: (body: Data, etag: String?)?) throws -> Bool {
+        try lock.withLock {
+            let stored = readCatalog()
+            guard stored?.body == expected?.body, stored?.etag == expected?.etag else { return false }
+            try writeCatalog(body: body, etag: etag)
+            return true
+        }
+    }
+
+    private func readCatalog() -> (body: Data, etag: String?)? {
         guard PackFileSystem.exists(catalogFile), let body = try? Data(contentsOf: catalogFile) else { return nil }
         let etag = (try? String(contentsOf: etagFile, encoding: .utf8)).flatMap { $0.isEmpty ? nil : $0 }
         return (body, etag)
     }
 
-    /// Stores the catalog first and its ETag second, so an ETag never describes a catalog that isn't stored.
-    func saveCatalog(body: Data, etag: String?) throws {
+    private func writeCatalog(body: Data, etag: String?) throws {
         ensureRoot()
         try? FileManager.default.removeItem(at: etagFile)
         try body.write(to: catalogFile, options: .atomic)
