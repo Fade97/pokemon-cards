@@ -158,7 +158,9 @@ final class EmbedderTests: XCTestCase {
         log("MTLCreateSystemDefaultDevice: \(device?.name ?? "nil")")
         log("LiteRtMetalAccelerator directory: \(Embedder.metalAcceleratorDirectory()?.path ?? "not found")")
 
+        let started = Date()
         let embedder = try Embedder(modelURL: current.url, threads: 4, preferMetal: true)
+        log(String(format: "preferMetal init (CPU + Metal compile + probe): %.0f ms", ms(since: started)))
         log("preferMetal -> backend \(embedder.backend.rawValue)\(embedder.metalUnavailableReason.map { ", reason: \($0)" } ?? "")")
         let pixels = SyntheticImage.rgb(width: 224, height: 224)
         let e = try embedder.embed(rgbPixels: pixels, width: 224, height: 224)
@@ -170,6 +172,16 @@ final class EmbedderTests: XCTestCase {
             let cosine = Embedder.dot(e, try cpu.embed(rgbPixels: pixels, width: 224, height: 224))
             log("Metal vs CPU cosine: \(cosine)")
             XCTAssertGreaterThanOrEqual(cosine, Embedder.minMetalAgreement)
+            let input = Preprocess.modelInput(rgb: pixels, width: 224, height: 224, size: 224)
+            for _ in 0..<3 { _ = try embedder.embed(modelInput: input) }
+            var times: [Double] = []
+            for _ in 0..<20 {
+                let t0 = Date()
+                _ = try embedder.embed(modelInput: input)
+                times.append(Date().timeIntervalSince(t0) * 1000)
+            }
+            times.sort()
+            log(String(format: "Metal: embed median %.2f ms, min %.2f ms, max %.2f ms (20 runs)", times[10], times[0], times[19]))
         case .cpu:
             XCTAssertNotNil(embedder.metalUnavailableReason, "a CPU fallback must say why")
         }
