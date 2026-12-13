@@ -49,74 +49,7 @@ final class PackWaitTests: XCTestCase {
     }
 }
 
-/// Port of `SessionReceiptTest.kt`.
-final class SessionReceiptTests: XCTestCase {
-    private let sv151 = CardSetEntity(id: "sv03.5", name: "151", series: "Scarlet & Violet", language: "en", printedTotal: 165,
-                                      region: .international)
-    private var nextId: Int64 = 1
-
-    private func copy(_ localId: String, language: String = "en", quantity: Int = 1, finish: Finish = .normal) -> CopyWithCard {
-        defer { nextId += 1 }
-        return CopyWithCard(
-            copy: OwnedCopyEntity(id: nextId, cardId: "sv03.5-\(localId)", cardLanguage: language, quantity: quantity,
-                                  finish: finish, createdAt: .epoch),
-            card: CardEntity(id: "sv03.5-\(localId)", setId: "sv03.5", localId: localId, name: "Card \(localId)", language: language),
-            set: sv151
-        )
-    }
-
-    private static let nov17 = Instant(epochMilliseconds: 1_794_880_800_000) // 2026-11-17T02:00:00Z
-    private static let nov18 = Instant(epochMilliseconds: 1_794_967_200_000) // 2026-11-18T02:00:00Z
-
-    private func price(_ cardId: String, _ minor: Int64, date: Instant = nov17) -> CachedPriceEntity {
-        CachedPriceEntity(cardId: cardId, source: .cardmarket, variant: .normal, currency: "EUR", trend: minor, low: nil,
-                          avg: nil, priceDate: date, fetchedAt: .epoch)
-    }
-
-    private var prices: [String: [CachedPriceEntity]] {
-        ["sv03.5-006": [price("sv03.5-006", 4000, date: Self.nov18)], "sv03.5-025": [price("sv03.5-025", 120)]]
-    }
-
-    func testReceiptValuesLikeTheCollectionAndNamesTheBestFind() throws {
-        let session = [copy("025", quantity: 2), copy("006"), copy("099")]
-        let receipt = SessionReceipt.build(session: session, before: [], pricesByCard: prices, source: .cardmarket)
-
-        XCTAssertEqual(4, receipt.cards)
-        XCTAssertEqual(CollectionValue(amountMinor: 4240, source: .cardmarket, unpricedCopies: 1, pricedCopies: 3), receipt.value)
-        // The same total Collections shows for these copies.
-        XCTAssertEqual(PriceSelection.total(session.map(\.copy), pricesByCard: prices, source: .cardmarket), receipt.value)
-        XCTAssertEqual("006", try XCTUnwrap(receipt.bestFind).card.localId)
-        XCTAssertEqual(Self.nov17, receipt.priceDate) // the oldest of its quotes
-        // Most valuable first, the unpriced print last; two copies of one print are one line.
-        XCTAssertEqual(["006", "025", "099"], receipt.lines.map(\.card.localId))
-        XCTAssertEqual([1, 2, 1], receipt.lines.map(\.copies))
-        XCTAssertNil(receipt.lines.last?.quote)
-    }
-
-    func testNewSlotsCountOnlyNumbersNobodyOwnedBeforeAcrossLanguages() {
-        // 006 was owned in German before; 025 twice this session is one slot; 6 and 006 are the same number.
-        let session = [copy("006"), copy("025"), copy("025", language: "de"), copy("099")]
-        let receipt = SessionReceipt.build(session: session, before: [SetNumber(setId: "sv03.5", localId: "6")],
-                                           pricesByCard: prices, source: .cardmarket)
-        XCTAssertEqual(2, receipt.newSlots)
-        XCTAssertEqual(1, receipt.sets)
-    }
-
-    func testTcgplayerReceiptNeverValuesAGermanCopyInUsd() {
-        var usd = price("sv03.5-025", 120)
-        usd.source = .tcgplayer
-        usd.currency = "USD"
-        let receipt = SessionReceipt.build(session: [copy("025", language: "de")], before: [],
-                                           pricesByCard: ["sv03.5-025": [usd]], source: .tcgplayer)
-        XCTAssertEqual(0, receipt.value.pricedCopies)
-        XCTAssertEqual(1, receipt.value.unpricedCopies)
-        XCTAssertNil(receipt.bestFind)
-    }
-
-    func testAnEmptySessionIsEmpty() {
-        XCTAssertTrue(SessionReceipt.build(session: [], before: [], pricesByCard: prices, source: .cardmarket).isEmpty)
-    }
-}
+// `SessionReceiptTest.kt` is ported in `Repositories/SessionReceiptTests.swift`.
 
 /// Port of `FirstGoalTest.kt`.
 final class FirstGoalTests: XCTestCase {
