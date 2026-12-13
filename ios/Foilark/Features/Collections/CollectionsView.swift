@@ -29,7 +29,12 @@ extension CollectionsHome {
     /// The main market the user's setting means here (`container.primaryPriceSource`).
     @MainActor
     static func priceSource(_ settings: AppSettingsStore) -> PriceSource {
-        PriceRegion.effective(FoilarkCore.PriceSourcePreference(rawValue: settings.priceSource.rawValue) ?? .auto)
+        // The app's own `PriceSourcePreference` hides the core one of the same name; both store the Android names.
+        switch settings.priceSource {
+        case .cardmarket: .cardmarket
+        case .tcgplayer: .tcgplayer
+        case .auto: PriceRegion.defaultSource()
+        }
     }
 }
 
