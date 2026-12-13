@@ -26,6 +26,11 @@ settings:
 packages:
   FoilarkCore:
     path: Packages/FoilarkCore
+  # SQLite persistence (Platform/Persistence), the iOS counterpart of Room. Exact pin: schema and query behaviour
+  # are tested against this version.
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    exactVersion: 7.12.1
 
 targets:
   Foilark:
@@ -37,6 +42,8 @@ targets:
           - Info.plist
     dependencies:
       - package: FoilarkCore
+      - package: GRDB
+        product: GRDB
     info:
       path: Foilark/Info.plist
       properties:
