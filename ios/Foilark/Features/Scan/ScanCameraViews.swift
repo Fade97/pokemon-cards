@@ -45,7 +45,7 @@ func scanOutlineColor(_ hint: ScanHint) -> Color {
 /// Draws the card guide (dashed) and the detected outline over a frame shown aspect-fit, so both line up with what is
 /// analysed; a dot marks the outline's first corner. `halo` (0 to 1) draws a wide light band behind the outline: the
 /// brief accent of a valuable hit (#168). Port of `FrameOverlay.kt`.
-struct ScanFrameOverlay: View, Animatable {
+struct ScanFrameOverlay: View {
     let frameWidth: Int
     let frameHeight: Int
     let guide: Quad?
@@ -53,43 +53,53 @@ struct ScanFrameOverlay: View, Animatable {
     let outlineColor: Color
     var halo: Double = 0
 
-    /// The halo animates (in, hold, out) without the rest of the screen re-rendering its layout.
-    var animatableData: Double {
-        get { halo }
-        set { halo = newValue }
-    }
-
     var body: some View {
-        Canvas { context, size in
-            let fw = Double(frameWidth), fh = Double(frameHeight)
-            guard fw > 0, fh > 0 else { return }
-            let s = min(size.width / fw, size.height / fh)
-            let ox = (size.width - fw * s) / 2
-            let oy = (size.height - fh * s) / 2
-            func path(_ quad: Quad) -> Path {
-                var path = Path()
-                let points = quad.points.map { CGPoint(x: ox + $0.x * s, y: oy + $0.y * s) }
-                path.move(to: points[0])
-                for point in points.dropFirst() { path.addLine(to: point) }
-                path.closeSubpath()
-                return path
-            }
-            if let guide {
-                context.stroke(path(guide), with: .color(PearlCamera.guide), style: StrokeStyle(lineWidth: 2, dash: [9, 6]))
-            }
+        ZStack {
+            // The halo is its own layer whose opacity animates (in, hold, out) without redrawing the outline.
             if let outline {
-                let h = min(1, max(0, halo))
-                if h > 0 {
-                    context.stroke(path(outline), with: .color(PearlCamera.content.opacity(ScanRevealTiming.haloAlpha * h)),
+                canvas { context, path, _ in
+                    context.stroke(path(outline), with: .color(PearlCamera.content.opacity(ScanRevealTiming.haloAlpha)),
                                    style: StrokeStyle(lineWidth: 12, lineJoin: .round))
                 }
-                context.stroke(path(outline), with: .color(outlineColor), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-                let first = CGPoint(x: ox + outline[0].x * s, y: oy + outline[0].y * s)
-                context.fill(Path(ellipseIn: CGRect(x: first.x - 5, y: first.y - 5, width: 10, height: 10)), with: .color(outlineColor))
+                .opacity(min(1, max(0, halo)))
+            }
+            canvas { context, path, point in
+                if let guide {
+                    context.stroke(path(guide), with: .color(PearlCamera.guide), style: StrokeStyle(lineWidth: 2, dash: [9, 6]))
+                }
+                if let outline {
+                    context.stroke(path(outline), with: .color(outlineColor), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+                    let first = point(outline[0])
+                    context.fill(Path(ellipseIn: CGRect(x: first.x - 5, y: first.y - 5, width: 10, height: 10)),
+                                 with: .color(outlineColor))
+                }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// A canvas that maps frame pixels into the view, aspect-fit: `draw` gets a quad-to-path and a point mapping.
+    private func canvas(
+        _ draw: @escaping (inout GraphicsContext, (Quad) -> Path, (Pt) -> CGPoint) -> Void
+    ) -> some View {
+        let fw = Double(frameWidth), fh = Double(frameHeight)
+        return Canvas { context, size in
+            guard fw > 0, fh > 0 else { return }
+            let s = min(size.width / fw, size.height / fh)
+            let ox = (size.width - fw * s) / 2
+            let oy = (size.height - fh * s) / 2
+            let point = { (p: Pt) in CGPoint(x: ox + p.x * s, y: oy + p.y * s) }
+            let path = { (quad: Quad) -> Path in
+                var path = Path()
+                let points = quad.points.map(point)
+                path.move(to: points[0])
+                for p in points.dropFirst() { path.addLine(to: p) }
+                path.closeSubpath()
+                return path
+            }
+            draw(&context, path, point)
+        }
     }
 }
 
