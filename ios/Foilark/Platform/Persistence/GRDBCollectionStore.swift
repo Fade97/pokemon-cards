@@ -146,6 +146,12 @@ final class GRDBCollectionStore: CollectionStore {
         database.observeSearch(terms, languages: languages.sorted(), limit: limit, query: query)
     }
 
+    func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        database.observeSearchThrowing(terms, languages: languages.sorted(), limit: limit, query: query)
+    }
+
     // MARK: Wishlist
 
     func observeWishlist() -> AsyncStream<[WantedWithCard]> { database.observeWishlist() }

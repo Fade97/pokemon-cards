@@ -137,6 +137,12 @@ final class CollectionRepository: CollectionsService, CollectionStore, CardDetai
     func observeSearch(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?) -> AsyncStream<SearchPage> {
         store.observeSearch(terms, languages: languages, limit: limit, query: query)
     }
+
+    func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        store.observeSearchThrowing(terms, languages: languages, limit: limit, query: query)
+    }
     func observeWishlist() -> AsyncStream<[WantedWithCard]> { store.observeWishlist() }
     func observeWishlistCount() -> AsyncStream<Int> { store.observeWishlistCount() }
     func observeWanted(_ print: CardKey) -> AsyncStream<Bool> { store.observeWanted(print) }

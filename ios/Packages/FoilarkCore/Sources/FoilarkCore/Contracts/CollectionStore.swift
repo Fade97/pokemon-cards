@@ -72,6 +72,11 @@ public protocol CollectionStore: Sendable {
     /// `CatalogDao.searchBy*`), with owned counts. `query` is the raw input for the set-name rule (#220).
     func observeSearch(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?) -> AsyncStream<SearchPage>
 
+    /// `observeSearch` that ends with the error when the catalog can't be read, instead of finishing as if the search
+    /// were done (review d5a): the screen shows `SearchResults.failed` rather than an empty result.
+    func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+
     // MARK: Wishlist (#134)
 
     /// Wanted prints, still wanted first (`WishlistRules.ordered`).
@@ -111,6 +116,20 @@ public protocol CollectionStore: Sendable {
 }
 
 extension CollectionStore {
+    /// For stores whose search can't fail (test doubles): `observeSearch`, finishing when it does.
+    public func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        let pages = observeSearch(terms, languages: languages, limit: limit, query: query)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                for await page in pages { continuation.yield(page) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     /// For stores without one write transaction to offer (test doubles): `importState`, plan, `apply`.
     public func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan {
         let state = try await importState(for: data)
