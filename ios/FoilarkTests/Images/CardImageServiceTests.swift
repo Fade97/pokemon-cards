@@ -156,20 +156,19 @@ final class CardImageServiceTests: XCTestCase {
         XCTAssertTrue(CardImageOrigin.allows(URL(string: "https://ASSETS.tcgdex.net/en/x.webp")))
     }
 
-    func testARedirectOffTheCdnIsNotFollowed() {
+    func testARedirectOffTheCdnIsNotFollowed() async {
         let guardDelegate = CardImageRedirectGuard()
         let task = URLSession.shared.dataTask(with: URL(string: url)!)
         let response = HTTPURLResponse(url: URL(string: url)!, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: nil)!
-        final class Box: @unchecked Sendable { var request: URLRequest? }
-        func follow(_ target: String) -> URLRequest? {
-            let followed = Box()
-            guardDelegate.urlSession(
-                .shared, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: target)!)
-            ) { followed.request = $0 }
-            return followed.request
-        }
-        XCTAssertNil(follow("https://evil.example/x.webp"))
-        XCTAssertNotNil(follow("https://assets.tcgdex.net/en/other.webp"))
+        let away = await guardDelegate.urlSession(
+            .shared, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: "https://evil.example/x.webp")!)
+        )
+        let along = await guardDelegate.urlSession(
+            .shared, task: task, willPerformHTTPRedirection: response,
+            newRequest: URLRequest(url: URL(string: "https://assets.tcgdex.net/en/other.webp")!)
+        )
+        XCTAssertNil(away)
+        XCTAssertNotNil(along)
     }
 
     func testAnInvalidUrlThrowsWithoutARequest() async {

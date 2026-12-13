@@ -115,8 +115,8 @@ enum CardImageOrigin {
 final class CardImageRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
-    ) {
-        completionHandler(CardImageOrigin.allows(request.url) ? request : nil)
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        CardImageOrigin.allows(request.url) ? request : nil
     }
 }
