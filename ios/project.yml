@@ -56,6 +56,15 @@ targets:
         UIAppFonts:
           - SchibstedGrotesk-Variable.ttf
         UILaunchScreen: {}
+        # Deep links foilark://card/{cardId}/{language} (AppRoute(deepLink:)), e.g. from price-alert notifications.
+        CFBundleURLTypes:
+          - CFBundleURLName: de.fabianduerkop.foilark
+            CFBundleURLSchemes: [foilark]
+        # Background refresh: language packs (PackSyncCoordinator) and the daily price-alert check (ADR 0013).
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers:
+          - de.fabianduerkop.foilark.pack-sync
+          - de.fabianduerkop.foilark.alerts
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
