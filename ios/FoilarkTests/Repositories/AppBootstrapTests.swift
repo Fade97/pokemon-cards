@@ -48,6 +48,7 @@ final class AppBootstrapTests: XCTestCase {
         XCTAssertNotNil(container.cardDetailServices.history)
         XCTAssertNotNil(container.collectionsHomeSource)
         XCTAssertNotNil(container.setShareSource)
+        XCTAssertNotNil(container.setDetailSource)
         XCTAssertNotNil(container.priceRepository)
         XCTAssertNotNil(container.priceHistory)
         XCTAssertNotNil(container.priceAlerts)
