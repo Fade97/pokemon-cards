@@ -296,8 +296,10 @@ final class LabEvaluationTests: XCTestCase {
         )
         XCTAssertEqual(seen.values, [[1, 3], [2, 3], [3, 3]])
 
+        let engine = fakeEngine()
+        let runMeta = meta()
         let task = Task {
-            try await LabEvaluator.run(engine: fakeEngine(), folder: folder, options: .init(), meta: meta())
+            try await LabEvaluator.run(engine: engine, folder: folder, options: .init(), meta: runMeta)
         }
         task.cancel()
         do {
