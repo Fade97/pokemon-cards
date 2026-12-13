@@ -34,6 +34,9 @@ Verification and delivery:
   `git fetch origin && git checkout -B <your task branch> origin/feat/foilark-ios-app`.
 - Commit on that branch and push. On Fabian-PC, pushing workflow files needs:
   `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -u origin <branch>` (works for all pushes).
-- No PR, no merge, no force-push to shared branches, no secrets in code or logs.
+- Before your final push: `git fetch origin && git merge origin/feat/foilark-ios-app` into your branch (other tasks land
+  there while you work), resolve conflicts, and make CI green on that merged state. Never declare a top-level type whose
+  name already exists elsewhere in the app target (`grep -rn "struct <Name>\b\|class <Name>\b\|enum <Name>\b" ios/`).
+- No PR, no merge into the feature branch, no force-push to shared branches, no secrets in code or logs.
 - Final reply: branch, head SHA, CI run URL + job results (or `swift test` summary), what was ported (Android file →
   Swift file), tests ported/added, deviations from Android with reason, open items, one-line result.
