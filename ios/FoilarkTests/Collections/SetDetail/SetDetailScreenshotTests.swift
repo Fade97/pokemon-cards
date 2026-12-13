@@ -51,7 +51,7 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
         try await loaded(rig)
         // Prices arrive after the set; the value is part of the shot.
         try await until("prices arrive") {
-            guard let value = rig.model.value else { return false }
+            guard let value = rig.model.value else { return rig.model.detail == nil }
             return value.pricedCopies > 0 || value.totalCopies == 0 || settings.primaryPriceSource != .tcgplayer
         }
         arrange(rig.model)
@@ -108,6 +108,23 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
         return library
     }
 
+    /// 24 numbers and four secret rares: the Cards view of the whole "151" is taller than a PNG can be.
+    private var cardsLibrary: SetDetailLibrary {
+        let set = CardSetEntity(
+            id: SetDetailLibrary.setId, name: "151", series: "Scarlet & Violet", language: "en", printedTotal: 24,
+            region: .international, code: "MEW"
+        )
+        var library = SetDetailLibrary.preview151
+        library.sets = [set]
+        library.cards = (1...28).map { SetDetailLibrary.card($0) } + (1...24).map { SetDetailLibrary.card($0, language: "de") }
+        library.copies = [1, 3, 4, 6, 9, 12, 20].map { SetDetailLibrary.copy($0) }
+        for (number, cents) in [(12, Int64(120)), (20, Int64(95))] {
+            let entry = SetDetailLibrary.price(number, cents: cents)
+            library.prices[entry.cardId] = [entry]
+        }
+        return library
+    }
+
     // MARK: The Android shots (Compact and Cards of "151")
 
     func testRenderCompactLight() async throws {
@@ -121,12 +138,12 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     }
 
     func testRenderCardsLight() async throws {
-        let model = try await loadedRig { $0.setMode(.cards) }
+        let model = try await loadedRig(library: cardsLibrary) { $0.setMode(.cards) }
         try render("cards-light", scheme: .light) { screen(model, device: .iPhone) }
     }
 
     func testRenderCardsDark() async throws {
-        let model = try await loadedRig { $0.setMode(.cards) }
+        let model = try await loadedRig(library: cardsLibrary) { $0.setMode(.cards) }
         try render("cards-dark", scheme: .dark) { screen(model, device: .iPhone) }
     }
 
@@ -148,7 +165,7 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     }
 
     func testRenderCardsIPadDark() async throws {
-        let model = try await loadedRig { $0.setMode(.cards) }
+        let model = try await loadedRig(library: cardsLibrary) { $0.setMode(.cards) }
         try render("cards-ipad-dark", scheme: .dark, device: .iPad) { screen(model, device: .iPad) }
     }
 
