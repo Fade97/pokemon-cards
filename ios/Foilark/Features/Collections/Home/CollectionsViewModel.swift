@@ -123,6 +123,8 @@ final class CollectionsViewModel {
     let portfolioChart: HistoryChart
     private(set) var portfolioRows: [String: [PriceHistoryEntity]] = [:]
     @ObservationIgnored private var portfolioTask: Task<Void, Never>?
+    /// Which `run` owns the background tasks: SwiftUI may start a new `.task` before the cancelled one has cleaned up.
+    @ObservationIgnored private var runGeneration = 0
 
     @ObservationIgnored private var refreshedIds: Set<String>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -161,6 +163,8 @@ final class CollectionsViewModel {
     /// Observes the collection, prices, photos and wishlist until the calling task is cancelled.
     func run() async {
         let source = source
+        runGeneration += 1
+        let generation = runGeneration
         startHistory()
         observePortfolio()
         await withTaskGroup(of: Void.self) { group in
@@ -171,6 +175,8 @@ final class CollectionsViewModel {
             group.addTask { for await value in source.observeCopiesWithPhoto() { await self.receivePhotos(value) } }
             group.addTask { for await value in source.observeWishlist() { await self.receiveWishlist(value) } }
         }
+        // A newer run started meanwhile (the view's task restarted): its tasks are not ours to stop.
+        guard generation == runGeneration else { return }
         refreshTask?.cancel()
         historyTask?.cancel()
         recapTask?.cancel()
