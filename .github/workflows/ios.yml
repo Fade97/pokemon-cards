@@ -112,3 +112,70 @@ jobs:
           name: ios-xcresult
           path: ios/build/*.xcresult
           retention-days: 7
+
+  vision:
+    # FoilarkVision (LiteRT embedder) on an iPhone simulator. The test downloads the current pack model from the
+    # public catalog, so it needs network access but no secrets.
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: ios/Packages/FoilarkVision
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode 26.6 (newest as fallback)
+        run: |
+          if [ -d /Applications/Xcode_26.6.app ]; then
+            xcode=/Applications/Xcode_26.6.app
+          else
+            xcode="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          fi
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: Pick iPhone simulator
+        id: sim
+        run: |
+          iphone="$(xcrun simctl list devices available -j |
+            jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                    | select(.name | startswith("iPhone"))] | last | .udid')"
+          echo "iPhone: $iphone"
+          test -n "$iphone" && test "$iphone" != null
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+
+      - name: Test FoilarkVision (iPhone simulator)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -scheme FoilarkVision \
+            -destination "id=${{ steps.sim.outputs.iphone }}" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/vision.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/xcodebuild.log
+
+      - name: Measurements and binary sizes
+        if: always()
+        run: |
+          {
+            echo "## FoilarkVision"
+            echo '```'
+            grep -h '\[FoilarkVision\]' build/xcodebuild.log | sort -u || true
+            xcrun xcresulttool get log --legacy --path build/vision.xcresult --type console 2>/dev/null \
+              | grep '\[FoilarkVision\]' | sort -u || true
+            echo
+            for f in $(find build/DerivedData/SourcePackages/artifacts -type f -path '*.framework/*' \
+                         \( -name CLiteRT -o -name LiteRtMetalAccelerator \) 2>/dev/null); do
+              echo "$(stat -f %z "$f") bytes  $(lipo -archs "$f" 2>/dev/null)  ${f#build/DerivedData/SourcePackages/artifacts/}"
+            done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vision-xcresult
+          path: ios/Packages/FoilarkVision/build/vision.xcresult
+          retention-days: 7
