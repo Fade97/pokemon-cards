@@ -44,6 +44,28 @@
         }
       }
     },
+    "alerts_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add price alert"
+          }
+        }
+      }
+    },
+    "alerts_current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now %1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "alerts_delete": {
       "extractionState": "manual",
       "localizations": {
@@ -55,6 +77,39 @@
         }
       }
     },
+    "alerts_dialog_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One notification when the price gets there, then another only after it went back and crosses again."
+          }
+        }
+      }
+    },
+    "alerts_direction_above": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rises to"
+          }
+        }
+      }
+    },
+    "alerts_direction_below": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falls to"
+          }
+        }
+      }
+    },
     "alerts_last_notified": {
       "extractionState": "manual",
       "localizations": {
@@ -62,6 +117,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last notified on %1$@"
+          }
+        }
+      }
+    },
+    "alerts_no_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card has no price to watch yet."
+          }
+        }
+      }
+    },
+    "alerts_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No alerts for this card. Get a notification when its price crosses a threshold; checked once a day after the morning price update."
           }
         }
       }
@@ -132,6 +209,17 @@
         }
       }
     },
+    "alerts_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
     "alerts_settings_hint": {
       "extractionState": "manual",
       "localizations": {
@@ -150,6 +238,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "No price alerts. Add one from a card's screen."
+          }
+        }
+      }
+    },
+    "alerts_threshold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price"
           }
         }
       }
@@ -187,6 +286,17 @@
         }
       }
     },
+    "card_detail_placeholder_photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No image of this print. Photos of your copies in other languages"
+          }
+        }
+      }
+    },
     "card_owned_copies": {
       "extractionState": "manual",
       "localizations": {
@@ -203,6 +313,52 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld copies in your collection"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "card_owned_more_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld more in another language"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld more in other languages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "card_owned_other_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld copy in another language"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld copies in other languages"
                 }
               }
             }
@@ -287,6 +443,28 @@
         }
       }
     },
+    "collections_add_copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a copy"
+          }
+        }
+      }
+    },
+    "collections_added_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %1$@"
+          }
+        }
+      }
+    },
     "collections_all_cards": {
       "extractionState": "manual",
       "localizations": {
@@ -342,6 +520,28 @@
         }
       }
     },
+    "collections_bought_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bought %1$@"
+          }
+        }
+      }
+    },
+    "collections_card_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card is not on this device."
+          }
+        }
+      }
+    },
     "collections_cards_count": {
       "extractionState": "manual",
       "localizations": {
@@ -361,6 +561,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "collections_copy_line": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld× %2$@"
+          }
+        }
+      }
+    },
+    "collections_copy_ordinal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy %1$lld"
           }
         }
       }
@@ -450,6 +672,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "pinned"
+          }
+        }
+      }
+    },
+    "collections_in_no_binder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in a binder"
           }
         }
       }
@@ -575,6 +808,39 @@
         }
       }
     },
+    "collections_paid_each": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "paid each"
+          }
+        }
+      }
+    },
+    "collections_paid_each_inline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ paid each"
+          }
+        }
+      }
+    },
+    "collections_print": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ print"
+          }
+        }
+      }
+    },
     "collections_progress_description": {
       "extractionState": "manual",
       "localizations": {
@@ -582,6 +848,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld collected"
+          }
+        }
+      }
+    },
+    "collections_quote_not_in_total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in the %1$@ total"
           }
         }
       }
@@ -875,6 +1152,28 @@
         }
       }
     },
+    "collections_your_copies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your copies (%1$lld)"
+          }
+        }
+      }
+    },
+    "collections_your_copies_all_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your copies, all languages (%1$lld)"
+          }
+        }
+      }
+    },
     "collections_yours": {
       "extractionState": "manual",
       "localizations": {
@@ -1138,6 +1437,28 @@
         }
       }
     },
+    "edition_shadowless": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadowless"
+          }
+        }
+      }
+    },
+    "edition_unlimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited"
+          }
+        }
+      }
+    },
     "finish_holo": {
       "extractionState": "manual",
       "localizations": {
@@ -1156,6 +1477,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Normal"
+          }
+        }
+      }
+    },
+    "finish_other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other finish"
           }
         }
       }
@@ -1438,6 +1770,138 @@
           "stringUnit": {
             "state": "translated",
             "value": "2 scans need a quick check."
+          }
+        }
+      }
+    },
+    "grader_other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
+    "history_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ since %2$@"
+          }
+        }
+      }
+    },
+    "history_chart_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price chart from %1$@ to %2$@: %3$@ to %4$@, lowest %5$@, highest %6$@"
+          }
+        }
+      }
+    },
+    "history_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No price history yet. It grows by one day every night."
+          }
+        }
+      }
+    },
+    "history_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price service is not reachable, so there is no price history to show."
+          }
+        }
+      }
+    },
+    "history_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading price history…"
+          }
+        }
+      }
+    },
+    "history_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved history; the price service is not reachable right now."
+          }
+        }
+      }
+    },
+    "history_range_month": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days"
+          }
+        }
+      }
+    },
+    "history_range_quarter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 days"
+          }
+        }
+      }
+    },
+    "history_range_year": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 year"
+          }
+        }
+      }
+    },
+    "history_refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price service did not accept this device for Pro."
+          }
+        }
+      }
+    },
+    "history_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price history"
           }
         }
       }
@@ -1849,6 +2313,17 @@
         }
       }
     },
+    "price_all_printings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All printings"
+          }
+        }
+      }
+    },
     "price_as_of": {
       "extractionState": "manual",
       "localizations": {
@@ -1867,6 +2342,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cardmarket trend, all languages"
+          }
+        }
+      }
+    },
+    "price_currencies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each market's price is in its own currency. Prices are never converted."
+          }
+        }
+      }
+    },
+    "price_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price could not be loaded. The price service is not reachable right now."
           }
         }
       }
@@ -1893,6 +2390,72 @@
         }
       }
     },
+    "price_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading the price…"
+          }
+        }
+      }
+    },
+    "price_market_as_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ prices from %2$@"
+          }
+        }
+      }
+    },
+    "price_no_browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app here opens web links."
+          }
+        }
+      }
+    },
+    "price_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No price yet"
+          }
+        }
+      }
+    },
+    "price_none_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices come from the price service when you are online and stay saved for offline use. Some cards and printings have no market price."
+          }
+        }
+      }
+    },
+    "price_not_condition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not adjusted for condition or grade."
+          }
+        }
+      }
+    },
     "price_oldest_as_of": {
       "extractionState": "manual",
       "localizations": {
@@ -1911,6 +2474,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "oldest price %1$@"
+          }
+        }
+      }
+    },
+    "price_open_cardmarket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open on Cardmarket"
+          }
+        }
+      }
+    },
+    "price_open_cardmarket_language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open on Cardmarket (%1$@ offers)"
+          }
+        }
+      }
+    },
+    "price_open_tcgplayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open on TCGplayer"
+          }
+        }
+      }
+    },
+    "price_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "price_stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %1$@ price is from %2$@ and may be out of date."
+          }
+        }
+      }
+    },
+    "price_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market price"
           }
         }
       }
@@ -2123,6 +2752,61 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "review_condition_hp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heavily played"
+          }
+        }
+      }
+    },
+    "review_condition_lp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lightly played"
+          }
+        }
+      }
+    },
+    "review_condition_mp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderately played"
+          }
+        }
+      }
+    },
+    "review_condition_nm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Near mint"
+          }
+        }
+      }
+    },
+    "review_condition_poor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poor"
           }
         }
       }
@@ -3132,6 +3816,61 @@
         }
       }
     },
+    "viewer_official_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card image of %1$@"
+          }
+        }
+      }
+    },
+    "viewer_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "view full screen"
+          }
+        }
+      }
+    },
+    "viewer_open_photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "view photos"
+          }
+        }
+      }
+    },
+    "viewer_own_photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your photo, %1$@"
+          }
+        }
+      }
+    },
+    "viewer_own_photo_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your photo of %1$@, %2$@"
+          }
+        }
+      }
+    },
     "weekly_change": {
       "extractionState": "manual",
       "localizations": {
@@ -3149,7 +3888,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld of %2$#@copies@"
+            "value": "%1$lld of %#@copies@"
           },
           "substitutions": {
             "copies": {
@@ -3182,7 +3921,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "for %1$lld of %2$#@copies@"
+            "value": "for %1$lld of %#@copies@"
           },
           "substitutions": {
             "copies": {
@@ -3242,6 +3981,28 @@
         }
       }
     },
+    "weekly_change_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · 7 days"
+          }
+        }
+      }
+    },
+    "weekly_change_short_flat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No change · 7 days"
+          }
+        }
+      }
+    },
     "weekly_change_up_description": {
       "extractionState": "manual",
       "localizations": {
@@ -3297,6 +4058,17 @@
         }
       }
     },
+    "wishlist_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to wishlist"
+          }
+        }
+      }
+    },
     "wishlist_empty": {
       "extractionState": "manual",
       "localizations": {
@@ -3337,6 +4109,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wanted cards don't count as owned, in set completion or in the value."
+          }
+        }
+      }
+    },
+    "wishlist_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your wishlist"
+          }
+        }
+      }
+    },
+    "wishlist_remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from wishlist"
           }
         }
       }
