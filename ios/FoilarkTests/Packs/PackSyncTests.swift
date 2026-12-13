@@ -55,6 +55,46 @@ final class PackSyncTests: PackTestCase {
         XCTAssertEqual(manager.catalog, first)
     }
 
+    // Review d5a: overlapping refreshes share one request; a cancelled waiter leaves without cancelling the others'.
+    func testOverlappingCatalogRefreshesShareOneRequest() async throws {
+        let model = server.publishModel("mnv3", modelBytes)
+        server.publish(en1, model: model)
+        let catalog = try await manager.refreshCatalog()
+
+        final class Calls: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            func add() { lock.withLock { count += 1 } }
+            var value: Int { lock.withLock { count } }
+        }
+        let gate = CatalogRefreshGate()
+        let calls = Calls()
+        let release = AsyncStream<Void>.makeStream()
+        let fetch: @Sendable () async throws -> PackCatalog = {
+            calls.add()
+            for await _ in release.stream { break }
+            return catalog
+        }
+        let first = Task { try await gate.run(fetch) }
+        try await Task.sleep(for: .milliseconds(20))
+        let second = Task { try await gate.run(fetch) }
+        let quitter = Task { try await gate.run(fetch) }
+        try await Task.sleep(for: .milliseconds(20))
+        quitter.cancel()
+        do {
+            _ = try await quitter.value
+            XCTFail("a cancelled waiter leaves")
+        } catch is CancellationError {}
+
+        release.continuation.yield()
+        release.continuation.finish()
+        let a = try await first.value
+        let b = try await second.value
+        XCTAssertEqual(a, catalog)
+        XCTAssertEqual(b, catalog)
+        XCTAssertEqual(calls.value, 1, "one request for all of them")
+    }
+
     func testCatalogOfAnUnknownFormatKeepsTheInstalledPacks() async throws {
         try await install([en1])
 
@@ -132,6 +172,49 @@ final class PackSyncTests: PackTestCase {
         XCTAssertEqual(manager.installed, installed)
         XCTAssertTrue(manager.hasInstalledPacks)
         XCTAssertEqual(manager.state, PackSyncState(running: false, progress: [:], error: nil, failed: false))
+    }
+
+    // Review d5a: a sync isn't done while a verified pack's cards failed to reach the card catalog.
+    func testAFailedCatalogImportIsNotDoneAndIsRetriedFromTheFiles() async throws {
+        let model = server.publishModel("mnv3", modelBytes)
+        server.publish(en1, model: model)
+        server.publish(de1, model: model)
+        importer.failing = ["de"]
+        manager.addLanguages(["en", "de"])
+
+        let outcome = try await sync(false)
+
+        guard case let .retry(reason) = outcome else { return XCTFail("expected a retry, got \(outcome)") }
+        XCTAssertTrue(reason.hasPrefix("Card catalog import failed"), reason)
+        XCTAssertEqual(importer.imports.map(\.lang), ["en"], "one failure doesn't stop the other language")
+        XCTAssertEqual(installed.catalogPending, ["de"])
+        XCTAssertEqual(manager.catalogPending, ["de"])
+        XCTAssertEqual(version("de"), 1, "the verified pack stays installed")
+
+        importer.failing = []
+        server.clearRequests()
+        try await syncDone(false)
+        XCTAssertTrue(installed.catalogPending.isEmpty)
+        XCTAssertFalse(server.paths().contains { $0.hasPrefix("de/") }, "imported from the files, nothing downloaded again")
+    }
+
+    func testAFailedImportAtStartIsSurfacedAndClearedOnceItWorks() async throws {
+        try await install([en1])
+        let stateFile = root.appendingPathComponent("state.json")
+        var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: stateFile)) as? [String: Any])
+        state["catalogFilled"] = [String: String]()
+        try JSONSerialization.data(withJSONObject: state).write(to: stateFile)
+        restart()
+        importer.failing = ["en"]
+
+        try await manager.fillCatalogFromInstalled()
+        XCTAssertEqual(manager.catalogPending, ["en"])
+        XCTAssertEqual(manager.state.error?.hasPrefix("Card catalog import failed"), true)
+
+        importer.failing = []
+        try await manager.fillCatalogFromInstalled()
+        XCTAssertTrue(manager.catalogPending.isEmpty)
+        XCTAssertNil(manager.state.error)
     }
 
     func testUpdateUsesTheDeltaChain() async throws {

@@ -47,10 +47,33 @@ struct BackupFieldError: Error {
     init(_ message: String) { self.message = message }
 }
 
-/// A copy is at least one card (#127).
+/// Upper bounds a real collection never reaches. Android stops only at 50 MB files; iOS also bounds the numbers,
+/// because a set total becomes one grid slot per number and Swift traps where Kotlin wraps on overflow.
+public enum BackupLimits {
+    /// The biggest printed set total is a few hundred; 9 999 leaves room for any future set.
+    public static let maxPrintedTotal = 9_999
+    /// Far above the 999 the review sheet allows, so no Android export is refused.
+    public static let maxQuantity = 99_999
+    /// 1 000 000 000.00 in minor units: purchase prices and alert thresholds above that are not prices.
+    public static let maxMinor: Int64 = 100_000_000_000
+}
+
+/// A copy is at least one card (#127) and at most `BackupLimits.maxQuantity`.
 func validQuantity(_ quantity: Int) throws -> Int {
-    guard quantity >= 1 else { throw BackupFieldError("quantity \(quantity)") }
+    guard (1...BackupLimits.maxQuantity).contains(quantity) else { throw BackupFieldError("quantity \(quantity)") }
     return quantity
+}
+
+/// A set total from a backup: 0 (unknown) up to `BackupLimits.maxPrintedTotal`.
+func validPrintedTotal(_ total: Int64) throws -> Int {
+    guard (0...Int64(BackupLimits.maxPrintedTotal)).contains(total) else { throw BackupFieldError("printedTotal \(total)") }
+    return Int(total)
+}
+
+/// A purchase price or alert threshold in minor units, 0 up to `BackupLimits.maxMinor`.
+func validMinor(_ minor: Int64, _ field: String) throws -> Int64 {
+    guard (0...BackupLimits.maxMinor).contains(minor) else { throw BackupFieldError("\(field) \(minor)") }
+    return minor
 }
 
 /// The versioned JSON backup. Enums are stored by name, dates as ISO-8601, money in minor units.
@@ -133,7 +156,7 @@ public enum BackupJSON {
             name: try string(o, "name"),
             series: o["series"]?.stringValue ?? "",
             language: try string(o, "language"),
-            printedTotal: Int(o["printedTotal"]?.int64Value ?? 0),
+            printedTotal: try validPrintedTotal(o["printedTotal"]?.int64Value ?? 0),
             region: try enumValue(o["region"]?.stringValue ?? Region.international.rawValue)
         )
     }
@@ -184,13 +207,13 @@ public enum BackupJSON {
             uuid: try uuid(o, "uuid"),
             cardId: try string(o, "cardId"),
             cardLanguage: try string(o, "cardLanguage"),
-            quantity: try validQuantity(Int(o["quantity"]?.int64Value ?? 1)),
+            quantity: try validQuantity(Int(clamping: o["quantity"]?.int64Value ?? 1)),
             finish: try enumValue(o["finish"]?.stringValue ?? Finish.normal.rawValue),
             edition: try enumValue(o["edition"]?.stringValue ?? Edition.unlimited.rawValue),
             condition: try o.stringOrNil("condition").map(enumValue),
             grader: try o.stringOrNil("grader").map(enumValue),
             grade: o.stringOrNil("grade"),
-            purchasePriceCents: o.isNull("purchasePriceMinor") ? nil : try long(o, "purchasePriceMinor"),
+            purchasePriceCents: o.isNull("purchasePriceMinor") ? nil : try validMinor(try long(o, "purchasePriceMinor"), "purchasePriceMinor"),
             purchaseCurrency: o.stringOrNil("purchaseCurrency"),
             purchaseDate: try o.stringOrNil("purchaseDate").map(localDate),
             createdAt: createdAt,
@@ -231,7 +254,7 @@ public enum BackupJSON {
 
     private static func alertFrom(_ o: JSONObject) throws -> PriceAlertEntity {
         let threshold = try long(o, "thresholdMinor")
-        guard threshold > 0 else { throw BackupFieldError("thresholdMinor \(threshold)") }
+        guard threshold > 0, threshold <= BackupLimits.maxMinor else { throw BackupFieldError("thresholdMinor \(threshold)") }
         return PriceAlertEntity(
             uuid: try uuid(o, "uuid"),
             cardId: try string(o, "cardId"),
@@ -385,7 +408,7 @@ public enum BackupCSV {
                         name: col("set_name") ?? setId,
                         series: "",
                         language: language,
-                        printedTotal: try col("set_total").map(int) ?? 0,
+                        printedTotal: try validPrintedTotal(Int64(try col("set_total").map(int) ?? 0)),
                         region: try col("set_region").map(enumValue) ?? .international
                     ))
                     setIds.insert(setId)
@@ -397,7 +420,7 @@ public enum BackupCSV {
                 }
                 let createdAt = try col("created_at").map(parseInstant) ?? now
                 let price = try col("purchase_price").map { text -> Int64 in
-                    guard let minor = Money.parseMinor(text) else { throw BackupFieldError("purchase_price \(text)") }
+                    guard let minor = Money.parseMinor(text), minor <= BackupLimits.maxMinor else { throw BackupFieldError("purchase_price \(text)") }
                     return minor
                 }
                 let copy = OwnedCopyEntity(

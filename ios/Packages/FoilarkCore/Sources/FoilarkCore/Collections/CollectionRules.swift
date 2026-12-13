@@ -72,7 +72,7 @@ public enum CollectionRules {
                 region: set.region,
                 printedTotal: set.printedTotal,
                 ownedNumbers: Set(group.map(\.card.localId)).count,
-                copies: group.reduce(0) { $0 + $1.copy.quantity }
+                copies: group.saturatingSum(\.copy.quantity)
             )
         }
         .sorted { a, b in

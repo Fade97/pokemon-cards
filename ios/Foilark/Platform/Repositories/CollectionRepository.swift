@@ -137,6 +137,12 @@ final class CollectionRepository: CollectionsService, CollectionStore, CardDetai
     func observeSearch(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?) -> AsyncStream<SearchPage> {
         store.observeSearch(terms, languages: languages, limit: limit, query: query)
     }
+
+    func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        store.observeSearchThrowing(terms, languages: languages, limit: limit, query: query)
+    }
     func observeWishlist() -> AsyncStream<[WantedWithCard]> { store.observeWishlist() }
     func observeWishlistCount() -> AsyncStream<Int> { store.observeWishlistCount() }
     func observeWanted(_ print: CardKey) -> AsyncStream<Bool> { store.observeWanted(print) }
@@ -146,6 +152,9 @@ final class CollectionRepository: CollectionsService, CollectionStore, CardDetai
     func backupSnapshot() async throws -> BackupData { try await store.backupSnapshot() }
     func importState(for data: BackupData) async throws -> BackupImportState { try await store.importState(for: data) }
     func apply(_ plan: BackupImportPlan) async throws { try await store.apply(plan) }
+    func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan {
+        try await store.importBackup(data, collectionNamesByCopy: collectionNamesByCopy, now: now)
+    }
     func isCollectionEmpty() async throws -> Bool { try await store.isCollectionEmpty() }
 }
 

@@ -142,6 +142,22 @@ final class PackStoreTests: PackTestCase {
         XCTAssertEqual(store.cachedCatalog().map { String(decoding: $0.body, as: UTF8.self) }, "{\"a\":2}")
     }
 
+    // Review d5a: a slower refresh can't put an older catalog or ETag over the one stored since it started.
+    func testAConditionalSaveSkipsWhenTheStoredCatalogChangedMeanwhile() throws {
+        try store.saveCatalog(body: Data("{\"a\":1}".utf8), etag: "\"e1\"")
+        let basis = store.cachedCatalog()
+        try store.saveCatalog(body: Data("{\"a\":3}".utf8), etag: "\"e3\"") // another refresh won
+
+        let saved = try store.saveCatalog(body: Data("{\"a\":2}".utf8), etag: "\"e2\"", ifStoredIs: basis)
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(store.cachedCatalog()?.etag, "\"e3\"")
+        XCTAssertEqual(store.cachedCatalog().map { String(decoding: $0.body, as: UTF8.self) }, "{\"a\":3}")
+        let current = store.cachedCatalog()
+        XCTAssertTrue(try store.saveCatalog(body: Data("{\"a\":4}".utf8), etag: nil, ifStoredIs: current))
+        XCTAssertNil(store.cachedCatalog()?.etag)
+    }
+
     func testClearDownloadsKeepsPartialFiles() throws {
         try FileManager.default.createDirectory(at: store.downloadDir, withIntermediateDirectories: true)
         let complete = store.downloadDir.appendingPathComponent("aa-index-1.bin")

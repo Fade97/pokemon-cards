@@ -56,7 +56,11 @@ public enum Money {
               !(integer.isEmpty && fraction.isEmpty) else { return nil }
         guard let whole = Int64(integer.isEmpty ? "0" : integer) else { return nil }
         let cents = fraction.isEmpty ? 0 : Int64(fraction.count == 1 ? fraction + "0" : fraction)!
-        return whole * 100 + cents
+        // A huge typed amount must not trap: anything past Int64 cents is not a price.
+        let (scaled, mulOverflow) = whole.multipliedReportingOverflow(by: 100)
+        if mulOverflow { return nil }
+        let (total, addOverflow) = scaled.addingReportingOverflow(cents)
+        return addOverflow ? nil : total
     }
 
     /// Major-unit decimal from the price API (`1.2`) to minor units, rounding half up like `BigDecimal.valueOf`.

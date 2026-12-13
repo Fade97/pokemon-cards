@@ -56,11 +56,11 @@ final class CardImageService: ImageCache {
 
     // MARK: ImageCache
 
+    /// Only the catalog's image CDN: an `imageUrl` restored from a backup file can name any address, and the app must
+    /// not fetch from it (review d5a); such a card shows the placeholder.
     func cardImage(url: String) async throws -> Data {
+        guard let remote = URL(string: url), CardImageOrigin.allows(remote) else { throw CardImageError.invalidURL(url) }
         if let cached = await disk.data(forKey: url) { return cached }
-        guard let remote = URL(string: url), remote.scheme == "https" || remote.scheme == "http" else {
-            throw CardImageError.invalidURL(url)
-        }
         let session = session
         let disk = disk
         return try await downloads.value(for: url) {
@@ -68,7 +68,8 @@ final class CardImageService: ImageCache {
             if let cached = await disk.data(forKey: url) { return cached }
             var request = URLRequest(url: remote)
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await session.data(for: request)
+            // A redirect off the CDN is not followed: the 3xx answer then fails the status check below.
+            let (data, response) = try await session.data(for: request, delegate: CardImageRedirectGuard())
             guard let http = response as? HTTPURLResponse else { throw CardImageError.notAnImage }
             guard (200..<300).contains(http.statusCode) else { throw CardImageError.http(http.statusCode) }
             guard ImageBytes.looksLikeImage(data) else { throw CardImageError.notAnImage }
@@ -97,5 +98,25 @@ final class CardImageService: ImageCache {
     func deleteScan(copyUuid: String) async throws {
         try await scans.delete(copyUuid: copyUuid)
         photoVersions.bump(copyUuid)
+    }
+}
+
+/// Where card images may come from: the TCGdex image CDN that the language packs and the price API name, over HTTPS.
+enum CardImageOrigin {
+    static let hosts: Set<String> = ["assets.tcgdex.net"]
+
+    static func allows(_ url: URL?) -> Bool {
+        guard let url, url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
+        return hosts.contains(host) && url.user == nil && url.password == nil
+    }
+}
+
+/// Follows a redirect only while it stays on `CardImageOrigin`.
+final class CardImageRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        CardImageOrigin.allows(request.url) ? request : nil
     }
 }

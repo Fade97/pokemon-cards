@@ -146,6 +146,62 @@ final class PriceAlertsTests: XCTestCase {
         XCTAssertFalse(asked.get())
     }
 
+    // iOS (review d5a): a fired alert's notification is pending before the alert is disarmed, and stays pending until
+    // the worker removes it.
+    func testFiredHitsWaitInTheOutboxUntilDeliveredAndComeBackOnTheNextCheck() async throws {
+        let store = FakeStore([alert(threshold: 1000, uuid: "up")])
+        let outbox = InMemoryPendingAlertNotifications()
+        let checker = PriceAlertChecker(store: store, prices: { _ in
+            [PriceKey(cardId: "sv03.5-025", source: .cardmarket, variant: .normal): MarketPrice(amountMinor: 1200, currency: "EUR")]
+        }, clock: { [t0] in t0 }, outbox: outbox)
+
+        guard case let .checked(first) = try await checker.check() else { return XCTFail("prices were there") }
+        XCTAssertEqual(first.map(\.alert.uuid), ["up"])
+        let value1 = try await outbox.pending().map(\.alert.uuid)
+        XCTAssertEqual(value1, ["up"], "written before the alert was disarmed")
+        XCTAssertFalse(store.alerts.get()[0].armed)
+
+        // Not delivered: the next check hands it out again although the alert no longer fires.
+        guard case let .checked(second) = try await checker.check() else { return XCTFail("prices were there") }
+        XCTAssertEqual(second.map(\.alert.uuid), ["up"])
+
+        try await outbox.remove(uuids: ["up"])
+        let value2 = try await checker.check()
+        XCTAssertEqual(value2, AlertCheckResult.checked([]))
+    }
+
+    func testAFailedAlertUpdateLeavesTheHitPendingSoItIsNotLost() async throws {
+        final class FailingStore: PriceAlertStore, @unchecked Sendable {
+            struct Boom: Error {}
+            let alerts: [PriceAlert]
+            init(_ alerts: [PriceAlert]) { self.alerts = alerts }
+            func observeAll() -> AsyncStream<[PriceAlert]> { AsyncStream { $0.finish() } }
+            func all() async throws -> [PriceAlert] { alerts }
+            func count() async throws -> Int { alerts.count }
+            func save(_ alert: PriceAlert) async throws {}
+            func update(_ alerts: [PriceAlert]) async throws { throw Boom() }
+            func delete(uuid: String) async throws {}
+        }
+        let outbox = InMemoryPendingAlertNotifications()
+        let checker = PriceAlertChecker(store: FailingStore([alert(threshold: 1000, uuid: "up")]), prices: { _ in
+            [PriceKey(cardId: "sv03.5-025", source: .cardmarket, variant: .normal): MarketPrice(amountMinor: 1200, currency: "EUR")]
+        }, clock: { [t0] in t0 }, outbox: outbox)
+
+        do {
+            _ = try await checker.check()
+            XCTFail("the update failed")
+        } catch {}
+        let value3 = try await outbox.pending().map(\.alert.uuid)
+        XCTAssertEqual(value3, ["up"])
+    }
+
+    func testMergeKeepsOneHitPerAlertAndTheFreshOneWins() {
+        let old = PriceAlertHit(alert: alert(uuid: "a"), price: eur(100))
+        let other = PriceAlertHit(alert: alert(uuid: "b"), price: eur(200))
+        let fresh = PriceAlertHit(alert: alert(uuid: "a"), price: eur(300))
+        XCTAssertEqual(PriceAlertChecker.merge([old, other], [fresh]), [other, fresh])
+    }
+
     func testNewAlertsAreArmedAndNeedAPositiveThreshold() {
         let created = PriceAlert.new(cardId: "sv03.5-025", cardLanguage: "de", source: .cardmarket, variant: .normal, direction: .above,
                                      thresholdMinor: 1000, currency: "EUR", now: t0, uuid: "u-1")!

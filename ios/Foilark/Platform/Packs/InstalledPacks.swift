@@ -77,6 +77,12 @@ struct InstalledPacks: Equatable, Sendable {
 
     var isEmpty: Bool { packs.isEmpty }
 
+    /// Installed, usable languages whose cards are not in the card catalog yet (an import still to run, or one that
+    /// failed): search and the collection don't know their cards until it succeeds (review d5a).
+    var catalogPending: Set<String> {
+        Set(packs.filter { lang, pack in catalogFilled[lang] != pack.dir.lastPathComponent && !broken.contains(lang) }.keys)
+    }
+
     /// The embedder file recognition loads, nil without a model.
     var modelFileURL: URL? { model?.embedderFile }
 

@@ -18,6 +18,37 @@ final class AppBootstrapTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
+    // Review d5a: a database that doesn't open is an error state with a retry, not an empty collection.
+    func testADatabaseThatFailsToOpenIsAStartupErrorAndARetryConnectsIt() async throws {
+        struct Locked: Error {}
+        let container = AppContainer(defaults: freshTestDefaults())
+        let importer = DeferredPackCatalogImporter()
+        let images = CardImageService(
+            disk: DiskImageCache(directory: dir.appendingPathComponent("card_images", isDirectory: true)),
+            scans: ScanImageStore(directory: dir.appendingPathComponent("scans", isDirectory: true))
+        )
+        let uploader = HTTPContributionUploader(baseURL: AppBootstrap.apiBaseURL)
+        func connect(_ open: () throws -> AppDatabase) -> Bool {
+            AppBootstrap.connect(
+                container, open: open, importer: importer, defaults: freshTestDefaults(), filesDirectory: dir,
+                images: images, uploader: uploader, launching: false
+            )
+        }
+
+        XCTAssertFalse(connect { throw Locked() })
+        XCTAssertNotNil(container.startupError)
+        XCTAssertNil(container.database)
+        XCTAssertNil(container.collections)
+        XCTAssertNotNil(container.images, "images still work")
+        XCTAssertFalse(importer.isReady, "packs wait instead of failing every sync")
+
+        XCTAssertTrue(connect { try AppDatabase.inMemory() })
+        XCTAssertNil(container.startupError)
+        XCTAssertNotNil(container.database)
+        XCTAssertNotNil(container.collections)
+        XCTAssertTrue(importer.isReady)
+    }
+
     func testEverySlotWithAnImplementationIsFilled() throws {
         let container = try AppBootstrap.inMemory(defaults: freshTestDefaults(), filesDirectory: dir)
 

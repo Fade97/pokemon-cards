@@ -35,6 +35,9 @@ public struct SetSlot: Sendable, Hashable {
 ///
 /// EN/DE/FR prints of the same number share a slot, so `languages` (nil = all) decides which copies fill it and which
 /// print it shows: an owned print first, then a catalog print in a filtered language; none from another language.
+/// The most numbered slots a grid builds from a printed total (`BackupLimits.maxPrintedTotal`).
+public let maxSetSlots = BackupLimits.maxPrintedTotal
+
 public func buildSetSlots(printedTotal: Int, catalogCards: [CardEntity], copies: [CopyWithCard], languages: Set<String>?) -> [SetSlot] {
     func inFilter(_ language: String) -> Bool { languages?.contains(language) ?? true }
 
@@ -46,8 +49,10 @@ public func buildSetSlots(printedTotal: Int, catalogCards: [CardEntity], copies:
 
     var keys: [String] = []
     var keySet = Set<String>()
-    if printedTotal >= 1 {
-        for n in 1...printedTotal where keySet.insert(String(n)).inserted { keys.append(String(n)) }
+    // A damaged catalog or backup row must not build millions of slots; no real set prints more than a few hundred.
+    let slotTotal = min(printedTotal, maxSetSlots)
+    if slotTotal >= 1 {
+        for n in 1...slotTotal where keySet.insert(String(n)).inserted { keys.append(String(n)) }
     }
     for key in Set(printsByNumber.keys).union(copiesByNumber.keys).sorted(by: printOrderLess) where keySet.insert(key).inserted {
         keys.append(key)
@@ -61,7 +66,7 @@ public func buildSetSlots(printedTotal: Int, catalogCards: [CardEntity], copies:
             localId: card?.localId ?? candidates.first?.localId ?? key,
             card: card,
             owned: !owned.isEmpty,
-            copies: owned.reduce(0) { $0 + $1.copy.quantity },
+            copies: owned.saturatingSum(\.copy.quantity),
             copyUuids: owned.map(\.copy.uuid),
             otherLanguagesOnly: card == nil && !candidates.isEmpty
         )

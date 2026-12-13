@@ -151,27 +151,45 @@ public enum AlertCheckResult: Sendable, Hashable {
     case pricesUnavailable
 }
 
+/// Notifications of fired alerts that the system has not accepted yet (iOS, review d5a). The check writes a hit here
+/// before it stores the disarmed alert, and the worker removes it only once `UNUserNotificationCenter` took it, so a
+/// crash, an expired background task or a refused notification never swallows a crossing. Hits are keyed by alert
+/// uuid: a newer hit of the same alert replaces the older one, as the notification with that id does.
+public protocol PendingAlertNotificationStore: Sendable {
+    func pending() async throws -> [PriceAlertHit]
+    /// Adds `hits`, replacing pending ones of the same alerts.
+    func add(_ hits: [PriceAlertHit]) async throws
+    func remove(uuids: Set<String>) async throws
+}
+
 /// The daily check: fetch the current prices of every alerted card once, evaluate each alert, store what changed.
 public struct PriceAlertChecker: Sendable {
     let store: any PriceAlertStore
     /// Current prices for a check; nil when they could not be fetched (offline, backend down).
     let prices: @Sendable (Set<String>) async -> [PriceKey: MarketPrice]?
     let clock: @Sendable () -> Instant
+    /// Where fired hits wait for delivery; nil keeps Android's fire-and-forget (`hits` are only returned).
+    let outbox: (any PendingAlertNotificationStore)?
 
     public init(
         store: any PriceAlertStore,
         prices: @escaping @Sendable (Set<String>) async -> [PriceKey: MarketPrice]?,
-        clock: @escaping @Sendable () -> Instant = { Instant.now() }
+        clock: @escaping @Sendable () -> Instant = { Instant.now() },
+        outbox: (any PendingAlertNotificationStore)? = nil
     ) {
         self.store = store
         self.prices = prices
         self.clock = clock
+        self.outbox = outbox
     }
 
+    /// `.checked` carries this check's hits plus any still waiting in the outbox, oldest first.
     public func check() async throws -> AlertCheckResult {
+        let waiting = try await outbox?.pending() ?? []
         let alerts = try await store.all()
-        if alerts.isEmpty { return .checked([]) }
+        if alerts.isEmpty { return .checked(waiting) }
         guard let current = await prices(Set(alerts.map(\.cardId))) else { return .pricesUnavailable }
+        try Task.checkCancellation()
         let now = clock()
         var changed: [PriceAlert] = []
         var hits: [PriceAlertHit] = []
@@ -181,8 +199,35 @@ public struct PriceAlertChecker: Sendable {
             if next != alert { changed.append(next) }
             if fired, let price { hits.append(PriceAlertHit(alert: next, price: price)) }
         }
+        // Write-ahead: the notification is pending before its alert is disarmed. A crash in between leaves a pending
+        // hit and an armed alert, which at worst notifies the same alert again under the same id.
+        if !hits.isEmpty { try await outbox?.add(hits) }
         if !changed.isEmpty { try await store.update(changed) }
-        return .checked(hits)
+        return .checked(Self.merge(waiting, hits))
+    }
+
+    /// `waiting` then `fresh`, one hit per alert, the fresh one winning.
+    static func merge(_ waiting: [PriceAlertHit], _ fresh: [PriceAlertHit]) -> [PriceAlertHit] {
+        let freshIds = Set(fresh.map(\.alert.uuid))
+        return waiting.filter { !freshIds.contains($0.alert.uuid) } + fresh
+    }
+}
+
+/// An in-memory `PendingAlertNotificationStore`, for tests and previews.
+public final class InMemoryPendingAlertNotifications: PendingAlertNotificationStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var hits: [PriceAlertHit]
+
+    public init(_ hits: [PriceAlertHit] = []) { self.hits = hits }
+
+    public func pending() async throws -> [PriceAlertHit] { lock.withLock { hits } }
+
+    public func add(_ new: [PriceAlertHit]) async throws {
+        lock.withLock { hits = PriceAlertChecker.merge(hits, new) }
+    }
+
+    public func remove(uuids: Set<String>) async throws {
+        lock.withLock { hits.removeAll { uuids.contains($0.alert.uuid) } }
     }
 }
 

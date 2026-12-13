@@ -7,6 +7,9 @@ import os
 /// Port of `LoadedPacks`.
 struct LoadedPacks: Sendable {
     let model: InstalledModel
+    /// Keeps the snapshot's directories from garbage collection; `index.keepAlive` holds it too, so an engine built
+    /// from `index` keeps the files alive until it is released.
+    let lease: PackLease?
     let modelBytes: Data
     /// The index rows of every usable language, one mapped segment per language, in card order.
     let index: ReferenceIndex
@@ -34,6 +37,8 @@ enum PackLoader {
     private static let log = Logger(subsystem: "de.fabianduerkop.foilark", category: "PackLoader")
 
     static func load(_ installed: InstalledPacks) -> PackLoad {
+        // Taken before the first file is read: a commit from here on deletes none of these directories.
+        let lease = PackLease(installed)
         guard let model = installed.model, !installed.modelBroken else {
             return PackLoad(loaded: nil, broken: [], modelBroken: installed.model != nil, from: installed)
         }
@@ -97,12 +102,13 @@ enum PackLoader {
                 broken.insert(lang)
             }
         }
-        guard cards.count >= 2, let index = try? ReferenceIndex(cards: cards, segments: segments, dim: model.dim) else {
+        guard cards.count >= 2, var index = try? ReferenceIndex(cards: cards, segments: segments, dim: model.dim) else {
             return PackLoad(loaded: nil, broken: broken, modelBroken: false, from: installed)
         }
+        index.keepAlive = lease
         let languages = Set(candidates.keys).subtracting(broken)
         return PackLoad(
-            loaded: LoadedPacks(model: model, modelBytes: modelBytes, index: index, languages: languages),
+            loaded: LoadedPacks(model: model, lease: lease, modelBytes: modelBytes, index: index, languages: languages),
             broken: broken, modelBroken: false, from: installed
         )
     }

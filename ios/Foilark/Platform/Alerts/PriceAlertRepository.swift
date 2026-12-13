@@ -71,6 +71,9 @@ final class PriceAlertRepository: Sendable {
         if try await store.count() == 0 { await unschedule() }
     }
 
+    /// Whether an alert may still fire: after a restore, the reason to ask for the notification permission.
+    func hasArmedAlerts() async throws -> Bool { try await store.all().contains { $0.armed } }
+
     /// On app start: the check runs while alerts exist (also after a restore or an app update).
     func syncSchedule() async throws {
         if try await store.count() > 0 { await schedule() } else { await unschedule() }

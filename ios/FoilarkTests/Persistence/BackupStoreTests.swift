@@ -99,6 +99,22 @@ final class BackupStoreTests: XCTestCase {
         XCTAssertEqual(after.memberships, before.memberships)
     }
 
+    // Review d5a: state, plan and apply in one write transaction (Android `importInTransaction`).
+    func testImportBackup_mergesInOneTransaction_andIsIdempotent() async throws {
+        try await seedSource()
+        let parsed = try BackupFile.parse(try await export(source, .json), now: clock.now)
+        let repo = store(target)
+
+        let first = try await repo.importBackup(parsed.data, collectionNamesByCopy: parsed.collectionNamesByCopy, now: clock.now)
+        let again = try await repo.importBackup(parsed.data, collectionNamesByCopy: parsed.collectionNamesByCopy, now: clock.now)
+
+        XCTAssertEqual(first.result, ImportResult(copiesAdded: 2, collectionsAdded: 1))
+        XCTAssertEqual(again.result, ImportResult(copiesUnchanged: 2))
+        let sourceCopies = try await copiesOf(source)
+        let targetCopies = try await copiesOf(target)
+        XCTAssertEqual(targetCopies, sourceCopies)
+    }
+
     func testJson_importIsIdempotent() async throws {
         try await seedSource()
         let json = try await export(source, .json)

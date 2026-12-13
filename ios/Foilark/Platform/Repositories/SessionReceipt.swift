@@ -60,7 +60,7 @@ struct SessionReceipt: Sendable, Hashable {
                 set: first.set,
                 finish: first.copy.finish,
                 edition: first.copy.edition,
-                copies: group.reduce(0) { $0 + $1.copy.quantity },
+                copies: group.saturatingSum(\.copy.quantity),
                 quote: PriceSelection.quote(pricesByCard[first.card.id] ?? [], source: source, copy: first.copy)
             )
         }
@@ -74,7 +74,7 @@ struct SessionReceipt: Sendable, Hashable {
         let filledBefore = Set(before.map { Slot(setId: $0.setId, number: numberKey($0.localId)) })
         let slots = Set(session.map { Slot(setId: $0.card.setId, number: numberKey($0.card.localId)) })
         return SessionReceipt(
-            cards: session.reduce(0) { $0 + $1.copy.quantity },
+            cards: session.saturatingSum(\.copy.quantity),
             value: value,
             priceDate: lines.compactMap { $0.quote?.priceDate }.min(),
             newSlots: slots.filter { !filledBefore.contains($0) }.count,

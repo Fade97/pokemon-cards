@@ -136,6 +136,41 @@ final class CardImageServiceTests: XCTestCase {
         XCTAssertNil(cached)
     }
 
+    // Review d5a: a backup's `imageUrl` can name any address; only the TCGdex CDN is fetched, redirects included.
+    func testOnlyTheCatalogImageOriginIsFetched() async {
+        ScriptedURLProtocol.install { _ in .status(200) }
+        let (service, _) = makeService()
+        for foreign in [
+            "https://evil.example/x.webp", "http://assets.tcgdex.net/en/x.webp", "https://assets.tcgdex.net.evil.example/x.webp",
+            "https://user:pw@assets.tcgdex.net/x.webp", "https://192.168.1.1/x.webp",
+        ] {
+            do {
+                _ = try await service.cardImage(url: foreign)
+                XCTFail("\(foreign) must not be fetched")
+            } catch {
+                XCTAssertEqual(error as? CardImageError, .invalidURL(foreign))
+            }
+        }
+        XCTAssertTrue(ScriptedURLProtocol.requests.isEmpty)
+        XCTAssertTrue(CardImageOrigin.allows(URL(string: url)))
+        XCTAssertTrue(CardImageOrigin.allows(URL(string: "https://ASSETS.tcgdex.net/en/x.webp")))
+    }
+
+    func testARedirectOffTheCdnIsNotFollowed() async {
+        let guardDelegate = CardImageRedirectGuard()
+        let task = URLSession.shared.dataTask(with: URL(string: url)!)
+        let response = HTTPURLResponse(url: URL(string: url)!, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: nil)!
+        let away = await guardDelegate.urlSession(
+            .shared, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: "https://evil.example/x.webp")!)
+        )
+        let along = await guardDelegate.urlSession(
+            .shared, task: task, willPerformHTTPRedirection: response,
+            newRequest: URLRequest(url: URL(string: "https://assets.tcgdex.net/en/other.webp")!)
+        )
+        XCTAssertNil(away)
+        XCTAssertNotNil(along)
+    }
+
     func testAnInvalidUrlThrowsWithoutARequest() async {
         ScriptedURLProtocol.install { _ in .status(200) }
         let (service, _) = makeService()

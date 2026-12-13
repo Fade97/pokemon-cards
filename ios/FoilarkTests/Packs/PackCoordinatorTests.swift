@@ -30,6 +30,19 @@ private final class Sleeps: @unchecked Sendable {
     var all: [TimeInterval] { lock.withLock { recorded } }
 }
 
+/// Records refresh requests instead of asking `BGTaskScheduler`.
+private final class RecordingPollScheduler: PackPollScheduling, @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: Bool
+    private var submitted: [Date] = []
+
+    init(pending: Bool = false) { self.pending = pending }
+
+    var submissions: [Date] { lock.withLock { submitted } }
+    func hasPendingRequest() async -> Bool { lock.withLock { pending } }
+    func submit(earliestBegin: Date) { lock.withLock { pending = true; submitted.append(earliestBegin) } }
+}
+
 /// `PackSyncWorkerTest.kt` and the polling rules of `PackManager.kt` for the iOS scheduler.
 @MainActor
 final class PackCoordinatorTests: PackTestCase {
@@ -229,6 +242,69 @@ final class PackCoordinatorTests: PackTestCase {
             info: ["BGTaskSchedulerPermittedIdentifiers": ["other"], "UIBackgroundModes": ["fetch"]]
         ))
         XCTAssertFalse(PackSyncCoordinator.isBackgroundRefreshDeclared(info: nil))
+    }
+
+    // MARK: Foreground catch-up (review d5a)
+
+    func testADuePollRunsOnForegroundAndTheNextOneFollowsItsOutcome() async throws {
+        let model = server.publishModel("mnv3", modelBytes)
+        server.publish(en1, model: model)
+        manager.addLanguages(["en"])
+        let now = Date(timeIntervalSince1970: 1_794_916_800) // the manager's clock too
+        let scheduler = RecordingPollScheduler(pending: true)
+        let coordinator = PackSyncCoordinator(
+            manager: manager, preferences: prefs, defaults: defaults, network: HandGate(open: true),
+            sleep: { _ in }, clock: { now }, pollScheduler: scheduler
+        )
+        XCTAssertTrue(manager.isPollDue())
+
+        coordinator.appDidBecomeActive()
+        coordinator.appDidBecomeActive() // a second foreground while it runs queues no second poll
+        try await waitUntilIdle(coordinator)
+
+        XCTAssertEqual(prefs.lastPolledAt, now, "the catalog was polled")
+        XCTAssertEqual(version("en"), 1)
+        XCTAssertEqual(scheduler.submissions, [now.addingTimeInterval(CatalogPolling.interval)], "a day after the stored catalog")
+    }
+
+    func testAFailedForegroundPollAsksAgainSoon() async throws {
+        server.status["catalog.json"] = 404
+        let now = Date(timeIntervalSince1970: 1_794_916_800)
+        let lastPoll = now.addingTimeInterval(-2 * 86_400)
+        prefs.lastPolledAt = lastPoll
+        manager.addLanguages(["en"])
+        let scheduler = RecordingPollScheduler()
+        let coordinator = PackSyncCoordinator(
+            manager: manager, preferences: prefs, defaults: defaults, network: HandGate(open: true),
+            sleep: { _ in }, clock: { now }, pollScheduler: scheduler
+        )
+
+        coordinator.appDidBecomeActive()
+        try await waitUntilIdle(coordinator)
+
+        XCTAssertEqual(prefs.lastPolledAt, lastPoll, "nothing was stored")
+        XCTAssertEqual(scheduler.submissions.last, now.addingTimeInterval(PackSyncCoordinator.minimumRefreshDelay))
+    }
+
+    func testANotDuePollKeepsAPendingRequestAndMakesOneWhenNoneIsPending() async throws {
+        let now = Date(timeIntervalSince1970: 1_794_916_800)
+        prefs.lastPolledAt = now.addingTimeInterval(-3600)
+        let pending = RecordingPollScheduler(pending: true)
+        let keeping = PackSyncCoordinator(
+            manager: manager, preferences: prefs, defaults: defaults, network: HandGate(open: true),
+            sleep: { _ in }, clock: { now }, pollScheduler: pending
+        )
+        await keeping.ensurePollScheduled()
+        XCTAssertTrue(pending.submissions.isEmpty, "a pending request keeps its time")
+        XCTAssertFalse(keeping.hasUnfinishedWork, "not due: nothing runs")
+
+        let none = RecordingPollScheduler()
+        let making = PackSyncCoordinator(
+            manager: manager, preferences: prefs, defaults: defaults, network: HandGate(open: true),
+            sleep: { _ in }, clock: { now }, pollScheduler: none
+        )
+        await making.ensurePollScheduled()
+        XCTAssertEqual(none.submissions, [now.addingTimeInterval(CatalogPolling.interval - 3600)])
     }
 
     func testWithoutTheInfoPlistKeysTheAppRunsAndSchedulesNothing() {

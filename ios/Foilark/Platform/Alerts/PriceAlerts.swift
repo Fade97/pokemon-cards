@@ -53,9 +53,10 @@ final class PriceAlerts: Sendable {
         let store = GRDBPriceAlertStore(database: database)
         let notifier = UserNotificationAlertNotifier(database: database)
         let current = CachedCurrentPrices(prices: prices, database: database)
-        let checker = PriceAlertChecker(store: store, prices: { await current.fetch(cardIds: $0) })
+        let outbox = FilePendingAlertNotifications.makeDefault()
+        let checker = PriceAlertChecker(store: store, prices: { await current.fetch(cardIds: $0) }, outbox: outbox)
         let worker = PriceAlertWorker(
-            entitlements: entitlements, notifier: notifier, checker: checker, state: UserDefaultsPriceAlertCheckState()
+            entitlements: entitlements, notifier: notifier, checker: checker, state: UserDefaultsPriceAlertCheckState(), outbox: outbox
         )
         return PriceAlerts(store: store, scheduler: BGAlertScheduler(), notifier: notifier, worker: worker)
     }
@@ -82,8 +83,7 @@ final class PriceAlerts: Sendable {
             // The next day's wake-up first, so a crash or an expiry doesn't end the schedule.
             await Self.scheduleDaily(scheduler, clock: clock)
             let outcome = await worker.run()
-            if case .retry(let seconds) = outcome { scheduler.submit(earliestBegin: clock().plus(seconds: seconds)) }
-            try? await repository.syncSchedule() // no alerts left: no wake-up either
+            await apply(outcome)
             box.value.setTaskCompleted(success: outcome.succeeded)
         }
         task.expirationHandler = { work.cancel() }
@@ -93,7 +93,26 @@ final class PriceAlerts: Sendable {
     /// when the latest 07:00 slot has passed without a check.
     func appDidBecomeActive() async {
         try? await repository.syncSchedule()
-        _ = await worker.runIfDue()
+        await apply(await worker.runIfDue())
+    }
+
+    /// The one place a run's outcome reaches the schedule, for the background task and the foreground check alike: a
+    /// retry asks for a wake-up after its back-off (it replaces the daily request, which the retried run re-adds), and
+    /// a run that left no alerts drops the wake-up.
+    func apply(_ outcome: PriceAlertRunOutcome) async {
+        if case .retry(let seconds) = outcome {
+            scheduler.submit(earliestBegin: clock().plus(seconds: seconds))
+            return
+        }
+        try? await repository.syncSchedule()
+    }
+
+    /// After a backup restore brought alerts in: keep the daily check in line with them and, when armed alerts arrived
+    /// and the system hasn't asked yet, ask for the notification permission (the moment a first alert would ask).
+    /// Hook for the Settings restore (`SettingsServices`), which calls it after a successful import.
+    func alertsImported() async {
+        try? await repository.syncSchedule()
+        if (try? await repository.hasArmedAlerts()) == true { _ = await notifier.requestPermissionIfNeeded() }
     }
 
     /// Debug builds: one check now, to try alerts without waiting for the morning (Android `runNow`).

@@ -12,6 +12,9 @@ import os
 /// - `schedulePolling`: the daily catalog poll as a `BGAppRefreshTask`.
 /// - `applyNetworkSetting`: the mobile data switch changed; unfinished work starts over under the new rule.
 ///
+/// - `appDidBecomeActive`: the foreground catch-up (review d5a). iOS may run the refresh task late or never; a due poll
+///   runs when the app comes to the front, and a pending request is kept instead of pushed back.
+///
 /// While the app is in the foreground the queue runs in-process. In the background iOS gives a refresh task about 30 s,
 /// so a big download advances by what it gets and resumes with `Range` next time.
 @MainActor
@@ -38,6 +41,8 @@ final class PackSyncCoordinator {
     private var queue: [Bool] = []
     private var worker: Task<Void, Never>?
     private(set) var backgroundRefreshRegistered = false
+    /// Tests pass one; nil is `BGTaskScheduler`, used once the launch handler is registered.
+    private let pollScheduler: (any PackPollScheduling)?
 
     init(
         manager: PackManager,
@@ -45,8 +50,10 @@ final class PackSyncCoordinator {
         defaults: UserDefaults = .standard,
         network: any PackNetworkGate = PackNetworkMonitor(),
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
-        clock: @escaping @Sendable () -> Date = { Date() }
+        clock: @escaping @Sendable () -> Date = { Date() },
+        pollScheduler: (any PackPollScheduling)? = nil
     ) {
+        self.pollScheduler = pollScheduler
         self.manager = manager
         self.prefs = preferences
         self.defaults = defaults
@@ -114,8 +121,34 @@ final class PackSyncCoordinator {
     private func drain() async {
         while let poll = queue.first {
             guard await run(poll: poll) else { return }
+            // The next refresh follows what this poll did: a day after a stored catalog, soon after a failure.
+            if poll { schedulePolling() }
             if !queue.isEmpty { queue.removeFirst() }
         }
+    }
+
+    // MARK: Foreground
+
+    /// On every `scenePhase == .active`: a poll that is due runs now (unless one is queued already); otherwise the
+    /// refresh request is made only when none is pending, so a request that is due soon keeps its time.
+    func appDidBecomeActive() {
+        if manager.isPollDue() {
+            if !queue.contains(true) { enqueue(poll: true) }
+        } else {
+            Task { await ensurePollScheduled() }
+        }
+    }
+
+    /// Requests the daily refresh when none is pending.
+    func ensurePollScheduled() async {
+        guard let scheduler = activePollScheduler else { return }
+        if await scheduler.hasPendingRequest() { return }
+        schedulePolling()
+    }
+
+    private var activePollScheduler: (any PackPollScheduling)? {
+        if let pollScheduler { return pollScheduler }
+        return backgroundRefreshRegistered ? BGPackPollScheduler() : nil
     }
 
     /// One queued sync with its retries. False when it was cancelled.
@@ -184,16 +217,14 @@ final class PackSyncCoordinator {
     /// Asks iOS for the next poll: a day after the last one (`CatalogPolling.interval`), but not sooner than
     /// `minimumRefreshDelay` from now. Replaces a pending request.
     func schedulePolling() {
-        guard backgroundRefreshRegistered else { return }
-        let now = clock()
-        let due = (prefs.lastPolledAt ?? now).addingTimeInterval(CatalogPolling.interval)
-        let request = BGAppRefreshTaskRequest(identifier: Self.refreshIdentifier)
-        request.earliestBeginDate = max(due, now.addingTimeInterval(Self.minimumRefreshDelay))
-        do {
-            try BGTaskScheduler.shared.submit(request)
-        } catch {
-            Self.log.error("scheduling the pack poll failed: \(String(describing: error), privacy: .public)")
-        }
+        guard let scheduler = activePollScheduler else { return }
+        scheduler.submit(earliestBegin: Self.nextPoll(lastPolledAt: prefs.lastPolledAt, now: clock()))
+    }
+
+    /// A day after the last poll, but not sooner than `minimumRefreshDelay` from `now`.
+    nonisolated static func nextPoll(lastPolledAt: Date?, now: Date) -> Date {
+        let due = (lastPolledAt ?? now).addingTimeInterval(CatalogPolling.interval)
+        return max(due, now.addingTimeInterval(minimumRefreshDelay))
     }
 
     private func handleRefresh(_ box: BackgroundTaskBox) {
@@ -206,12 +237,41 @@ final class PackSyncCoordinator {
         let work = Task { @MainActor [manager] in
             do {
                 _ = try await manager.sync(poll: true)
+                // Rescheduled from the outcome: a stored catalog moved `lastPolledAt`, a failure did not.
+                self.schedulePolling()
                 box.task.setTaskCompleted(success: true)
             } catch {
+                self.schedulePolling()
                 box.task.setTaskCompleted(success: false)
             }
         }
         box.task.expirationHandler = { work.cancel() }
+    }
+}
+
+/// Where the daily poll's wake-up is requested: `BGTaskScheduler` in the app, a recorder in tests.
+protocol PackPollScheduling: Sendable {
+    func hasPendingRequest() async -> Bool
+    /// Requests the refresh not before `earliestBegin`, replacing a pending request.
+    func submit(earliestBegin: Date)
+}
+
+/// `BGTaskScheduler` for `PackSyncCoordinator.refreshIdentifier`.
+struct BGPackPollScheduler: PackPollScheduling {
+    private static let log = Logger(subsystem: "de.fabianduerkop.foilark", category: "PackSyncCoordinator")
+
+    func hasPendingRequest() async -> Bool {
+        await BGTaskScheduler.shared.pendingTaskRequests().contains { $0.identifier == PackSyncCoordinator.refreshIdentifier }
+    }
+
+    func submit(earliestBegin: Date) {
+        let request = BGAppRefreshTaskRequest(identifier: PackSyncCoordinator.refreshIdentifier)
+        request.earliestBeginDate = earliestBegin
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            Self.log.error("scheduling the pack poll failed: \(String(describing: error), privacy: .public)")
+        }
     }
 }
 

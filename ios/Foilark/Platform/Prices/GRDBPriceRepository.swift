@@ -90,6 +90,8 @@ final class GRDBPriceRepository: PriceRepository, Sendable {
             } catch {
                 return .failed(cards: updated, reason: PriceHTTP.reason(error))
             }
+            // A cancelled refresh commits nothing more (the contract has no throwing result to carry it).
+            if Task.isCancelled { return .failed(cards: updated, reason: PriceHTTP.reason(CancellationError())) }
             // Replace, not upsert: a printing the market stopped pricing must not keep its old amount.
             let fetchedIds = Array(batch.prices.keys)
             let rows = batch.prices.values.flatMap { $0 }
