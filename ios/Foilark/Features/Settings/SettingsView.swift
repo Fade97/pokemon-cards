@@ -108,7 +108,7 @@ private struct SettingsHost: View {
             model: model,
             languagesInstalled: languagesInstalled,
             notificationsOff: notificationsOff,
-            onOpenLanguages: { router?.navigate(.languagePicker) },
+            onOpenLanguages: { router?.navigate(.languages) },
             onOpenConsent: { router?.navigate(.consent) },
             onOpenContributions: { router?.navigate(.contributions) },
             onOpenDesignGallery: { router?.navigate(.design) },
