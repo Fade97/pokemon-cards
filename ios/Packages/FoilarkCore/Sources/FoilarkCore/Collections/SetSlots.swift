@@ -156,7 +156,7 @@ private func isBaseNumber(_ key: String, _ printedTotal: Int) -> Bool {
 }
 
 /// The slot key of the set grid: `"006"` and `"6"` are the same slot; non-numeric ids (`TG05`) stay as they are, case
-/// included. Kotlin `collections.numberKey`; differs from `numberKey(_:)` (recognition) and `CardEntity.numberKey`.
+/// included. Kotlin `collections.numberKey`; differs from `recognitionNumberKey(_:)` and `CardEntity.searchNumberKey`.
 public func slotNumberKey(_ localId: String) -> String {
     guard !localId.isEmpty, localId.allSatisfy(\.isASCIIDigit) else { return localId }
     let trimmed = localId.drop(while: { $0 == "0" })

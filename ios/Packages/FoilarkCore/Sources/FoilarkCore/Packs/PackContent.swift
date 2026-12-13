@@ -38,8 +38,11 @@ public struct PackCard: Codable, Equatable, Sendable {
     public let localId: String
     public let name: String
     public let image: String?
-    /// Known TCGdex printing keys in pack order. Nil means the pack has no known printing for the card.
-    public let printings: [String]?
+    /// Nil means the pack has no known printing for the card.
+    public let printingVariants: Printings?
+
+    @available(*, deprecated, message: "Use printingVariants for typed printings.")
+    public var printings: [String]? { printingVariants?.keys() }
 
     private enum CodingKeys: String, CodingKey { case id, setId, localId, name, image, printings }
 
@@ -50,7 +53,17 @@ public struct PackCard: Codable, Equatable, Sendable {
         localId = try fields.decode(String.self, forKey: .localId)
         name = try fields.decodeIfPresent(String.self, forKey: .name) ?? ""
         image = try fields.decodeIfPresent(String.self, forKey: .image)
-        printings = PackPrintings.knownKeys(try fields.decodeIfPresent([String].self, forKey: .printings))
+        printingVariants = try fields.decodeIfPresent([String].self, forKey: .printings).flatMap(Printings.ofKeys)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(id, forKey: .id)
+        try fields.encode(setId, forKey: .setId)
+        try fields.encode(localId, forKey: .localId)
+        try fields.encode(name, forKey: .name)
+        try fields.encodeIfPresent(image, forKey: .image)
+        try fields.encodeIfPresent(printingVariants?.keys(), forKey: .printings)
     }
 }
 
@@ -323,15 +336,4 @@ public struct PackContent: Equatable, Sendable {
 
 func utf16Less(_ left: String, _ right: String) -> Bool {
     left.utf16.lexicographicallyPrecedes(right.utf16)
-}
-
-/// TCGdex pack keys. The domain printings model can convert these values at the app boundary.
-enum PackPrintings {
-    static let finishes = ["normal", "reverse", "holo"]
-
-    static func knownKeys(_ keys: [String]?) -> [String]? {
-        guard let keys else { return nil }
-        let known = (finishes + ["firstEdition", "wPromo"]).filter(Set(keys).contains)
-        return known.isEmpty ? nil : known
-    }
 }

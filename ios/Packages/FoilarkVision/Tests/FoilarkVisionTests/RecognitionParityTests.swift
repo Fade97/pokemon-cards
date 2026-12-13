@@ -15,6 +15,50 @@ import XCTest
 /// reads the printed number (miss rate reported, target ≥ 2/3) and the rerank then puts `rerankedTop5[0]` first.
 /// Lines starting with `[FoilarkVision]` are the report the CI job copies into its summary.
 final class RecognitionParityTests: XCTestCase {
+    func testPackChecksumsMatchKnownDigestOnSimulator() throws {
+        let payload = Data(repeating: 97, count: 9 * 1024 * 1024)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try payload.write(to: url)
+        let digest = "23ff721b5953999b01acf7b12c7e80f3ee453299b2f0b34b13b116977daef908"
+
+        let fileStart = DispatchTime.now()
+        let fileDigest = try PackChecksums.sha256Hex(file: url)
+        let fileMs = RecognitionEngine.ms(since: fileStart)
+        let bytesStart = DispatchTime.now()
+        let bytesDigest = PackChecksums.sha256Hex(payload)
+        let bytesMs = RecognitionEngine.ms(since: bytesStart)
+        XCTAssertEqual(fileDigest, digest)
+        XCTAssertEqual(bytesDigest, digest)
+        report("SHA-256 (9 MiB): streamed file \(fmt(fileMs)) ms, in-memory \(fmt(bytesMs)) ms")
+    }
+
+    func testAcceleratedScoresMatchScalarDotProducts() throws {
+        let dim = 257
+        let cards = (0..<466).map { row in
+            let lang = row.isMultiple(of: 3) ? "de" : "en"
+            return RefCard(key: "\(lang)/\(row)", cardId: "\(row)", lang: lang, setId: "test", setName: "Test",
+                           localId: "\(row)", official: 466, name: "Card", imageUrl: "")
+        }
+        let embeddings = cards.indices.map { row in
+            ReferenceIndex.normalized((0..<dim).map { Float(($0 * 13 + row * 17 + $0 * row) % 103 - 51) })
+        }
+        let bits = embeddings.flatMap { $0.map { $0.bitPattern.littleEndian } }
+        var storage = Data([0])
+        bits.withUnsafeBytes { storage.append(contentsOf: $0) }
+        let index = try ReferenceIndex(cards: cards, segments: [storage.dropFirst()], dim: dim)
+        let query = ReferenceIndex.normalized((0..<dim).map { Float(($0 * 19) % 71 - 35) })
+        let scores = try index.similarities(query: query, languages: ["en"])
+        let expected = cards.indices.map { row -> Float in
+            guard cards[row].lang == "en" else { return -2 }
+            return query.indices.reduce(0) { $0 + embeddings[row][$1] * query[$1] }
+        }
+        for row in cards.indices {
+            XCTAssertEqual(scores[row], expected[row], accuracy: 1e-6, "row \(row)")
+        }
+        XCTAssertEqual(try index.topK(sims: scores, k: 5).map(\.index), topKIndices(values: expected, k: 5))
+    }
+
     private struct Tally {
         var n = 0
         var quad = 0

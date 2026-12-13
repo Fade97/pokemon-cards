@@ -9,10 +9,10 @@ import XCTest
 /// Ports of Android's `RecognitionLogicTest` (collector-number part) and `TimedNumberReaderTest`.
 final class CollectorNumberReadingTests: XCTestCase {
     func testNumberKeyStripsLeadingZerosOfNumericIdsOnly() {
-        XCTAssertEqual(numberKey("006"), "6")
-        XCTAssertEqual(numberKey("000"), "0")
-        XCTAssertEqual(numberKey("tg01"), "TG01")
-        XCTAssertEqual(numberKey(" 25 "), "25")
+        XCTAssertEqual(recognitionNumberKey("006"), "6")
+        XCTAssertEqual(recognitionNumberKey("000"), "0")
+        XCTAssertEqual(recognitionNumberKey("tg01"), "TG01")
+        XCTAssertEqual(recognitionNumberKey(" 25 "), "25")
     }
 
     func testParsesCollectorNumberWithTotal() {
@@ -40,7 +40,7 @@ final class CollectorNumberReadingTests: XCTestCase {
             Match(index: $0.offset, card: $0.element, similarity: 0.9 - Float($0.offset) * 0.01)
         }
         let reading = try XCTUnwrap(parseCollectorNumber(["006/165"]))
-        let ranked = rerank(candidates: candidates, reading: reading.scanNumber).map(\.card.cardId)
+        let ranked = rerank(candidates: candidates, reading: reading).map(\.card.cardId)
         XCTAssertEqual(ranked, ["6-165", "006-99", "7-100", "8-165"])
     }
 }
