@@ -29,11 +29,15 @@ final class CountingImageCache: ImageCache, @unchecked Sendable {
         lock.unlock()
     }
 
+    private func countCall(for url: String) -> Data? {
+        lock.withLock {
+            cdnCalls += 1
+            return cdn[url]
+        }
+    }
+
     func cardImage(url: String) async throws -> Data {
-        lock.lock()
-        cdnCalls += 1
-        let data = cdn[url]
-        lock.unlock()
+        let data = countCall(for: url)
         if delay > 0 { try await Task.sleep(nanoseconds: delay) }
         guard let data else { throw URLError(.notConnectedToInternet) }
         return data
@@ -42,11 +46,9 @@ final class CountingImageCache: ImageCache, @unchecked Sendable {
     func cachedCardImage(url: String) async -> Data? { cdn[url] }
     func observeCopiesWithPhoto() -> AsyncStream<Set<String>> { AsyncStream { $0.finish() } }
 
-    func scan(copyUuid: String) async -> Data? {
-        lock.lock()
-        defer { lock.unlock() }
-        return photos[copyUuid]
-    }
+    private func photo(_ uuid: String) -> Data? { lock.withLock { photos[uuid] } }
+
+    func scan(copyUuid: String) async -> Data? { photo(copyUuid) }
 
     func saveScan(copyUuid: String, jpeg: Data) async throws { setPhoto(jpeg, for: copyUuid) }
     func deleteScan(copyUuid: String) async throws {}
