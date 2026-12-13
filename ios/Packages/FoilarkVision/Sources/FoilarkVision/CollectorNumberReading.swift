@@ -3,8 +3,8 @@ import FoilarkCore
 import Foundation
 
 // Port of Android's `recognition/CollectorNumberReading.kt` (parsing half). The rerank itself is FoilarkCore's
-// `rerank(candidates:reading:)` (pass `reading?.scanNumber`). FoilarkCore has no `parseCollectorNumber`/`numberKey` yet, so they live here until
-// they move into the core (pure Swift, no platform API).
+// `rerank(candidates:reading:)` (pass `reading?.scanNumber`). FoilarkCore has no `parseCollectorNumber`/`numberKey`
+// yet, so they live here until they move into the core (pure Swift, no platform API).
 
 /// A collector number read from the card, normalised (`"006"` → `"6"`), and the printed set total if read.
 public struct NumberReading: Equatable, Sendable {
