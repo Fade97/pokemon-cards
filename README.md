@@ -9,7 +9,7 @@ Status: design phase. See [docs/DESIGN.md](docs/DESIGN.md) and the [ADRs](docs/a
 
 ## License
 
-- App: [GPLv3](LICENSE)
+- App: [GPLv3](LICENSE), with an [additional permission for App Store distribution](APP-STORE-EXCEPTION.md) (GPLv3 section 7)
 - Backend (`backend/`): [AGPLv3](backend/LICENSE)
 
 Not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company.
