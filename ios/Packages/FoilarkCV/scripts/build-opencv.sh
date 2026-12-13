@@ -11,6 +11,8 @@ trap 'rm -rf "$work"' EXIT
 
 git clone --depth 1 --branch "$version" https://github.com/opencv/opencv.git "$work/opencv"
 test "$(git -C "$work/opencv" rev-parse HEAD)" = "$revision"
+# The upstream builder queries the current branch for its documentation path.
+git -C "$work/opencv" switch -c "build-$version"
 
 options=(--build_only_specified_archs --iphoneos_deployment_target 17.0 --legacy_build)
 # imgproc requires geometry in 5.1, and geometry requires flann.
