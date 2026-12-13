@@ -66,6 +66,28 @@
         }
       }
     },
+    "alerts_notification_above": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rose to %1$@ (your alert: %2$@ or more)"
+          }
+        }
+      }
+    },
+    "alerts_notification_below": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fell to %1$@ (your alert: %2$@ or less)"
+          }
+        }
+      }
+    },
     "alerts_notifications_off": {
       "extractionState": "manual",
       "localizations": {
