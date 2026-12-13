@@ -636,7 +636,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Main set\\nSecret rares %1$lld/%2$lld"
+            "value": "Main set\nSecret rares %1$lld/%2$lld"
           }
         }
       }
