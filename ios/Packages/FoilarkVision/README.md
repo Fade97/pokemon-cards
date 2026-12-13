@@ -64,7 +64,7 @@ Both frameworks are dynamic, arm64 only (device and Apple-silicon simulator slic
 Metal is optional at runtime but linked by this package; dropping `LiteRtMetalAccelerator` from `Package.swift`
 saves half (the embedder then reports the CPU fallback). The model itself is downloaded with the packs (9.3 MB).
 
-## Measurements (GitHub Actions `macos-26`, Xcode 26.6, iPhone simulator, Debug)
+## Measurements (GitHub Actions `macos-26`, Xcode 26.6, iPhone simulator, Debug; two runs)
 
 Model `mnv3_256_prod_f16-0635d6230b38` (float16 weights), from the public catalog, SHA-256 verified.
 
@@ -73,11 +73,11 @@ Model `mnv3_256_prod_f16-0635d6230b38` (float16 weights), from the public catalo
 | Output | 256 floats, finite, L2 norm 1 ± 1e-4, dim = catalog `models.<id>.dim` = every pack's `dim` |
 | Cosine vs Python `ai-edge-litert` 2.4.1 CPU, 224×224 synthetic input | **1.000000** |
 | Cosine vs Python, 367×512 synthetic input (area resize vs. `cv2.INTER_AREA`) | **1.000000** |
-| CPU, 1 thread | median 13.0 ms (min 8.5) |
-| CPU, 2 threads | median 9.4 ms (min 6.4) |
-| CPU, 4 threads | median **9.1 ms** (min 5.7); model load 23–120 ms |
-| CPU, 4 threads incl. 367×512 resize | 136 ms: the Swift area resize is slow in a Debug (`-Onone`) build; in the app the crop comes resized from OpenCV (task 0.6/2.3) or this needs vImage/Release |
-| Metal | the simulator **does** expose a Metal device ("Apple iOS simulator GPU", paravirtualised on the runner); LiteRT's Metal accelerator loaded, took every op and matched the CPU at cosine **0.99998**. First compile + probe takes ~45 s on the runner. Timings: see the `vision` job summary |
+| CPU, 1 thread | median 13.0–14.5 ms (min 8.5) |
+| CPU, 2 threads | median 9.4–10.6 ms (min 6.4) |
+| CPU, 4 threads | median **9.1–10.3 ms** (min 5.7); model load 23–120 ms |
+| CPU, 4 threads incl. 367×512 resize | 136–160 ms: the Swift area resize is slow in a Debug (`-Onone`) build; in the app the crop comes resized from OpenCV (task 0.6/2.3) or this needs vImage/Release |
+| Metal | the simulator **does** expose a Metal device ("Apple iOS simulator GPU", paravirtualised on the runner); LiteRT's Metal accelerator loaded, took every op and matched the CPU at cosine **0.99998**. Embedder init with Metal (CPU load + Metal compile + probe) **31 s** on the runner; Metal embed median **5.6 ms** (min 4.5, max 55) |
 
 The simulator runs on the runner's Apple-silicon host, so CPU numbers are indicative only; real iPhone numbers come
 from the Lab view (task 4.6).
@@ -100,7 +100,7 @@ uv venv .venv && uv pip install -p .venv ai-edge-litert==2.4.1 opencv-python-hea
 - **Metal ≠ CPU numerics.** Fine for this float16 model (0.99998 on the simulator GPU), but a dynamic-range int8 model
   ("w8") drifts badly on GPUs (Android #54, cosine 0.89). The probe check falls back to the CPU; keep packs on f16/f32.
   The simulator GPU is not an A-series GPU: agreement and speed must be re-checked on the iPhone/iPad.
-- **Metal start-up cost.** Compiling the Metal program took ~45 s on the CI simulator. On devices it should be much
+- **Metal start-up cost.** Building the Metal embedder took 31 s on the CI simulator. On devices it should be much
   faster, but it still belongs off the main thread (build the embedder in the background, start on CPU, switch later)
   and LiteRT's compiler cache (`kLiteRtEnvOptionTagCompilerCacheDir`) should be tried.
 - **Plugin loading.** LiteRT finds the Metal accelerator via `runtimeLibraryDir` = the
