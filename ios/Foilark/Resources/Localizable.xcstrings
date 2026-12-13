@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "a11y_switch_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "a11y_switch_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        }
+      }
+    },
     "action_back": {
       "localizations": {
         "en": {
