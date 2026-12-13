@@ -43,7 +43,8 @@ enum ContributionBackground {
 
     /// Asks the system for a run with a network, not before `delay` seconds; replaces a pending request.
     static func schedule(after delay: TimeInterval = 0) {
-        guard isPermitted() else { return }
+        // Submitting before the launch handler is registered raises.
+        guard isPermitted(), registered.withValue({ $0 }) else { return }
         let request = BGProcessingTaskRequest(identifier: identifier)
         request.requiresNetworkConnectivity = true
         request.requiresExternalPower = false

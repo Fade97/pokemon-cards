@@ -175,6 +175,14 @@ jobs:
           echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
           echo "ipad=$ipad" >> "$GITHUB_OUTPUT"
 
+      - name: Boot the simulators
+        # A cold simulator can take longer than XCUITest's launch timeout on a shared runner.
+        run: |
+          for udid in "${{ steps.sims.outputs.iphone }}" "${{ steps.sims.outputs.ipad }}"; do
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+          done
+
       - name: UI flow (iPhone simulator)
         env:
           # FoilarkUIFlowTests writes each step's PNG here (the simulator shares the host file system).
