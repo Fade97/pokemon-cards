@@ -8,13 +8,6 @@ import XCTest
 /// The first-run gate reads the real installed state; the stub flag is only a debug override without a packs service.
 @MainActor
 final class PackFirstRunTests: PackTestCase {
-    private func freshDefaults() -> UserDefaults {
-        let name = "foilark.firstrun.test.\(UUID().uuidString)"
-        let created = UserDefaults(suiteName: name)!
-        addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
-        return created
-    }
-
     func testAnEmptyPackServiceOpensThePicker() {
         let container = AppContainer(defaults: freshDefaults(), packs: manager)
         XCTAssertTrue(container.isPickingLanguages)
