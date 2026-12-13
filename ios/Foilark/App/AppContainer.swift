@@ -79,8 +79,30 @@ final class AppContainer {
     var collectionRepository: CollectionRepository? { collections as? CollectionRepository }
     /// The images service as its concrete type (`ImageCache`).
     var imageService: CardImageService? { images as? CardImageService }
-    /// The contributions service as its concrete type.
-    var contributionRepository: ContributionRepository? { contributions as? ContributionRepository }
+    /// The contribution queue behind the contributions service.
+    var contributionRepository: ContributionRepository? { (contributions as? ContributionService)?.repository }
+    /// The prices service as its concrete type: current prices, history, alerts and Pro.
+    var pricesHub: PricesHub? { prices as? PricesHub }
+    /// Cached current prices (Android `AppContainer.prices`).
+    var priceRepository: GRDBPriceRepository? { pricesHub?.prices }
+    /// The Pro price history cache (Android `AppContainer.priceHistory`).
+    var priceHistory: GRDBPriceHistoryRepository? { pricesHub?.history }
+    /// Price alerts with their schedule and notifications (Android `AppContainer.priceAlerts`).
+    var priceAlerts: PriceAlerts? { pricesHub?.alerts }
+    /// Whether the user has Pro (Android `AppContainer.entitlements`).
+    var entitlements: (any Entitlements)? { pricesHub?.entitlements }
+
+    /// The market whose price leads (Android `primaryPriceSource`), now.
+    var mainPriceSource: PriceSource { MainPriceSource.current(settings: settings) }
+
+    /// The market whose price leads, now and after every change of the setting.
+    func observeMainPriceSource() -> AsyncStream<PriceSource> { MainPriceSource.observe(settings: settings) }
+
+    /// On every `scenePhase == .active`: the alerts' schedule and a missed daily check.
+    func appDidBecomeActive() {
+        guard let alerts = priceAlerts else { return }
+        Task { await alerts.appDidBecomeActive() }
+    }
 
     /// The first-run language picker shows instead of the tabs (#39). Decided once at start, as Android's
     /// `rememberSaveable` does: answered once, Settings changes the languages later.

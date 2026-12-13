@@ -39,9 +39,20 @@ final class AppBootstrapTests: XCTestCase {
         XCTAssertNotNil(container.imageLoader)
         XCTAssertNotNil(container.contributions)
         XCTAssertNotNil(container.contributionRepository)
-        // Not this task's: prices (b5) and recognition (the engine lives in FoilarkVision, which the app target does not
-        // link yet). The in-memory container has no packs service; `live()` has one.
-        XCTAssertNil(container.prices)
+        XCTAssertNotNil(container.contributions as? any ContributionRecords, "the contribution screens read this slot")
+        XCTAssertNotNil(container.prices)
+        XCTAssertNotNil(container.prices as? any PriceRepository, "Update prices now")
+        XCTAssertNotNil(container.prices as? any PriceAlertStore, "the alerts list")
+        XCTAssertNotNil(container.priceRepository)
+        XCTAssertNotNil(container.priceHistory)
+        XCTAssertNotNil(container.priceAlerts)
+        XCTAssertNotNil(container.entitlements)
+        XCTAssertNotNil(container.backupService)
+        XCTAssertNotNil(container.priceRefresher)
+        XCTAssertNotNil(container.alertsSource)
+        XCTAssertNotNil(container.contributionRecords)
+        // Recognition: the engine lives in FoilarkVision, which the app target does not link yet. The in-memory
+        // container has no packs service; `live()` has one.
         XCTAssertNil(container.recognition)
         XCTAssertNil(container.packs)
         XCTAssertNil(container.searchSource, "no packs service, so no installed languages")
@@ -88,5 +99,34 @@ final class AppBootstrapTests: XCTestCase {
         let container = try AppBootstrap.inMemory(defaults: defaults, filesDirectory: dir)
         container.packs = manager
         XCTAssertNotNil(container.searchSource)
+    }
+
+    func testTheContributionScreensSeeTheQueue() async throws {
+        let defaults = freshTestDefaults()
+        let container = try AppBootstrap.inMemory(defaults: defaults, filesDirectory: dir)
+        let records = try XCTUnwrap(container.contributionRecords)
+        let empty = try await first(records.observe())
+        XCTAssertTrue(empty.isEmpty)
+
+        let item = ContributionQueueItem(
+            contribution: ContributionRecord(
+                id: 3, cardId: "sv03.5-006", language: "de", cropPath: nil, consentVersion: "train-1", createdAt: .epoch,
+                uploadedAt: Instant(epochSeconds: 5), kind: "not_card"
+            ),
+            cardName: "Card 006", localId: "006"
+        )
+        let entry = ContributionService.entry(item)
+        XCTAssertEqual(entry.id, 3)
+        XCTAssertEqual(entry.kind, .notCard)
+        XCTAssertEqual(entry.state, .shared)
+        XCTAssertEqual(entry.cardName, "Card 006")
+    }
+
+    func testTheMainMarketFollowsTheSetting() throws {
+        let container = try AppBootstrap.inMemory(defaults: freshTestDefaults(), filesDirectory: dir)
+        container.settings.priceSource = .tcgplayer
+        XCTAssertEqual(container.mainPriceSource, .tcgplayer)
+        container.settings.priceSource = .cardmarket
+        XCTAssertEqual(container.mainPriceSource, .cardmarket)
     }
 }

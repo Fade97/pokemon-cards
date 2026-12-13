@@ -34,6 +34,13 @@ enum AppBootstrap {
             into: container, database: database, importer: importer, defaults: defaults, filesDirectory: files,
             images: CardImageService.makeDefault(), uploader: HTTPContributionUploader(baseURL: apiBaseURL)
         )
+        // Price alerts (#76): the daily check's launch handler (before launching ends) and notification taps that open
+        // `foilark://card/{cardId}/{language}`.
+        if let alerts = container.priceAlerts {
+            alerts.registerBackgroundTask()
+            let router = container.router
+            alerts.installNotificationDelegate { url in Task { @MainActor in router.handle(url: url) } }
+        }
         return container
     }
 
@@ -86,7 +93,19 @@ enum AppBootstrap {
         container.reviewQueue = ReviewQueueRepository(database: database, filesDir: filesDirectory, clock: clock)
         container.wishlist = WishlistRepository(database: database, clock: clock)
         container.scanTarget = ScanTargetChoice(database: database, settings: container.settings)
-        container.priceAlertStore = GRDBPriceAlertStore(database: database)
+        let alertStore = GRDBPriceAlertStore(database: database)
+        container.priceAlertStore = alertStore
+
+        // Prices, history, alerts and Pro (b5), on the deployed price API.
+        let entitlements = ProEntitlements.makeDefault(settings: container.settings)
+        let prices = GRDBPriceRepository.makeDefault(database: database, settings: container.settings)
+        container.prices = PricesHub(
+            prices: prices,
+            history: GRDBPriceHistoryRepository.makeDefault(database: database, settings: container.settings, entitlements: entitlements),
+            alerts: PriceAlerts.makeDefault(database: database, settings: container.settings, prices: prices, entitlements: entitlements),
+            alertStore: alertStore,
+            entitlements: entitlements
+        )
 
         let stored = StoredSettings(defaults: defaults)
         container.milestones = SetMilestones(
@@ -107,7 +126,7 @@ enum AppBootstrap {
             collectsNotCards: isDebugBuild,
             clock: clock
         )
-        container.contributions = contributions
+        container.contributions = ContributionService(repository: contributions)
         runner.attach(contributions)
     }
 
@@ -121,8 +140,6 @@ enum AppBootstrap {
 }
 
 extension CardImageService: ImagesService {}
-
-extension ContributionRepository: ContributionsService {}
 
 /// Settings the data layer reads off the main actor, straight from `UserDefaults` under the `AppSettingsStore` keys.
 /// `AppSettingsStore` is main-actor state for the screens; the milestone decisions and the upload queue run elsewhere.
