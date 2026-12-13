@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
+import UIKit
 
 /// App shell, port of `CardIndexApp.kt`: the first-run language picker until it is answered, then the four top-level
-/// destinations. Compact width (iPhone) gets a tab bar, regular width (iPad) a sidebar; both show one
+/// destinations. Compact width (iPhone) gets Pearl's bottom bar, regular width (iPad) a sidebar; both show one
 /// `NavigationStack` per tab from the shared `AppRouter`.
 struct AppShell: View {
     @Environment(AppContainer.self) private var container
@@ -25,36 +26,56 @@ struct AppShell: View {
     }
 }
 
-/// iPhone: the tab bar (Android `AppNavigationBar`).
+/// iPhone: Pearl's full-width bottom bar (Android `AppNavigationBar`). The `TabView` keeps one stack per tab alive and
+/// tells a tab when it is shown or left (Scan stops its camera); its own floating tab bar is hidden for Pearl's.
 private struct TabShell: View {
     @Environment(AppRouter.self) private var router
+    /// The keyboard covers the bar on Android; here the bar steps aside while it is up, so the screen keeps the room.
+    @State private var keyboardShown = false
 
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.selectedTab) {
             ForEach(TopLevelDestination.allCases) { tab in
                 TabStack(tab: tab)
-                    .tabItem { Label(LocalizedStringKey(tab.labelKey), systemImage: tab.systemImage) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if !keyboardShown {
+                            AppNavigationBar(selected: router.selectedTab) { router.navigateTopLevel($0) }
+                        }
+                    }
                     .tag(tab)
-                    .accessibilityIdentifier("tab.\(tab.route)")
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
         }
     }
 }
 
-/// iPad: a sidebar with the same destinations, the selected tab's stack as the detail.
+/// iPad: a sidebar with the same destinations, the selected tab's stack as the detail. Android has no tablet layout;
+/// the sidebar is the iPad idiom, drawn with Pearl's icons, type and selection pill.
 private struct SplitShell: View {
     @Environment(AppRouter.self) private var router
 
     var body: some View {
-        @Bindable var router = router
         NavigationSplitView {
-            List(TopLevelDestination.allCases, selection: $router.sidebarSelection) { tab in
-                Label(LocalizedStringKey(tab.labelKey), systemImage: tab.systemImage)
-                    .tag(tab)
-                    .accessibilityIdentifier("sidebar.\(tab.route)")
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(TopLevelDestination.allCases) { tab in
+                        AppSidebarRow(destination: tab, isSelected: router.selectedTab == tab) {
+                            router.navigateTopLevel(tab)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
             }
+            .background(Pearl.paper)
             .navigationTitle(Text("app_name"))
+            .navigationBarTitleDisplayMode(.inline)
         } detail: {
             TabStack(tab: router.selectedTab)
                 .id(router.selectedTab)
@@ -71,6 +92,7 @@ struct TabStack: View {
         @Bindable var router = router
         NavigationStack(path: $router[path: tab]) {
             RouteView(route: tab.root)
+                .toolbar(.hidden, for: .tabBar)
                 .toolbar {
                     if tab.showsScanShortcut {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -80,6 +102,7 @@ struct TabStack: View {
                 }
                 .navigationDestination(for: AppRoute.self) { route in
                     RouteView(route: route)
+                        .toolbar(.hidden, for: .tabBar)
                 }
         }
     }
