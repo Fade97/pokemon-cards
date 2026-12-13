@@ -22,6 +22,29 @@
         }
       }
     },
+    "card_owned_copies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld copy in your collection"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld copies in your collection"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "collections_all_cards": {
       "extractionState": "manual",
       "localizations": {
@@ -29,6 +52,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "All cards"
+          }
+        }
+      }
+    },
+    "collections_and": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "and"
           }
         }
       }
@@ -402,6 +436,17 @@
         }
       }
     },
+    "packs_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
     "review_find_title": {
       "extractionState": "manual",
       "localizations": {
@@ -409,6 +454,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find the card"
+          }
+        }
+      }
+    },
+    "review_set_language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
           }
         }
       }
@@ -431,6 +487,295 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan cards"
+          }
+        }
+      }
+    },
+    "search_choose_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose languages"
+          }
+        }
+      }
+    },
+    "search_clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear search"
+          }
+        }
+      }
+    },
+    "search_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld card"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card list on this device could not be read."
+          }
+        }
+      }
+    },
+    "search_field": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name, set or number"
+          }
+        }
+      }
+    },
+    "search_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a card name, a set, a set code or a collector number:"
+          }
+        }
+      }
+    },
+    "search_hint_examples_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pikachu"
+          }
+        }
+      }
+    },
+    "search_hint_examples_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Surging Sparks"
+          }
+        }
+      }
+    },
+    "search_hint_examples_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30C"
+          }
+        }
+      }
+    },
+    "search_hint_examples_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "025/165"
+          }
+        }
+      }
+    },
+    "search_hint_narrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a number to narrow it down:"
+          }
+        }
+      }
+    },
+    "search_hint_narrow_examples_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pikachu 25"
+          }
+        }
+      }
+    },
+    "search_hint_narrow_examples_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30C 25"
+          }
+        }
+      }
+    },
+    "search_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching…"
+          }
+        }
+      }
+    },
+    "search_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Showing the first %lld card"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Showing the first %lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search_no_languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No card languages are installed yet. Download one to search its cards."
+          }
+        }
+      }
+    },
+    "search_none_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the spelling, or search for the collector number alone, such as 25."
+          }
+        }
+      }
+    },
+    "search_none_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the card instead"
+          }
+        }
+      }
+    },
+    "search_none_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cards found"
+          }
+        }
+      }
+    },
+    "search_scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searches the %1$@ cards on this device."
+          }
+        }
+      }
+    },
+    "search_scope_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Searches the cards of %lld language on this device."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Searches the cards of %lld languages on this device."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "search_show_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more cards"
+          }
+        }
+      }
+    },
+    "search_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a card"
           }
         }
       }
