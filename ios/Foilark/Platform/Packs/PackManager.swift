@@ -4,27 +4,55 @@ import FoilarkCore
 import Observation
 import os
 
-/// One at a time, in order: the sync lock (Android's `Mutex`) for the main actor.
+/// One at a time, in order: the sync lock (Android's `Mutex`) for the main actor. A waiter that is cancelled leaves
+/// the queue with `CancellationError` (review d5a), and one granted after its cancellation skips its body.
 @MainActor
 final class SyncLock {
     private var locked = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var nextTicket: UInt64 = 0
+    private var waiters: [(ticket: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
 
     func withLock<T>(_ body: @MainActor () async throws -> T) async throws -> T {
-        if locked {
-            await withCheckedContinuation { waiters.append($0) }
-        } else {
-            locked = true
-        }
-        defer {
-            if waiters.isEmpty {
-                locked = false
-            } else {
-                // The lock stays taken and passes to the next waiter.
-                waiters.removeFirst().resume()
-            }
-        }
+        try await acquire()
+        defer { release() }
+        try Task.checkCancellation()
         return try await body()
+    }
+
+    private func acquire() async throws {
+        try Task.checkCancellation()
+        if !locked {
+            locked = true
+            return
+        }
+        nextTicket &+= 1
+        let ticket = nextTicket
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    waiters.append((ticket, continuation))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancelWaiter(ticket) }
+        }
+    }
+
+    private func cancelWaiter(_ ticket: UInt64) {
+        // Already granted: the holder checks for cancellation itself.
+        guard let index = waiters.firstIndex(where: { $0.ticket == ticket }) else { return }
+        waiters.remove(at: index).continuation.resume(throwing: CancellationError())
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            locked = false
+        } else {
+            // The lock stays taken and passes to the next waiter.
+            waiters.removeFirst().continuation.resume()
+        }
     }
 }
 

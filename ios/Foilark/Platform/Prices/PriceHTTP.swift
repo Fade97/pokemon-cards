@@ -63,17 +63,20 @@ enum PriceHTTP {
         }
     }
 
-    /// Waits out a 429 as the backend asks, up to `maxAttempts` tries (the repositories' `fetchWithRetry`).
+    /// Waits out a 429 as the backend asks, up to `maxAttempts` tries (the repositories' `fetchWithRetry`). A cancelled
+    /// task stops here with `CancellationError` instead of sleeping through or trying again (review d5a).
     static func withRetry<T>(
         maxAttempts: Int = 3, sleep: @Sendable (_ milliseconds: Int64) async -> Void, _ attempt: () async throws -> T
     ) async throws -> T {
         for _ in 0..<(maxAttempts - 1) {
+            try Task.checkCancellation()
             do {
                 return try await attempt()
             } catch PriceAPIError.rateLimited(let seconds) {
                 await sleep(min(max(seconds, 1), 300) * 1000)
             }
         }
+        try Task.checkCancellation()
         return try await attempt()
     }
 
