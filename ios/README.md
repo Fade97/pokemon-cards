@@ -111,7 +111,8 @@ Foilark/                    App target (SwiftUI)
   Resources/                Assets.xcassets (AppIcon from design/logo), PrivacyInfo.xcprivacy, later Localizable
 Packages/
   FoilarkCore/              pure Swift, Foundation only, builds and tests on Linux
-  FoilarkVision/            (later) LiteRT, OpenCV, Vision OCR; iOS/macOS only
+  FoilarkVision/            LiteRT 2.4.1 embedder (CPU + Metal), later corner model + Vision OCR; iOS only, CI job `vision`
+  FoilarkCV/                OpenCV 5.1.0 (slim static xcframework): card quad detection, rectify, cubic resize; workflow ios-cv.yml
 FoilarkTests/               simulator unit tests, later parity tests and golden fixtures
 FoilarkUITests/             UI tests, later the screenshot flow
 scripts/asc/                App Store Connect API helpers (bundle id, cert, profile, TestFlight)
