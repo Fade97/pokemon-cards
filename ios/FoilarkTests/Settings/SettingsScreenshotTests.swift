@@ -13,7 +13,7 @@ final class SettingsScreenshotTests: XCTestCase {
 
     private func makeModel(
         pro: Bool = false, contributing: Bool = false, packsOnMobileData: Bool = false, ownPhotos: Bool = false,
-        priceSource: PriceSourcePreference = .auto, region: PriceSource = .cardmarket
+        priceSource: Foilark.PriceSourcePreference = .auto, region: PriceSource = .cardmarket
     ) -> SettingsViewModel {
         let settings = AppSettingsStore(defaults: freshDefaults())
         settings.debugPro = pro
