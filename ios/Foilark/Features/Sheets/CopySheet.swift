@@ -257,7 +257,8 @@ struct CopySheet: View {
             text: Binding(get: { model.draft.grade ?? "" }, set: { model.setGrade($0) }),
             keyboard: .decimalPad
         )
-        .frame(width: 140)
+        // A fixed width up to the large sizes; the field takes the line when the text is too big for 140 pt.
+        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 140, alignment: .leading)
         .padding(.top, Spacing.xs)
     }
 

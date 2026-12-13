@@ -196,6 +196,7 @@ private struct SetDetailGrid: View {
                 selected: state.selectedLanguages,
                 onToggle: { model.toggleLanguage($0) }
             )
+            .escapeDismisses()
         }
     }
 
@@ -234,13 +235,19 @@ private struct SetDetailSlotGrid<Cell: View>: View {
         self.cell = cell
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
+
+    /// At the accessibility sizes the slots grow with the text (to at most 2.2×), so a number stays as large as it can
+    /// without the grid turning into one column; at the other sizes it is the fixed width of Compose's adaptive cells.
     private var minimumWidth: CGFloat {
-        switch (compact, regular) {
+        let base: CGFloat = switch (compact, regular) {
         case (true, false): 56
         case (true, true): 72
         case (false, false): 76
         case (false, true): 104
         }
+        return typeSize.isAccessibilitySize ? base * min(max(textScale, 1), 2.2) : base
     }
 
     private var horizontalSpacing: CGFloat { compact ? Spacing.xs : Spacing.sm }

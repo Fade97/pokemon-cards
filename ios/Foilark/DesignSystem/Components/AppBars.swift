@@ -106,6 +106,7 @@ struct LumifoilTopAppBar<Title: View, Navigation: View, Actions: View>: View {
 struct AppBarTitle: View {
     private let text: String
     @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The smallest a bar title shrinks to, in points so a large text setting cannot undo it.
     private static let minimumSize: CGFloat = 16
 
@@ -117,10 +118,12 @@ struct AppBarTitle: View {
         Text(text)
             .pearlText(.titleLarge)
             .foregroundStyle(Pearl.onSurface)
-            .lineLimit(1)
+            // One line; at the accessibility sizes the title wraps (the bar grows) rather than shrink to nothing or end
+            // in an ellipsis.
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .truncationMode(.tail)
             // Never above the full size: the factor is at most 1.
-            .minimumScaleFactor(min(1, Self.minimumSize / size))
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : min(1, Self.minimumSize / size))
             .accessibilityAddTraits(.isHeader)
     }
 }

@@ -360,6 +360,7 @@ struct LanguagesSectionContent: View {
                 onAdd(picked)
                 adding = false
             }
+            .escapeDismisses()
         }
         .alert(
             removing.map { String(format: String(localized: "packs_remove_title"), PackLanguageNames.languageName($0)) } ?? "",
@@ -381,11 +382,17 @@ private struct InstalledLanguageRow: View {
     let onRemove: () -> Void
     let onRepair: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let failed = LanguageLabels.isFailed(row)
         let name = PackLanguageNames.languageName(row.code)
+        // The action under the name at the accessibility sizes: beside it, "Remove" broke to "Remov / e".
+        let line = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
+            line {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name)
                         .pearlText(.titleSmall)
@@ -405,7 +412,7 @@ private struct InstalledLanguageRow: View {
                     muted: true,
                     action: onRemove
                 )
-                .offset(x: TextActionInset)
+                .offset(x: typeSize.isAccessibilitySize ? 0 : TextActionInset)
             }
             if case let .downloading(done, total) = row.progress {
                 LanguageProgressBar(fraction: LanguageLabels.fraction(done: done, total: total))

@@ -156,6 +156,8 @@ private struct ReviewItemForm: View {
     let onCompare: () -> Void
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var firstChoiceFocused: Bool
 
     private static let choicesID = "review-choices"
@@ -171,7 +173,7 @@ private struct ReviewItemForm: View {
             ScrollViewReader { proxy in
                 PearlScrollView { form }
                     .onChange(of: editRequest) {
-                        withAnimation { proxy.scrollTo(Self.choicesID, anchor: .top) }
+                        withPearlAnimation(reduced: reduceMotion) { proxy.scrollTo(Self.choicesID, anchor: .top) }
                         firstChoiceFocused = true
                     }
             }
@@ -202,7 +204,11 @@ private struct ReviewItemForm: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .top, spacing: Spacing.lg) {
+        // At the accessibility sizes the scan sits above the card's texts: beside them they wrapped to a few letters.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.md))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.lg))
+        return layout {
             // Tap to see the scan large, next to the card Confirm would add (#161). The expand mark says the scan
             // opens the side-by-side comparison, not only to VoiceOver (#221).
             Button(action: onCompare) {
@@ -227,7 +233,7 @@ private struct ReviewItemForm: View {
                     Text(chosen.card.name)
                         .pearlText(.titleMedium)
                         .foregroundStyle(Pearl.onSurface)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     Text(ReviewLabels.setAndLanguage(set: chosen.set.name, language: chosen.card.language))
                         .pearlText(.bodySmall)
                         .foregroundStyle(Pearl.onSurfaceVariant)
@@ -418,6 +424,8 @@ private struct ReviewCandidateRow: View {
     let enabled: Bool
     let onSelect: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var spoken: String {
         [
             collectorNumberDescription(candidate.card.localId, candidate.set.printedTotal),
@@ -452,7 +460,7 @@ private struct ReviewCandidateRow: View {
                     Text(candidate.card.name)
                         .pearlText(.titleSmall)
                         .foregroundStyle(Pearl.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     ReviewSetAndLanguageLine(
                         setName: candidate.set.name,
                         language: SearchLabels.languageName(candidate.card.language),
@@ -666,7 +674,7 @@ private struct ReviewQuantityRow: View {
             Text(String(quantity))
                 .pearlText(.titleLarge)
                 .foregroundStyle(Pearl.onSurface)
-                .frame(width: 56)
+                .frame(minWidth: 56)
                 .multilineTextAlignment(.center)
                 .accessibilityLabel(String(localized: "review_quantity"))
                 .accessibilityValue(String(quantity))

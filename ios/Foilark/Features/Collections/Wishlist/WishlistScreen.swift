@@ -103,10 +103,11 @@ enum WishlistParts {
                         }
                         .frame(minHeight: 56)
                         .contentShape(Rectangle())
+                        // In the label: outside the button its focus is not visible to the ring.
+                        .focusRing(RoundedRectangle.pearl(PearlShapes.small), gap: -2)
                     }
                     .buttonStyle(PearlPlainButtonStyle())
                     .focusEffectDisabled()
-                    .focusRing(RoundedRectangle.pearl(PearlShapes.small), gap: -2)
                     .accessibilityHint(PriceLabels.string("collections_open_card"))
                     TextAction(
                         PriceLabels.string("wishlist_remove_short"),

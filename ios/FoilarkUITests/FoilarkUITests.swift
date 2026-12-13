@@ -59,7 +59,8 @@ class FoilarkUIFlowCase: XCTestCase {
         _ = app.staticTexts["Charizard ex"].waitForExistence(timeout: 10)
         shot("01-scan")
 
-        if tap(review) {
+        // At the accessibility sizes the tray scrolls under the camera: bring the button up first.
+        if tap(scrollTo(review)) {
             XCTAssertTrue(app.staticTexts["Review"].firstMatch.waitForExistence(timeout: 10), "the review screen")
             pause(1.5)
             shot("02-review")

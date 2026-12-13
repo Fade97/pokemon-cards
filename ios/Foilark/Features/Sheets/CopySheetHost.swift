@@ -27,6 +27,7 @@ struct CopySheetHost: ViewModifier {
             })
             .sheet(item: Bindable(model).presented) { presented in
                 CopySheet(request: presented.request) { model.presented = nil }
+                    .escapeDismisses()
             }
     }
 }

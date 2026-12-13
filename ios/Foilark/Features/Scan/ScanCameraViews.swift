@@ -150,7 +150,7 @@ struct ScanLiveStatus: View {
         }
         .padding(.horizontal, Spacing.md)
         .padding(.vertical, Spacing.xs + Spacing.xxs)
-        .background(PearlCamera.scrim, in: Capsule())
+        .cameraScrim(in: Capsule())
         .overlay(Capsule().strokeBorder(PearlCamera.faint, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
@@ -174,7 +174,7 @@ struct ScanHintPill: View {
         .padding(.vertical, Spacing.sm)
         .frame(maxWidth: hintMaxWidth)
         .fixedSize(horizontal: false, vertical: true)
-        .background(PearlCamera.scrim, in: shape)
+        .cameraScrim(in: shape)
         .overlay(shape.strokeBorder(PearlCamera.faint, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
@@ -197,7 +197,7 @@ struct ScanCameraButton: View {
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.sm)
             .frame(minHeight: Spacing.touchTarget)
-            .background(PearlCamera.scrim, in: Capsule())
+            .cameraScrim(in: Capsule())
             .overlay(Capsule().strokeBorder(PearlCamera.faint, lineWidth: 1))
             .contentShape(Capsule())
             .focusRing(Capsule())
@@ -272,7 +272,7 @@ struct ScanCameraReading: View {
         .padding(.horizontal, Spacing.lg)
         .padding(.vertical, Spacing.sm)
         .frame(maxWidth: hintMaxWidth)
-        .background(PearlCamera.scrim, in: shape)
+        .cameraScrim(in: shape)
         .overlay(shape.strokeBorder(PearlCamera.faint, lineWidth: 1))
         .accessibilityElement(children: .combine)
         let text: String = {

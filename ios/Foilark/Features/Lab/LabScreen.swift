@@ -192,7 +192,7 @@ private struct LabCameraBox: View {
                 .foregroundStyle(PearlCamera.content)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(PearlCamera.scrim, in: RoundedRectangle.pearl(PearlShapes.small))
+                .cameraScrim(in: RoundedRectangle.pearl(PearlShapes.small))
         }
     }
 

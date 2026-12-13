@@ -56,6 +56,7 @@ struct PriceAlertsBlock: View {
                     draft = nil
                 }
             )
+            .escapeDismisses()
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }

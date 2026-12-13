@@ -298,15 +298,24 @@ private struct CardDetailHeader: View {
     let listSpace: String
     let onNameGone: (Bool) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// The hero never gets wider than this (tablets) …
     static let heroMaxWidth: CGFloat = 400
     /// … and the art and its text get at least this much height on a very short window, so the art never vanishes.
     static let heroBlockMin: CGFloat = 320
+    /// The art's least height at the accessibility sizes, where the text takes the rest of the screen.
+    static let heroMinImageHeight: CGFloat = 240
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The text takes what it needs as laid out (a name may wrap), the art the rest of the visible height (#218).
-            HeroLayout(maxHeight: max(viewport, Self.heroBlockMin), maxImageWidth: Self.heroMaxWidth, inset: Spacing.gutter, top: Spacing.sm) {
+            // At the accessibility sizes the text alone is taller than the screen: the art keeps a height of its own
+            // there, and the page scrolls, instead of the art shrinking to nothing.
+            HeroLayout(
+                maxHeight: max(viewport, Self.heroBlockMin), maxImageWidth: Self.heroMaxWidth, inset: Spacing.gutter, top: Spacing.sm,
+                minImageHeight: typeSize.isAccessibilitySize ? Self.heroMinImageHeight : 0
+            ) {
                 hero
                 identity
             }
@@ -337,10 +346,11 @@ private struct CardDetailHeader: View {
                     // A quiet mark that the art opens larger (#221); the tap goes to the art under it.
                     .overlay(alignment: .bottomTrailing) { ExpandMark().padding(Spacing.sm) }
                     .contentShape(shape)
+                    // In the label: outside the button its focus is not visible to the ring.
+                    .focusRing(shape)
             }
             .buttonStyle(PearlPlainButtonStyle())
             .focusEffectDisabled()
-            .focusRing(shape)
             .accessibilityLabel(heroDescription)
             .accessibilityHint(openLabel)
             .accessibilityIdentifier("card.image")
@@ -399,10 +409,11 @@ private struct HeroLayout: Layout {
     let maxImageWidth: CGFloat
     let inset: CGFloat
     let top: CGFloat
+    var minImageHeight: CGFloat = 0
 
     private func measure(width: CGFloat, subviews: Subviews) -> (image: CGSize, text: CGSize) {
         let text = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
-        let imageHeight = max(maxHeight - text.height - top, 0)
+        let imageHeight = max(maxHeight - text.height - top, minImageHeight, 0)
         let imageWidth = max(min(maxImageWidth, width - 2 * inset, imageHeight * cardAspect), 0)
         return (CGSize(width: imageWidth, height: imageWidth / cardAspect), text)
     }
@@ -552,10 +563,11 @@ struct CopyRow: View {
             }
             .padding(.horizontal, Spacing.gutter)
             .contentShape(Rectangle())
+            // In the label: outside the button its focus is not visible to the ring.
+            .focusRing(RoundedRectangle.pearl(PearlShapes.small), gap: -2)
         }
         .buttonStyle(PearlPlainButtonStyle())
         .focusEffectDisabled()
-        .focusRing(RoundedRectangle.pearl(PearlShapes.small), gap: -2)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredWidth = $0 }
     }
 

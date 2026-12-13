@@ -28,6 +28,7 @@ struct SetShareHost: ViewModifier {
             })
             .sheet(item: Bindable(model).shown) { shown in
                 SetShareSheet(setId: shown.setId, languages: shown.languages) { model.shown = nil }
+                    .escapeDismisses()
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(Pearl.background)

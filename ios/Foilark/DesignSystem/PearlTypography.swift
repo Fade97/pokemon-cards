@@ -118,14 +118,18 @@ struct PearlTextStyle: Sendable {
         PearlTextStyle(size: size, lineHeight: lineHeight, weight: weight, tracking: tracking, scale: scale, tabular: tabular)
     }
 
-    /// The font at an already scaled `size`.
-    func uiFont(scaledSize: CGFloat) -> UIFont {
-        PearlFonts.uiFont(size: scaledSize, weight: weight, tabular: tabular)
+    /// The font at an already scaled `size`. `bold` is the system's Bold Text setting (`legibilityWeight`): one step
+    /// heavier on the wght axis, never past the font's 900.
+    func uiFont(scaledSize: CGFloat, bold: Bool = false) -> UIFont {
+        PearlFonts.uiFont(size: scaledSize, weight: bold ? min(900, weight + Self.boldTextStep) : weight, tabular: tabular)
     }
 
-    func font(scaledSize: CGFloat) -> Font {
-        Font(uiFont(scaledSize: scaledSize) as CTFont)
+    func font(scaledSize: CGFloat, bold: Bool = false) -> Font {
+        Font(uiFont(scaledSize: scaledSize, bold: bold) as CTFont)
     }
+
+    /// What Bold Text adds to a weight (iOS makes system text about one step heavier).
+    static let boldTextStep: CGFloat = 150
 }
 
 /// Pearl type scale (ADR 0014), from `PearlTypography` in `Type.kt`. Sizes are points and follow Dynamic Type. The
@@ -180,6 +184,7 @@ struct PearlTextModifier: ViewModifier {
     private let style: PearlTextStyle
     @ScaledMetric private var size: CGFloat
     @ScaledMetric private var lineHeight: CGFloat
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     init(_ style: PearlTextStyle) {
         self.style = style
@@ -188,7 +193,7 @@ struct PearlTextModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let uiFont = style.uiFont(scaledSize: size)
+        let uiFont = style.uiFont(scaledSize: size, bold: legibilityWeight == .bold)
         let extra = lineHeight - uiFont.lineHeight
         content
             .font(Font(uiFont as CTFont))
