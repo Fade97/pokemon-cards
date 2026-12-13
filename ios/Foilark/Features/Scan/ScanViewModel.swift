@@ -118,28 +118,28 @@ final class ScanViewModel {
             try? await milestones.seed()
         }
         observeTarget()
-        await withTaskGroup(of: Void.self) { group in
-            if let queue = services.reviewQueue {
-                group.addTask { @MainActor [weak self] in
-                    for await count in queue.observeCount() { self?.reviewCount = count }
-                }
-            }
-            if let store = services.collections {
-                group.addTask { @MainActor [weak self] in
-                    for await list in store.observeCustomCollections() {
-                        self?.collections = list.filter { $0.kind == .custom }
-                    }
-                }
-            }
-            if let scans = services.scans, !settings.firstGoalDone {
-                group.addTask { @MainActor [weak self] in
-                    for await cards in scans.observeCardCount() {
-                        guard let self, await self.updateFirstGoal(cards: cards) else { break }
-                    }
-                }
-            }
-        }
+        async let reviews: Void = observeReviewCount()
+        async let custom: Void = observeCollections()
+        async let goal: Void = observeFirstGoal()
+        _ = await (reviews, custom, goal)
         targetTask?.cancel()
+    }
+
+    private func observeReviewCount() async {
+        guard let queue = services.reviewQueue else { return }
+        for await count in queue.observeCount() { reviewCount = count }
+    }
+
+    private func observeCollections() async {
+        guard let store = services.collections else { return }
+        for await list in store.observeCustomCollections() { collections = list.filter { $0.kind == .custom } }
+    }
+
+    private func observeFirstGoal() async {
+        guard let scans = services.scans, !settings.firstGoalDone else { return }
+        for await cards in scans.observeCardCount() {
+            guard await updateFirstGoal(cards: cards) else { break }
+        }
     }
 
     /// Loads recognition over the installed packs (again when they change). Without a GPU every frame costs several
