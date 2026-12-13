@@ -36,20 +36,16 @@ const members = await all(`/v1/betaGroups/${group.id}/betaTesters?limit=200`);
 if (members.data.some((t) => t.attributes.email?.toLowerCase() === email.toLowerCase())) {
   console.log('account holder is already a tester in the group');
 } else {
-  const existing = (await all(`/v1/betaTesters?${q({ 'filter[email]': email })}`)).data[0];
-  if (existing) {
-    await api('POST', `/v1/betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: existing.id }] });
-    console.log(`account holder (tester ${existing.id}) added to the group`);
-  } else {
-    const t = (
-      await api('POST', '/v1/betaTesters', {
-        data: {
-          type: 'betaTesters',
-          attributes: { email, firstName, lastName },
-          relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } },
-        },
-      })
-    ).data;
-    console.log(`account holder added as tester ${t.id}`);
-  }
+  // POST /v1/betaTesters with the group relation also links an existing tester (e.g. from another app). Adding the
+  // existing tester through /relationships/betaTesters answers 409 "Tester(s) cannot be assigned" (2026-12-13).
+  const t = (
+    await api('POST', '/v1/betaTesters', {
+      data: {
+        type: 'betaTesters',
+        attributes: { email, firstName, lastName },
+        relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } },
+      },
+    })
+  ).data;
+  console.log(`account holder added as tester ${t.id}`);
 }
