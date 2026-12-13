@@ -374,7 +374,9 @@ private struct ScanLive<Preview: View>: View {
     private func cameraArea(readings: Bool) -> some View {
         let viewfinder = model.viewfinder
         return ZStack {
+            // The picture itself says nothing a screen reader could use; the status, the reading and the tray do.
             preview()
+                .accessibilityHidden(true)
             if viewfinder.frameWidth > 0 {
                 ScanFrameOverlay(
                     frameWidth: viewfinder.frameWidth,

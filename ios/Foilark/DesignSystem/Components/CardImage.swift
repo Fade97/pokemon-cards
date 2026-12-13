@@ -27,6 +27,8 @@ struct CardPlaceholder: View {
                     .foregroundStyle(Pearl.onSurfaceVariant)
                     .multilineTextAlignment(.center)
                     .lineLimit(1)
+                    // A number that grows with the text shrinks to the card instead of being cut ("025" at AX5).
+                    .minimumScaleFactor(0.3)
                     .padding(2)
             }
         }

@@ -25,20 +25,25 @@ struct ReviewScreen: View {
     private static let currentItem = Int64.min
     /// The footer's "Edit copy" scrolls the form to the choices and moves focus to the first one (#218, #250).
     @State private var editRequest = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = model.state
-        ZStack {
-            DetailScaffold(
-                title: String(localized: "review_title"),
-                onBack: onBack,
-                backDescription: String(localized: "review_back"),
-                actions: { counter(state) },
-                bottomBar: { bottomBar(state) },
-                content: { content(state) }
-            )
-            if let item = state.current, comparingItem == item.id || comparingItem == Self.currentItem {
-                ReviewCompareDialog(item: item, chosen: chosen(in: item, draft: state.draft)) { comparingItem = nil }
+        GeometryReader { proxy in
+            ZStack {
+                DetailScaffold(
+                    title: String(localized: "review_title"),
+                    onBack: onBack,
+                    backDescription: String(localized: "review_back"),
+                    actions: { counter(state) },
+                    // At the accessibility sizes the footer takes at most 45 % of the screen and scrolls inside that, so
+                    // the form above it keeps room.
+                    bottomBar: { bottomBar(state, maxHeight: typeSize.isAccessibilitySize ? proxy.size.height * 0.45 : nil) },
+                    content: { content(state) }
+                )
+                if let item = state.current, comparingItem == item.id || comparingItem == Self.currentItem {
+                    ReviewCompareDialog(item: item, chosen: chosen(in: item, draft: state.draft)) { comparingItem = nil }
+                }
             }
         }
     }
@@ -77,12 +82,12 @@ struct ReviewScreen: View {
     // MARK: Footer
 
     @ViewBuilder
-    private func bottomBar(_ state: ReviewUiState) -> some View {
+    private func bottomBar(_ state: ReviewUiState, maxHeight: CGFloat?) -> some View {
         let item = state.current
         if item != nil || model.undo != nil {
             VStack(spacing: 0) {
                 Rectangle().fill(Pearl.outlineVariant).frame(height: 1)
-                VStack(spacing: 0) {
+                let footer = VStack(spacing: 0) {
                     if let undo = model.undo { ReviewUndoBar(undo: undo, onUndo: { model.undoConfirm() }) }
                     if let item {
                         ReviewFooter(
@@ -102,6 +107,15 @@ struct ReviewScreen: View {
                 }
                 .frame(maxWidth: reviewColumnWidth)
                 .frame(maxWidth: .infinity)
+                if let maxHeight {
+                    ViewThatFits(in: .vertical) {
+                        footer
+                        ScrollView { footer }
+                    }
+                    .frame(maxHeight: maxHeight)
+                } else {
+                    footer
+                }
             }
             .background(Pearl.surfaceContainerLow)
         }
@@ -723,11 +737,21 @@ private struct ReviewFooter: View {
     let onSkip: () -> Void
     let onConfirm: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let enabled = !saving
+        // At the accessibility sizes the summary, "Edit copy" and the two buttons go under each other, whole.
+        let stacked = typeSize.isAccessibilitySize
+        let summaryLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        let buttons = stacked
+            ? AnyLayout(VStackLayout(spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: Spacing.md))
         // Little top padding: the button's 48 pt touch height already spaces the summary line (#218).
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            HStack {
+            summaryLayout {
                 Text(ReviewLabels.confirmSummary(draft: draft, card: card) ?? String(localized: "review_pick_variant"))
                     .pearlText(.bodySmall)
                     .foregroundStyle(draft.variantMissing ? Pearl.tertiary : Pearl.onSurfaceVariant)
@@ -739,7 +763,7 @@ private struct ReviewFooter: View {
                     accessibilityLabel: String(localized: "review_change_description"),
                     action: onChange
                 )
-                .offset(x: TextActionInset)
+                .offset(x: stacked ? 0 : TextActionInset)
             }
             // The scan target chosen on the Scan screen (#139); only said when it is more than All Cards.
             if let target {
@@ -748,7 +772,7 @@ private struct ReviewFooter: View {
                     .foregroundStyle(Pearl.onSurfaceVariant)
             }
             if saveFailed { StatusNotice(String(localized: "review_confirm_failed"), tone: .error) }
-            HStack(spacing: Spacing.md) {
+            buttons {
                 SecondaryButton(String(localized: "review_skip"), enabled: enabled, fillWidth: true, action: onSkip)
                 PrimaryButton(
                     ReviewLabels.text(saving ? "review_confirm_saving" : "review_confirm"),

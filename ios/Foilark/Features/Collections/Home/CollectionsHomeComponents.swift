@@ -140,21 +140,25 @@ extension CollectionsHome {
         var body: some View {
             let priced = (value?.amountMinor ?? 0) > 0
             VStack(alignment: .leading, spacing: 0) {
-                if let label {
-                    Text(label).pearlText(.bodySmall).foregroundStyle(Pearl.onSurfaceVariant)
-                }
-                Group {
-                    if let value, priced {
-                        Text(verbatim: Money.format(value.amountMinor, currency: value.currency))
-                            .pearlText(.displayMedium)
-                            .foregroundStyle(Pearl.onSurface)
-                    } else {
-                        Text(CollectionsHome.text("collections_no_prices"))
-                            .pearlText(.headlineSmall)
-                            .foregroundStyle(Pearl.onSurfaceVariant)
+                // The market's name and the amount are one thing to VoiceOver: "Cardmarket trend, €152.50", not a bare amount.
+                VStack(alignment: .leading, spacing: 0) {
+                    if let label {
+                        Text(label).pearlText(.bodySmall).foregroundStyle(Pearl.onSurfaceVariant)
                     }
+                    Group {
+                        if let value, priced {
+                            Text(verbatim: Money.format(value.amountMinor, currency: value.currency))
+                                .pearlText(.displayMedium)
+                                .foregroundStyle(Pearl.onSurface)
+                        } else {
+                            Text(CollectionsHome.text("collections_no_prices"))
+                                .pearlText(.headlineSmall)
+                                .foregroundStyle(Pearl.onSurfaceVariant)
+                        }
+                    }
+                    .padding(.top, Spacing.xs)
                 }
-                .padding(.top, Spacing.xs)
+                .accessibilityElement(children: .combine)
                 let details = CollectionsHome.valueDetails(value: value, priceDate: priceDate)
                 if !details.isEmpty {
                     // One line while it fits, else each part on its own line: never a lone "·" at a line end.

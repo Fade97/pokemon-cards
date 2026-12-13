@@ -60,6 +60,7 @@ struct PriceHistoryBlock: View {
 struct PriceChart: View {
     let data: PriceChartData
     @State private var selectedDate: Date?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(data: PriceChartData) {
         self.data = data
@@ -81,9 +82,12 @@ struct PriceChart: View {
                 }
                 .frame(height: Self.height)
             }
-            HStack(spacing: 0) {
+            // The two dates go under each other at the accessibility sizes: side by side, both were cut to "Sep 14,…".
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: 0))) {
                 label(PriceLabels.date(data.first.day))
-                Spacer(minLength: Spacing.sm)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.sm) }
                 label(PriceLabels.date(data.last.day))
             }
             .padding(.top, Spacing.xxs)
@@ -146,7 +150,7 @@ struct PriceChart: View {
         Text(text)
             .pearlText(.bodySmall)
             .foregroundStyle(Pearl.onSurfaceVariant)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
     }
 }
 

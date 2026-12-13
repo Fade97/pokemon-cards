@@ -70,19 +70,21 @@ class FoilarkUIFlowCase: XCTestCase {
         // Collections → set → card → viewer → copy sheet.
         openTab("Collections", route: "collections")
         let set = element("collections.set.sv03.5")
-        XCTAssertTrue(set.waitForExistence(timeout: 15), "the 151 set on Collections")
         pause(1.5)
         shot("03-collections")
 
+        // The list is lazy: at the accessibility sizes the set is not there until the page is scrolled to it.
         _ = scrollTo(set)
+        XCTAssertTrue(set.waitForExistence(timeout: 15), "the 151 set on Collections")
         pause(1)
         shot("03b-collections-sets")
         if tap(set) {
             let slot = element("set.slot.006")
+            _ = scrollTo(slot)
             XCTAssertTrue(slot.waitForExistence(timeout: 10), "slot 006 of 151")
             pause(1)
             shot("04-set")
-            if tap(scrollTo(slot)) {
+            if tap(slot) {
                 let image = element("card.image")
                 XCTAssertTrue(image.waitForExistence(timeout: 10), "the card detail")
                 pause(2)
@@ -185,7 +187,15 @@ class FoilarkUIFlowCase: XCTestCase {
         if element.isHittable {
             element.tap()
         } else {
-            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // The middle of what is visible between the bars: at the accessibility sizes a set or a row is taller than
+            // the screen, and its own middle is under the tab bar, where a tap would switch tabs.
+            let window = app.windows.firstMatch.frame
+            let visible = element.frame.intersection(CGRect(x: window.minX, y: window.minY + 150, width: window.width, height: max(window.height - 330, 1)))
+            if visible.isNull || visible.isEmpty {
+                element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            } else {
+                app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: visible.midX, dy: visible.midY)).tap()
+            }
         }
         return true
     }
@@ -194,7 +204,7 @@ class FoilarkUIFlowCase: XCTestCase {
     @MainActor
     func scrollTo(_ element: XCUIElement) -> XCUIElement {
         var tries = 0
-        while tries < 8, !isOnScreen(element) {
+        while tries < 14, !isOnScreen(element) {
             app.swipeUp()
             tries += 1
         }
@@ -303,10 +313,20 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
         let reason: String
     }
 
-    /// Whether an issue that is not excluded fails the test.
-    private static let strict = false
+    /// The audit types whose issues not excluded fail the test: missing or unreadable names, wrong traits, controls the
+    /// audit cannot find, and hit regions. Contrast, clipped text and Dynamic Type are logged and attached (the findings
+    /// are in `audit-*-summary.txt`) but do not fail: the audit measures contrast against whatever is drawn behind
+    /// (camera picture, card art, the translucent scan scrim) and reports text of the tab bar and the iPad sidebar that
+    /// those owners shrink or cut on purpose; every Pearl pair is held at 4.5:1 or better by `DesignSystemTests` (`PearlContrast`), and
+    /// clipping is judged on the `…-ax5-…` screenshots (docs/ios/ACCESSIBILITY.md, "Audit").
+    private static let failing: [XCUIAccessibilityAuditType] = [.sufficientElementDescription, .hitRegion, .trait, .elementDetection]
 
-    private static let exclusions: [Exclusion] = []
+    private static let exclusions: [Exclusion] = [
+        Exclusion(
+            screens: [], type: .sufficientElementDescription, needle: "Label not human-readable",
+            reason: "a bare currency amount; VoiceOver reads it together with the market's name that precedes it"
+        ),
+    ]
 
     private var findings: [String] = []
 
@@ -347,7 +367,8 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
                     return true
                 }
                 lines.append(line)
-                return !Self.strict
+                // Informational types are logged; the others fail the test.
+                return !Self.failing.contains(issue.auditType)
             }
         } catch {
             lines.append("audit threw: \(error)")
