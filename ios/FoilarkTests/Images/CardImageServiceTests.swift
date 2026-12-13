@@ -136,6 +136,42 @@ final class CardImageServiceTests: XCTestCase {
         XCTAssertNil(cached)
     }
 
+    // Review d5a: a backup's `imageUrl` can name any address; only the TCGdex CDN is fetched, redirects included.
+    func testOnlyTheCatalogImageOriginIsFetched() async {
+        ScriptedURLProtocol.install { _ in .status(200) }
+        let (service, _) = makeService()
+        for foreign in [
+            "https://evil.example/x.webp", "http://assets.tcgdex.net/en/x.webp", "https://assets.tcgdex.net.evil.example/x.webp",
+            "https://user:pw@assets.tcgdex.net/x.webp", "https://192.168.1.1/x.webp",
+        ] {
+            do {
+                _ = try await service.cardImage(url: foreign)
+                XCTFail("\(foreign) must not be fetched")
+            } catch {
+                XCTAssertEqual(error as? CardImageError, .invalidURL(foreign))
+            }
+        }
+        XCTAssertTrue(ScriptedURLProtocol.requests.isEmpty)
+        XCTAssertTrue(CardImageOrigin.allows(URL(string: url)))
+        XCTAssertTrue(CardImageOrigin.allows(URL(string: "https://ASSETS.tcgdex.net/en/x.webp")))
+    }
+
+    func testARedirectOffTheCdnIsNotFollowed() {
+        let guardDelegate = CardImageRedirectGuard()
+        let task = URLSession.shared.dataTask(with: URL(string: url)!)
+        let response = HTTPURLResponse(url: URL(string: url)!, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: nil)!
+        final class Box: @unchecked Sendable { var request: URLRequest? }
+        func follow(_ target: String) -> URLRequest? {
+            let followed = Box()
+            guardDelegate.urlSession(
+                .shared, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: target)!)
+            ) { followed.request = $0 }
+            return followed.request
+        }
+        XCTAssertNil(follow("https://evil.example/x.webp"))
+        XCTAssertNotNil(follow("https://assets.tcgdex.net/en/other.webp"))
+    }
+
     func testAnInvalidUrlThrowsWithoutARequest() async {
         ScriptedURLProtocol.install { _ in .status(200) }
         let (service, _) = makeService()

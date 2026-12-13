@@ -48,6 +48,16 @@ final class CardImageLoader: Sendable {
     /// The app's loader over the default caches. Used by `CachedCardImage` until the container injects its own.
     static let shared = CardImageLoader(service: CardImageService.makeDefault())
 
+    /// The revision of `source`'s bytes: an own photo's version, now and after every replacement; 0 once for anything
+    /// else. `CachedCardImage` puts it in its request identity.
+    func revisions(for source: CardImageSource) -> AsyncStream<Int> {
+        if case .ownPhoto(let uuid) = source { return photoVersions.observe(uuid) }
+        let (stream, continuation) = AsyncStream<Int>.makeStream()
+        continuation.yield(0)
+        continuation.finish()
+        return stream
+    }
+
     /// The decoded image if it is in memory right now; lets a recycled list cell show it in its first frame.
     func cachedImage(for source: CardImageSource, maxPixelSize: Int) -> DecodedImage? {
         guard let key = memoryKey(for: source, maxPixelSize: maxPixelSize) else { return nil }

@@ -17,6 +17,9 @@ struct FoilarkApp: App {
                 .environment(container)
                 .environment(container.router)
                 .environment(container.settings)
+                // Every `CachedCardImage` decodes through the container's loader, whose photo versions the image
+                // service bumps; the shared fallback is for previews only (review d5a).
+                .environment(\.cardImageLoader, container.imageLoader ?? .shared)
                 .tint(Pearl.seaGlass)
                 // `foilark://card/{cardId}/{language}` (price alerts, #76), registered in project.yml.
                 .onOpenURL { container.router.handle(url: $0) }

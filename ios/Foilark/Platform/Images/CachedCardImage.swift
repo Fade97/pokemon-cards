@@ -26,6 +26,8 @@ struct CachedCardImage<Content: View>: View {
     @Environment(\.displayScale) private var displayScale
     @State private var decoded: DecodedImage?
     @State private var decodedSource: CardImageSource?
+    /// The photo's version (`CardImageLoader.revisions`): a replaced own photo loads again under the same source.
+    @State private var revision = 0
 
     init(source: CardImageSource, @ViewBuilder content: @escaping (Image?) -> Content) {
         self.source = source
@@ -35,6 +37,7 @@ struct CachedCardImage<Content: View>: View {
     private struct Request: Hashable {
         let source: CardImageSource
         let pixels: Int
+        let revision: Int
     }
 
     /// The decoded size for a view of `size` points: the long side in pixels, in steps of 64, between 64 and 1200 (the
@@ -51,7 +54,10 @@ struct CachedCardImage<Content: View>: View {
             let pixels = Self.maxPixelSize(for: proxy.size, scale: displayScale)
             content(shown.map { Image(decorative: $0.cgImage, scale: displayScale) })
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                .task(id: Request(source: source, pixels: pixels)) { await load(pixels: pixels) }
+                .task(id: Request(source: source, pixels: pixels, revision: revision)) { await load(pixels: pixels) }
+        }
+        .task(id: source) {
+            for await next in loader.revisions(for: source) where next != revision { revision = next }
         }
     }
 

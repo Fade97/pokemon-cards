@@ -132,4 +132,41 @@ final class CardImageLoaderTests: XCTestCase {
         let second = await loader.image(for: .ownPhoto(copyUuid: "u1"), maxPixelSize: 1000)
         XCTAssertEqual(second?.cgImage.height, 280)
     }
+
+    // Review d5a: a view showing an own photo learns of its replacement (its source stays the same).
+    func testAPhotoRevisionIsObservedSoTheViewLoadsAgain() async throws {
+        let versions = PhotoVersions()
+        let loader = CardImageLoader(cache: CountingImageCache(photos: [:]), photoVersions: versions)
+        var revisions = loader.revisions(for: .ownPhoto(copyUuid: "u1")).makeAsyncIterator()
+        let initial = await revisions.next()
+        XCTAssertEqual(initial, 0)
+
+        versions.bump("u2") // another copy's photo: no news for this one
+        versions.bump("u1")
+        let replaced = await revisions.next()
+        XCTAssertEqual(replaced, 1)
+
+        var cdn = loader.revisions(for: .cdn(url)).makeAsyncIterator()
+        let cdnFirst = await cdn.next()
+        let cdnEnd = await cdn.next()
+        XCTAssertEqual(cdnFirst, 0)
+        XCTAssertNil(cdnEnd, "a CDN image never changes under its URL")
+    }
+
+    func testTheContainersLoaderSharesTheServicesPhotoVersions() throws {
+        let directory = makeCacheTestDirectory()
+        let service = CardImageService(
+            disk: DiskImageCache(directory: directory.appendingPathComponent("card_images")),
+            scans: ScanImageStore(directory: directory.appendingPathComponent("scans"))
+        )
+        let loader = CardImageLoader(service: service)
+        var revisions = loader.revisions(for: .ownPhoto(copyUuid: "u1")).makeAsyncIterator()
+        let expectation = expectation(description: "bumped")
+        Task {
+            _ = await revisions.next()
+            if await revisions.next() == 1 { expectation.fulfill() }
+        }
+        service.photoVersions.bump("u1")
+        wait(for: [expectation], timeout: 2)
+    }
 }
