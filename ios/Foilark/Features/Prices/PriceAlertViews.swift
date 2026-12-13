@@ -14,6 +14,16 @@ struct PriceAlertsBlock: View {
 
     @State private var draft: PriceAlertDraft?
 
+    init(
+        alerts: [PriceAlert], quotes: [PriceQuote], onCreate: @escaping (PriceQuote, AlertDirection, Int64) -> Void,
+        onDelete: @escaping (String) -> Void
+    ) {
+        self.alerts = alerts
+        self.quotes = quotes
+        self.onCreate = onCreate
+        self.onDelete = onDelete
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if alerts.isEmpty {
@@ -37,9 +47,9 @@ struct PriceAlertsBlock: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(item: Binding(get: { draft.map(DraftBox.init) }, set: { draft = $0?.draft })) { box in
+        .sheet(item: $draft) { opened in
             PriceAlertForm(
-                draft: box.draft,
+                draft: opened,
                 onDismiss: { draft = nil },
                 onConfirm: { quote, direction, threshold in
                     onCreate(quote, direction, threshold)
@@ -49,12 +59,6 @@ struct PriceAlertsBlock: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-    }
-
-    /// The sheet's item: one form per opening.
-    private struct DraftBox: Identifiable {
-        let draft: PriceAlertDraft
-        var id: [PriceQuote] { draft.quotes }
     }
 }
 
@@ -91,10 +95,18 @@ struct PriceAlertRow: View {
 /// the direction, the threshold in that market's currency, and what happens. Add stays off until the threshold is a
 /// positive amount.
 struct PriceAlertForm: View {
-    @State var draft: PriceAlertDraft
-    let onDismiss: () -> Void
-    let onConfirm: (PriceQuote, AlertDirection, Int64) -> Void
+    @State private var draft: PriceAlertDraft
+    private let onDismiss: () -> Void
+    private let onConfirm: (PriceQuote, AlertDirection, Int64) -> Void
+    @State private var market = 0
     @FocusState private var amountFocused: Bool
+
+    init(draft: PriceAlertDraft, onDismiss: @escaping () -> Void, onConfirm: @escaping (PriceQuote, AlertDirection, Int64) -> Void) {
+        _draft = State(initialValue: draft)
+        _market = State(initialValue: draft.market)
+        self.onDismiss = onDismiss
+        self.onConfirm = onConfirm
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -104,12 +116,14 @@ struct PriceAlertForm: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Spacing.lg)
             if draft.quotes.count > 1 {
-                Picker(PriceLabels.string("alerts_threshold"), selection: Binding(get: { draft.market }, set: { draft.selectMarket($0) })) {
+                Picker(PriceLabels.string("alerts_threshold"), selection: $market) {
                     ForEach(draft.quotes.indices, id: \.self) { index in
                         Text(PriceLabels.shortLabel(draft.quotes[index].source)).tag(index)
                     }
                 }
                 .pickerStyle(.segmented)
+                // A market choice puts that market's current price into the field.
+                .onChange(of: market) { draft.selectMarket(market) }
             }
             Text(draft.currentText())
                 .pearlText(.bodySmall)
@@ -183,6 +197,10 @@ struct NotificationsOffHint: View {
     let visible: Bool
     @State private var enabled = true
     @Environment(\.scenePhase) private var scenePhase
+
+    init(visible: Bool) {
+        self.visible = visible
+    }
 
     var body: some View {
         Group {

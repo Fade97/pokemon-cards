@@ -46,6 +46,11 @@ struct PriceAlertDraft: Sendable, Hashable {
     }
 }
 
+extension PriceAlertDraft: Identifiable {
+    /// One form per set of prices, for `.sheet(item:)`.
+    var id: [PriceQuote] { quotes }
+}
+
 /// The texts of one alert in a list (Android `PriceAlertRow`).
 enum PriceAlertTexts {
     /// "Rises to $15.00 or more" / "Falls to $15.00 or less".

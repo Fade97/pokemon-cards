@@ -18,6 +18,20 @@ struct PriceBox: View {
     @Environment(\.openURL) private var openURL
     @State private var noBrowser = false
 
+    init(
+        prices: [CachedPriceEntity], primary: PriceSource, finish: Finish, edition: Edition, cardLanguage: String,
+        load: PriceLoad = .done, onRetry: @escaping () -> Void = {}, now: Instant = .now()
+    ) {
+        self.prices = prices
+        self.primary = primary
+        self.finish = finish
+        self.edition = edition
+        self.cardLanguage = cardLanguage
+        self.load = load
+        self.onRetry = onRetry
+        self.now = now
+    }
+
     var body: some View {
         let content = PriceBoxContent(
             prices: prices, primary: primary, finish: finish, edition: edition, cardLanguage: cardLanguage, load: load, now: now

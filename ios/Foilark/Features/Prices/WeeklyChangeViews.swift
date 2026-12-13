@@ -33,6 +33,12 @@ struct WeeklyChangeLine: View {
     /// The arrow grows with the text, so it stays readable at large text sizes.
     @ScaledMetric(relativeTo: .footnote) private var iconSize: CGFloat = 15
 
+    init(change: any WeeklyTrend, alignment: TextAlignment = .leading, short: Bool = false) {
+        self.change = change
+        self.alignment = alignment
+        self.short = short
+    }
+
     var body: some View {
         HStack(spacing: Spacing.xxs) {
             TrendIconShape(direction: change.direction)

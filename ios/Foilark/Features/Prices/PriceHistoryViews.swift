@@ -61,6 +61,10 @@ struct PriceChart: View {
     let data: PriceChartData
     @State private var selectedDate: Date?
 
+    init(data: PriceChartData) {
+        self.data = data
+    }
+
     private static let height: CGFloat = 128
 
     var body: some View {

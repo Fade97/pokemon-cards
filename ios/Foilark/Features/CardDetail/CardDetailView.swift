@@ -121,6 +121,24 @@ struct CardDetailScreen: View {
 
     private static let listSpace = "cardDetailList"
 
+    init(
+        model: CardDetailViewModel,
+        onBack: @escaping () -> Void = {},
+        onView: @escaping (Int) -> Void = { _ in },
+        onEditCopy: @escaping (OwnedCopyEntity) -> Void = { _ in },
+        onFirstAlert: @escaping () -> Void = {},
+        scrollable: Bool = true,
+        now: Instant = .now()
+    ) {
+        self.model = model
+        self.onBack = onBack
+        self.onView = onView
+        self.onEditCopy = onEditCopy
+        self.onFirstAlert = onFirstAlert
+        self.scrollable = scrollable
+        self.now = now
+    }
+
     var body: some View {
         let state = model.state
         DetailScaffold(
@@ -472,6 +490,20 @@ struct CopyRow: View {
 
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     @State private var measuredWidth: CGFloat?
+
+    init(
+        item: CopyWithCard, memberships: [String], showCard: Bool = false, ordinal: Int? = nil, shownLanguage: String? = nil,
+        width: CGFloat? = nil, trailing: ((_ stacked: Bool) -> AnyView)? = nil, onClick: @escaping () -> Void
+    ) {
+        self.item = item
+        self.memberships = memberships
+        self.showCard = showCard
+        self.ordinal = ordinal
+        self.shownLanguage = shownLanguage
+        self.width = width
+        self.trailing = trailing
+        self.onClick = onClick
+    }
 
     var body: some View {
         let copy = item.copy
