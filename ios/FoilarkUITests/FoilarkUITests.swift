@@ -210,18 +210,15 @@ final class FoilarkUIFlowTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
 
-    /// The screen as a person sees it: XCUIScreen gives an iPad in landscape in the portrait buffer's orientation.
+    /// The screen as a person sees it: an iPad screenshot in landscape carries its orientation as a flag, which a PNG
+    /// drops, so it is drawn once (drawing applies the flag).
     @MainActor
     private func upright(_ image: UIImage) -> UIImage {
-        guard isPad, image.size.height > image.size.width else { return image }
-        let size = CGSize(width: image.size.height, height: image.size.width)
+        guard image.imageOrientation != .up else { return image }
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            // Landscape left: the screen's top is the buffer's right edge, so turn a quarter counter-clockwise.
-            context.cgContext.translateBy(x: 0, y: size.height)
-            context.cgContext.rotate(by: -.pi / 2)
-            image.draw(at: .zero)
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
         }
     }
 
