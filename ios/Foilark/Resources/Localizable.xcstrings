@@ -2917,6 +2917,50 @@
         }
       }
     },
+    "viewer_foil_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulated holo light"
+          }
+        }
+      }
+    },
+    "viewer_foil_reverse_holo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulated reverse holo light"
+          }
+        }
+      }
+    },
+    "viewer_foil_touch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch and hold the card, then drag to move the light"
+          }
+        }
+      }
+    },
+    "viewer_image_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This image could not be loaded. It needs a connection the first time."
+          }
+        }
+      }
+    },
     "viewer_official_description": {
       "extractionState": "manual",
       "localizations": {
@@ -2968,6 +3012,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your photo of %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "viewer_pan_down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more below"
+          }
+        }
+      }
+    },
+    "viewer_pan_left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more to the left"
+          }
+        }
+      }
+    },
+    "viewer_pan_right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more to the right"
+          }
+        }
+      }
+    },
+    "viewer_pan_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more above"
+          }
+        }
+      }
+    },
+    "viewer_photo_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo could not be loaded. It may have been moved or deleted."
+          }
+        }
+      }
+    },
+    "viewer_position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "viewer_zoom_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom in"
+          }
+        }
+      }
+    },
+    "viewer_zoom_reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset zoom"
           }
         }
       }
