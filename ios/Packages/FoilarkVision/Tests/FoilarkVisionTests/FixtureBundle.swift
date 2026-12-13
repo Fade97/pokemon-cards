@@ -145,14 +145,14 @@ enum TestImages {
         case (3, .none, _):
             rgb = (0, 1, 2)
         case (4, .last, []), (4, .premultipliedLast, []), (4, .noneSkipLast, []),
-             (4, .last, .order32Big), (4, .premultipliedLast, .order32Big), (4, .noneSkipLast, .order32Big):
+             (4, .last, .byteOrder32Big), (4, .premultipliedLast, .byteOrder32Big), (4, .noneSkipLast, .byteOrder32Big):
             rgb = (0, 1, 2)
         case (4, .first, []), (4, .premultipliedFirst, []), (4, .noneSkipFirst, []),
-             (4, .first, .order32Big), (4, .premultipliedFirst, .order32Big), (4, .noneSkipFirst, .order32Big):
+             (4, .first, .byteOrder32Big), (4, .premultipliedFirst, .byteOrder32Big), (4, .noneSkipFirst, .byteOrder32Big):
             rgb = (1, 2, 3)
-        case (4, .first, .order32Little), (4, .premultipliedFirst, .order32Little), (4, .noneSkipFirst, .order32Little):
+        case (4, .first, .byteOrder32Little), (4, .premultipliedFirst, .byteOrder32Little), (4, .noneSkipFirst, .byteOrder32Little):
             rgb = (2, 1, 0)
-        case (4, .last, .order32Little), (4, .premultipliedLast, .order32Little), (4, .noneSkipLast, .order32Little):
+        case (4, .last, .byteOrder32Little), (4, .premultipliedLast, .byteOrder32Little), (4, .noneSkipLast, .byteOrder32Little):
             rgb = (3, 2, 1)
         default:
             return nil

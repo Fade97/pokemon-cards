@@ -1,15 +1,38 @@
 # FoilarkVision
 
-On-device recognition for the iOS app. For now it holds the card **embedder**: the pack's `.tflite` model on LiteRT,
-the iOS port of Android's `recognition/Embedder.kt` (plan task 0.5, [BUILD-PLAN](../../../docs/ios/BUILD-PLAN.md)).
-Corner model, OpenCV detection/rectification and Vision OCR follow in task 2.3. iOS 17+, not linked into the app yet.
+On-device recognition for the iOS app: the port of Android's `recognition/` package (plan task 2.3,
+[BUILD-PLAN](../../../docs/ios/BUILD-PLAN.md)). Detection and pixel transforms come from [FoilarkCV](../FoilarkCV)
+(OpenCV 5.1.0), the pure logic (index, kNN, 180° check, two-pass, outline gate, number rerank) from
+[FoilarkCore](../FoilarkCore); this package adds the models (LiteRT), Apple Vision OCR and the engine around them.
+iOS 17+, not linked into the app yet.
 
 ```swift
-let embedder = try Embedder(modelURL: modelFile, threads: 4, preferMetal: true)
-embedder.backend                 // .cpu or .metal, whatever actually runs
-embedder.metalUnavailableReason  // why Metal was not used, nil if it runs or was not asked for
-let vector = try embedder.embed(rgbPixels: rgb, width: w, height: h)   // [Float], dim 256, L2-normalised
+let packs = try LoadedPacks(model: InstalledModel(id: id, embedderFile: e, cornersFile: c), packs: contents)
+let engine = try RecognitionEngine(packs: packs, numberReader: VisionNumberReader())
+await engine.startMetalUpgrade()                       // optional: Metal compiles in the background, CPU meanwhile
+
+// Photo (upright CGImage): classic detection on the whole image, OCR + rerank.
+let result = try await engine.recognize(BGRAImage(cgImage: photo)!)
+// Camera frame: copy the BGRA pixel buffer, detect inside the scan guide.
+let frame = BGRAImage(pixelBuffer: pixelBuffer)!
+let guide = ScanGuide.forFrame(width: frame.width, height: frame.height).searchArea
+let (detection, scan) = try await engine.scan(frame, guide: guide, kind: engine.hasLearnedDetector ? .learned : .classic)
+result.best.card; result.quad; result.flipped; result.reading; result.timings   // Android RecognitionResult
 ```
+
+## Android → iOS
+
+| Android (`recognition/`) | iOS | Notes |
+|---|---|---|
+| `RecognitionEngine.kt` | `RecognitionEngine.swift` | an `actor` on its own serial `DispatchSerialQueue` (synchronous CPU work and the OCR wait stay off the cooperative pool); same steps: detect → rectify 252×352 → embed crop + 180° crop → kNN + 180° check → number strip 630×880, `NUM_BOX`, 2× cubic → OCR → rerank; `identifyTwoPass`, `readNumber`, `detect(area:kind:)`, `Timings` (ms as `Double`), `RecognitionResult`, `ModelInfo` |
+| `CardDetector.kt` (`detect`, `rectify`, `centerCropFallback`) | FoilarkCV `detectCard`/`rectify`, FoilarkCore `ScanGuide.centerCropFallback` | |
+| `CornerDetector.kt` | `CornerDetector.swift` | guide area → 192×256 `INTER_AREA` (OpenCV) → RGB/255 → LiteRT CPU → corners × area + offset, score = mean peak; `passesGate` = score ≥ 0.10 and card-shaped (`detect_app`) |
+| `Embedder.kt` | `Embedder.swift` | `embed(image:)` resizes with OpenCV `INTER_AREA` (bit-identical to Android/Python); the Swift area resize stays for `embed(rgbPixels:)` |
+| `NumberReader.kt` (`NumberReader`, `TimedNumberReader`) | `NumberReader.swift` | same single-read/timeout/busy rules, 5 s timeout |
+| `MlKitNumberReader.kt` | `VisionNumberReader.swift` | `VNRecognizeTextRequest`, `.accurate`, language correction off, `en-US`; of each line's top 3 candidates the first with a `number/total` pattern wins (Vision has no whitelist); CPU-only on the simulator |
+| `CollectorNumberReading.kt` | `CollectorNumberReading.swift` (`parseCollectorNumber`, `numberKey`) + FoilarkCore `rerank` | parsing is not in FoilarkCore yet |
+| `PackChecksums.kt` | FoilarkCore `PackChecksums` | the engine checks model SHA-256s when `InstalledModel` carries them |
+| `data/packs/LoadedPacks` | `LoadedPacks` / `InstalledModel` | input only; download and storage are the pack store's job |
 
 ## Preprocessing (same as Android)
 
