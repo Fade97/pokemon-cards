@@ -366,6 +366,105 @@
         }
       }
     },
+    "collection_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete collection"
+          }
+        }
+      }
+    },
+    "collection_delete_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cards stay in All cards."
+          }
+        }
+      }
+    },
+    "collection_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description (optional)"
+          }
+        }
+      }
+    },
+    "collection_edit_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit collection"
+          }
+        }
+      }
+    },
+    "collection_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "collection_name_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Fire binder"
+          }
+        }
+      }
+    },
+    "collection_name_taken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have a binder with this name."
+          }
+        }
+      }
+    },
+    "collection_new_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For binders, trade piles or anything you want to keep together."
+          }
+        }
+      }
+    },
+    "collection_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
     "collections_add_copy": {
       "extractionState": "manual",
       "localizations": {
@@ -395,6 +494,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "All cards"
+          }
+        }
+      }
+    },
+    "collections_all_empty_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan a card"
           }
         }
       }
@@ -432,6 +542,51 @@
         }
       }
     },
+    "collections_cards_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld copy"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld copies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "collections_collection_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in here yet. Scan cards straight into it, or pick it in a card's copy sheet."
+          }
+        }
+      }
+    },
+    "collections_collection_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan into this collection"
+          }
+        }
+      }
+    },
     "collections_copy_line": {
       "extractionState": "manual",
       "localizations": {
@@ -465,6 +620,17 @@
         }
       }
     },
+    "collections_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
     "collections_in_no_binder": {
       "extractionState": "manual",
       "localizations": {
@@ -472,6 +638,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not in a binder"
+          }
+        }
+      }
+    },
+    "collections_no_prices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No prices yet"
+          }
+        }
+      }
+    },
+    "collections_open_card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open card"
           }
         }
       }
@@ -516,6 +704,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not in the %1$@ total"
+          }
+        }
+      }
+    },
+    "collections_set_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This set is not on this device."
+          }
+        }
+      }
+    },
+    "collections_sort_by": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by"
+          }
+        }
+      }
+    },
+    "collections_sort_newest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newest"
+          }
+        }
+      }
+    },
+    "collections_sort_number": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number"
+          }
+        }
+      }
+    },
+    "collections_sort_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value"
+          }
+        }
+      }
+    },
+    "collections_value_coverage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$#@copies@ priced in %3$@"
+          },
+          "substitutions": {
+            "copies": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg copy"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg copies"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3170,6 +3446,50 @@
         }
       }
     },
+    "wishlist_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing on your wishlist yet. Find a card you want and tap Add to wishlist."
+          }
+        }
+      }
+    },
+    "wishlist_find": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a card"
+          }
+        }
+      }
+    },
+    "wishlist_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You own it now"
+          }
+        }
+      }
+    },
+    "wishlist_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wanted cards don't count as owned, in set completion or in the value."
+          }
+        }
+      }
+    },
     "wishlist_on": {
       "extractionState": "manual",
       "localizations": {
@@ -3188,6 +3508,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from wishlist"
+          }
+        }
+      }
+    },
+    "wishlist_remove_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@ from the wishlist"
+          }
+        }
+      }
+    },
+    "wishlist_remove_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
