@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import FoilarkCore
+import Foundation
+import os
+
+/// Wires the data layer into the `AppContainer`: the database, the catalog and its pack importer, the repositories,
+/// card images and scan contributions. Port of the Room/HTTP half of android `data/AppContainer.kt`; the packs half
+/// is `AppContainer.live(defaults:importer:)` (`PackServices.swift`), which this builds on.
+@MainActor
+enum AppBootstrap {
+    /// The backend (Android `BuildConfig.API_BASE_URL`): prices, language packs and contributions.
+    static let apiBaseURL = URL(string: PackHttp.defaultBaseURL)!
+
+    private static let log = Logger(subsystem: "de.fabianduerkop.foilark", category: "AppBootstrap")
+
+    /// The container the app runs with. Opens `cardindex.db` in Application Support; the packs service imports into
+    /// its catalog. If the database can't be opened the app still starts (packs, settings, images), the error is
+    /// logged and the data services stay nil, so the screens show their empty state instead of writing into a
+    /// throwaway database. The file is left alone, never deleted or recreated.
+    static func live(defaults: UserDefaults = .standard) -> AppContainer {
+        let database: AppDatabase?
+        do {
+            database = try AppDatabase.open()
+        } catch {
+            log.error("the database could not be opened: \(String(describing: error), privacy: .public)")
+            database = nil
+        }
+        let importer = database.map { PackCatalogImporter(database: $0, preferredLanguages: { PackCatalogImporter.phoneLanguages() }) }
+        let container = AppContainer.live(defaults: defaults, importer: importer)
+        let files = (try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )) ?? FileManager.default.temporaryDirectory
+        install(
+            into: container, database: database, importer: importer, defaults: defaults, filesDirectory: files,
+            images: CardImageService.makeDefault(), uploader: HTTPContributionUploader(baseURL: apiBaseURL)
+        )
+        return container
+    }
+
+    /// A container on an empty in-memory database (GRDB `DatabaseQueue`) with files in a temporary directory, for
+    /// previews and tests. No packs service, no network until something asks for an image or contributes.
+    static func inMemory(
+        defaults: UserDefaults,
+        filesDirectory: URL? = nil,
+        clock: @escaping @Sendable () -> Instant = { Instant.now() }
+    ) throws -> AppContainer {
+        let database = try AppDatabase.inMemory()
+        let files = filesDirectory
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("foilark-\(UUID().uuidString)", isDirectory: true)
+        let container = AppContainer(defaults: defaults)
+        let images = CardImageService(
+            disk: DiskImageCache(directory: files.appendingPathComponent("card_images", isDirectory: true)),
+            scans: ScanImageStore(directory: files.appendingPathComponent("scans", isDirectory: true))
+        )
+        install(
+            into: container, database: database,
+            importer: PackCatalogImporter(database: database, preferredLanguages: { PackCatalogImporter.phoneLanguages() }),
+            defaults: defaults, filesDirectory: files, images: images, uploader: HTTPContributionUploader(baseURL: apiBaseURL),
+            clock: clock
+        )
+        return container
+    }
+
+    /// Fills every data slot of `container` that has an implementation. Without a database only the images are set.
+    static func install(
+        into container: AppContainer,
+        database: AppDatabase?,
+        importer: PackCatalogImporter?,
+        defaults: UserDefaults,
+        filesDirectory: URL,
+        images: CardImageService,
+        uploader: any ContributionUploader,
+        clock: @escaping @Sendable () -> Instant = { Instant.now() }
+    ) {
+        container.images = images
+        container.imageLoader = CardImageLoader(service: images)
+        guard let database else { return }
+
+        let collections = CollectionRepository(database: database, images: images, clock: clock)
+        container.database = database
+        container.catalog = DatabaseCatalogSource(database: database)
+        container.catalogImporter = importer
+        container.collections = collections
+        container.scans = ScanRepository(database: database, clock: clock)
+        container.scanSessions = ScanSessionRepository(database: database)
+        container.reviewQueue = ReviewQueueRepository(database: database, filesDir: filesDirectory, clock: clock)
+        container.wishlist = WishlistRepository(database: database, clock: clock)
+        container.scanTarget = ScanTargetChoice(database: database, settings: container.settings)
+        container.priceAlertStore = GRDBPriceAlertStore(database: database)
+
+        let stored = StoredSettings(defaults: defaults)
+        container.milestones = SetMilestones(
+            celebrated: stored.celebratedMilestones,
+            seeded: stored.milestonesSeeded,
+            allCopies: { try await collections.allCopies() },
+            copiesInSet: { try await collections.copiesInSet($0) }
+        )
+
+        let runner = ContributionQueueRunner()
+        let contributions = ContributionRepository(
+            store: GRDBContributionStore(database: database),
+            filesDir: filesDirectory,
+            api: uploader,
+            // Only while the consent the user accepted is the text this app shows: a newer text needs a new consent.
+            acceptedConsent: { stored.acceptedContributionConsent },
+            requestRun: { runner.request() },
+            collectsNotCards: isDebugBuild,
+            clock: clock
+        )
+        container.contributions = contributions
+        runner.attach(contributions)
+    }
+
+    static var isDebugBuild: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+}
+
+extension CardImageService: ImagesService {}
+
+extension ContributionRepository: ContributionsService {}
+
+/// Settings the data layer reads off the main actor, straight from `UserDefaults` under the `AppSettingsStore` keys.
+/// `AppSettingsStore` is main-actor state for the screens; the milestone decisions and the upload queue run elsewhere.
+/// The celebrated milestones are written only here, so the store's copy is the value at launch.
+struct StoredSettings: @unchecked Sendable {
+    let defaults: UserDefaults
+
+    /// `AppSettings.contributionConsent?.takeIf { it == ContributionConsent.VERSION }`.
+    var acceptedContributionConsent: String? {
+        let accepted = defaults.string(forKey: AppSettingsStore.Keys.contributionConsent)
+        return accepted == ContributionConsent.version ? accepted : nil
+    }
+
+    var celebratedMilestones: SetMilestones.Store<Set<String>> {
+        SetMilestones.Store(
+            get: { Set(self.defaults.stringArray(forKey: AppSettingsStore.Keys.celebratedMilestones) ?? []) },
+            set: { self.defaults.set($0.sorted(), forKey: AppSettingsStore.Keys.celebratedMilestones) }
+        )
+    }
+
+    var milestonesSeeded: SetMilestones.Store<Bool> {
+        SetMilestones.Store(
+            get: { self.defaults.bool(forKey: AppSettingsStore.Keys.milestonesSeeded) },
+            set: { self.defaults.set($0, forKey: AppSettingsStore.Keys.milestonesSeeded) }
+        )
+    }
+}
+
+/// Runs the contribution queue while the app is open (Android `ContributionWorker` on WorkManager): one run at a
+/// time, a request during a run runs it again afterwards, and `QueueOutcome.retry` (or an error) waits
+/// `ContributionBackoff` before the next attempt. Background runs (BGTaskScheduler) are not wired yet.
+final class ContributionQueueRunner: Sendable {
+    private let state = State()
+    private let sleep: @Sendable (TimeInterval) async -> Void
+
+    init(sleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
+        try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+    }) {
+        self.sleep = sleep
+    }
+
+    /// The queue to run; a request before this is kept and runs once it is attached.
+    func attach(_ repository: ContributionRepository) {
+        Task { await state.attach(repository, sleep: sleep) }
+    }
+
+    func request() {
+        Task { await state.request(sleep: sleep) }
+    }
+
+    private actor State {
+        private var repository: ContributionRepository?
+        private var running = false
+        private var again = false
+
+        func attach(_ repository: ContributionRepository, sleep: @escaping @Sendable (TimeInterval) async -> Void) {
+            self.repository = repository
+            // Work queued in an earlier launch waits for this run.
+            request(sleep: sleep)
+        }
+
+        func request(sleep: @escaping @Sendable (TimeInterval) async -> Void) {
+            again = true
+            guard !running, let repository else { return }
+            running = true
+            Task { await loop(repository, sleep: sleep) }
+        }
+
+        private func loop(_ repository: ContributionRepository, sleep: @Sendable (TimeInterval) async -> Void) async {
+            var failures = 0
+            while again {
+                again = false
+                let outcome = (try? await repository.processQueue()) ?? .retry
+                if outcome == .retry {
+                    failures += 1
+                    await sleep(ContributionBackoff.delay(afterAttempts: failures))
+                    again = true
+                } else {
+                    failures = 0
+                }
+            }
+            running = false
+        }
+    }
+}
