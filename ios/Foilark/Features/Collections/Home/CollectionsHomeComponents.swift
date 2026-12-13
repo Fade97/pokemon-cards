@@ -346,19 +346,26 @@ extension CollectionsHome {
 
         var body: some View {
             HStack(alignment: .center, spacing: Spacing.xxs) {
-                if alignment == .trailing { Spacer(minLength: 0) }
                 // The arrow grows with the text, so it stays readable at large font sizes.
                 TrendIcon(direction: change.direction)
                     .fill(Pearl.onSurfaceVariant)
                     .frame(width: iconSize + 2, height: iconSize + 2)
-                JoinedText(
-                    parts: CollectionsHome.weeklyChangeParts(change),
-                    style: .bodySmall,
-                    color: Pearl.onSurfaceVariant,
-                    alignment: alignment
-                )
-                .fixedSize(horizontal: alignment == .trailing, vertical: false)
+                if alignment == .trailing {
+                    // Hugs its words and wraps in a narrow value column (200 % text), right-aligned with the value;
+                    // `JoinedText` would take the whole width and leave the arrow at the column's far edge.
+                    Text(CollectionsHome.weeklyChangeParts(change).joined(separator: PartSeparator))
+                        .pearlText(.bodySmall)
+                        .foregroundStyle(Pearl.onSurfaceVariant)
+                        .multilineTextAlignment(.trailing)
+                } else {
+                    JoinedText(
+                        parts: CollectionsHome.weeklyChangeParts(change),
+                        style: .bodySmall,
+                        color: Pearl.onSurfaceVariant
+                    )
+                }
             }
+            .frame(maxWidth: .infinity, alignment: alignment == .trailing ? .trailing : .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CollectionsHome.weeklyChangeDescription(change))
         }
