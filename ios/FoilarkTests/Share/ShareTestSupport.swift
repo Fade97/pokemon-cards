@@ -80,7 +80,8 @@ enum ShareFixtures {
     static let mainComplete = data(
         total: 165, secret: 42, ownedEvery: 1, completedOn: LocalDate(year: 2026, month: 11, day: 7)
     )
-    static let missingFew = data(total: 30, secret: 0, ownedEvery: 4, wantedEvery: 6)
+    /// 18 missing: the most that is still listed with names.
+    static let missingFew = data(total: 24, secret: 0, ownedEvery: 4, wantedEvery: 6)
     static let missingMany = data(total: 165, secret: 42, ownedEvery: 5, wantedEvery: 9, namedMissing: false)
     static let missingComplete = data(total: 30, secret: 0, ownedEvery: 1, completedOn: LocalDate(year: 2026, month: 11, day: 7))
 
