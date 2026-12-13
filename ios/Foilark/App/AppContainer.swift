@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import FoilarkCore
 import Foundation
 import Observation
 
@@ -42,6 +43,66 @@ final class AppContainer {
 
     /// The language-pack manager when the packs service is the real one (always, outside tests).
     var packManager: PackManager? { packs as? PackManager }
+
+    // MARK: Data layer (`AppBootstrap.install` fills these; nil in a container without data or when the database
+    // could not be opened)
+
+    /// The one database of the app (Android `CardIndexDatabase.get`): every repository shares it, so every
+    /// observation sees every write.
+    var database: AppDatabase? = nil
+    /// Card metadata from the language packs (Android `AppContainer.catalog`).
+    var catalog: (any CatalogSource)? = nil
+    /// Writes language packs into the catalog; the pack manager calls it (Android `PackCatalogImporter`).
+    var catalogImporter: PackCatalogImporter? = nil
+    /// Live-scan hits into All Cards (Android `ScanRepository`).
+    var scans: ScanRepository? = nil
+    /// The scanning session ledger and its receipt (#163).
+    var scanSessions: ScanSessionRepository? = nil
+    /// Unsure scans waiting for the user (Android `ReviewQueueRepository`).
+    var reviewQueue: ReviewQueueRepository? = nil
+    /// Wanted prints (#134).
+    var wishlist: WishlistRepository? = nil
+    /// The collection scans also go into (Android `AppContainer.scanTarget`).
+    var scanTarget: ScanTargetChoice? = nil
+    /// Set milestones (#169): what was celebrated lives in the settings, the progress comes from the copies.
+    var milestones: SetMilestones? = nil
+    /// Pro price alerts on the device (Android `RoomPriceAlertStore`); the alert repository (prices task) wraps it.
+    var priceAlertStore: GRDBPriceAlertStore? = nil
+    /// Decodes and memory-caches card images and own photos for every screen (Android: Coil's singleton loader).
+    var imageLoader: CardImageLoader? = nil
+    /// Makes the Scan screen's frame source: the camera, or stills for demo, lab, screenshots and the simulator.
+    @ObservationIgnored var makeFrameSource: @MainActor (FrameSourceFactory.Mode, [URL]) -> any FrameSource = {
+        FrameSourceFactory.make(mode: $0, stillImageURLs: $1)
+    }
+
+    /// The collections service as its concrete type, for calls beyond `CollectionStore`.
+    var collectionRepository: CollectionRepository? { collections as? CollectionRepository }
+    /// The images service as its concrete type (`ImageCache`).
+    var imageService: CardImageService? { images as? CardImageService }
+    /// The contribution queue behind the contributions service.
+    var contributionRepository: ContributionRepository? { (contributions as? ContributionService)?.repository }
+    /// The prices service as its concrete type: current prices, history, alerts and Pro.
+    var pricesHub: PricesHub? { prices as? PricesHub }
+    /// Cached current prices (Android `AppContainer.prices`).
+    var priceRepository: GRDBPriceRepository? { pricesHub?.prices }
+    /// The Pro price history cache (Android `AppContainer.priceHistory`).
+    var priceHistory: GRDBPriceHistoryRepository? { pricesHub?.history }
+    /// Price alerts with their schedule and notifications (Android `AppContainer.priceAlerts`).
+    var priceAlerts: PriceAlerts? { pricesHub?.alerts }
+    /// Whether the user has Pro (Android `AppContainer.entitlements`).
+    var entitlements: (any Entitlements)? { pricesHub?.entitlements }
+
+    /// The market whose price leads (Android `primaryPriceSource`), now.
+    var mainPriceSource: PriceSource { MainPriceSource.current(settings: settings) }
+
+    /// The market whose price leads, now and after every change of the setting.
+    func observeMainPriceSource() -> AsyncStream<PriceSource> { MainPriceSource.observe(settings: settings) }
+
+    /// On every `scenePhase == .active`: the alerts' schedule and a missed daily check.
+    func appDidBecomeActive() {
+        guard let alerts = priceAlerts else { return }
+        Task { await alerts.appDidBecomeActive() }
+    }
 
     /// The first-run language picker shows instead of the tabs (#39). Decided once at start, as Android's
     /// `rememberSaveable` does: answered once, Settings changes the languages later.
