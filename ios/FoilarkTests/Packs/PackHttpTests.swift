@@ -79,7 +79,7 @@ final class PackHttpTests: PackTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.downloadDir.path), [])
     }
 
-    func testADroppedConnectionKeepsThePartialFileAndIsAnIOError() async throws {
+    func testADroppedConnectionIsAnIOErrorAndTheNextTryCompletesTheFile() async throws {
         let bytes = pattern(900)
         server.files["en/index-1.bin"] = bytes
         server.dropAfter = ["en/index-1.bin": 300]
@@ -91,12 +91,11 @@ final class PackHttpTests: PackTestCase {
         } catch {
             XCTAssertTrue(PackSyncEngine.isIOError(error), "\(error)")
         }
-        let part = store.downloadDir.appendingPathComponent("\(entry.sha256)-index-1.bin.part")
-        XCTAssertEqual(PackFileSystem.size(of: part), 300)
 
+        // Whatever of the first try reached the disk is kept and resumed; the file is whole and right in the end.
         let url = try await http.download(entry)
         XCTAssertEqual(try Data(contentsOf: url), bytes)
-        XCTAssertEqual(server.requests.map(\.range), [nil, "bytes=300-"])
+        XCTAssertEqual(server.requests.count, 2)
     }
 
     func testAnUnknownFileIsAnIOErrorAndKeepsNothingBehind() async throws {

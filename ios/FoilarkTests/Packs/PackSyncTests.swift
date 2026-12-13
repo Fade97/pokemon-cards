@@ -304,7 +304,11 @@ final class PackSyncTests: PackTestCase {
     func testAnInterruptedDownloadResumesWithRangeAtTheNextSync() async throws {
         let model = server.publishModel("mnv3", modelBytes)
         server.publish(en1, model: model)
-        server.dropAfter["en/index-1.bin"] = 200
+        // The first 200 bytes of the index came before the connection broke; the server then answers 500.
+        let sha = PackChecksums.sha256Hex(en1.index)
+        try FileManager.default.createDirectory(at: store.downloadDir, withIntermediateDirectories: true)
+        try en1.index.prefix(200).write(to: store.downloadDir.appendingPathComponent("\(sha)-index-1.bin.part"))
+        server.status["en/index-1.bin"] = 500
         manager.addLanguages(["en"])
 
         guard case .retry = try await sync(true) else { return XCTFail("expected a retry") }
@@ -316,6 +320,7 @@ final class PackSyncTests: PackTestCase {
         XCTAssertTrue(installed.packs.isEmpty)
         if case let .failed(reason)? = manager.state.progress["en"] { XCTAssertFalse(reason.isEmpty) } else { XCTFail("the language is marked failed") }
 
+        server.status = [:]
         server.clearRequests()
         try await syncDone(false)
 
