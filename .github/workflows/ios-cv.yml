@@ -20,18 +20,86 @@ permissions:
   contents: read
 
 jobs:
-  opencv:
+  simulator:
+    if: ${{ !inputs.build-opencv && !contains(github.event.head_commit.message, '[build-opencv]') }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: ios/Packages/FoilarkCV
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run FoilarkCV XCTest on iPhone
+        run: |
+          xcodebuild -version
+          simulator="$(xcrun simctl list devices available -j | jq -er '
+            [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
+            | select(.name | startswith("iPhone"))] | first | .udid')"
+          xcodebuild test -scheme FoilarkCV -destination "id=$simulator" \
+            -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/foilark-cv" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/foilark-cv/packages" \
+            -resultBundlePath "$RUNNER_TEMP/FoilarkCV.xcresult" CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: foilark-cv-xcresult
+          path: ${{ runner.temp }}/FoilarkCV.xcresult
+          retention-days: 7
+
+  opencv-slice:
     if: inputs.build-opencv || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-opencv]'))
     runs-on: macos-26
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    strategy:
+      matrix:
+        include:
+          - platform: iphoneos
+            arch: arm64
+          - platform: iphonesimulator
+            arch: arm64
+          - platform: iphonesimulator
+            arch: x86_64
     steps:
       - uses: actions/checkout@v7
       - name: Build OpenCV
-        run: bash ios/Packages/FoilarkCV/scripts/build-opencv.sh "$RUNNER_TEMP/opencv"
+        run: |
+          bash ios/Packages/FoilarkCV/scripts/build-opencv.sh slice "$RUNNER_TEMP/slice" \
+            "${{ matrix.platform }}" "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/slice/
+          if-no-files-found: error
+          retention-days: 1
+
+  opencv:
+    needs: opencv-slice
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: iphone*
+          path: ${{ runner.temp }}/slices
+      - name: Assemble OpenCV XCFramework
+        run: |
+          bash ios/Packages/FoilarkCV/scripts/build-opencv.sh assemble "$RUNNER_TEMP/opencv" "$RUNNER_TEMP/slices"
       - uses: actions/upload-artifact@v7
         with:
           name: opencv-xcframework
-          path: ${{ runner.temp }}/opencv/
+          path: |
+            ${{ runner.temp }}/opencv/*.zip
+            ${{ runner.temp }}/opencv/size-and-checksum.txt
           if-no-files-found: error
+      - name: Measure linked OpenCV size
+        run: |
+          set -o pipefail
+          bash ios/Packages/FoilarkCV/scripts/measure-size.sh "$RUNNER_TEMP/opencv/opencv2.xcframework" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
