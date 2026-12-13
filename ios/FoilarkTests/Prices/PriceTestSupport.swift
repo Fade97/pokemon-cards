@@ -129,11 +129,13 @@ final class SleepRecorder: @unchecked Sendable {
         return waits
     }
 
+    private func record(_ ms: Int64) {
+        lock.lock()
+        waits.append(ms)
+        lock.unlock()
+    }
+
     var sleep: @Sendable (Int64) async -> Void {
-        { [self] ms in
-            lock.lock()
-            waits.append(ms)
-            lock.unlock()
-        }
+        { [self] ms in record(ms) }
     }
 }
