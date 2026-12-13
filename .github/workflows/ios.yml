@@ -114,9 +114,11 @@ jobs:
           retention-days: 7
 
   vision:
-    # FoilarkVision (LiteRT embedder) on an iPhone simulator. The test downloads the current pack model from the
-    # public catalog, so it needs network access but no secrets.
+    # FoilarkVision (recognition engine: OpenCV detection, LiteRT embedder + corner model, Vision OCR) on an iPhone
+    # simulator. The synthetic tests download the current pack models from the public catalog (network, no secrets);
+    # the parity tests need the private fixture bundle (repo secrets FIXTURES_S3_*) and skip without it (fork PRs).
     runs-on: macos-26
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ios/Packages/FoilarkVision
@@ -144,6 +146,14 @@ jobs:
           test -n "$iphone" && test "$iphone" != null
           echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch parity fixtures (private R2 bucket; skipped without the secrets)
+        env:
+          FIXTURES_S3_ENDPOINT: ${{ secrets.FIXTURES_S3_ENDPOINT }}
+          FIXTURES_S3_KEY_ID: ${{ secrets.FIXTURES_S3_KEY_ID }}
+          FIXTURES_S3_SECRET: ${{ secrets.FIXTURES_S3_SECRET }}
+          FIXTURES_S3_OBJECT: ${{ secrets.FIXTURES_S3_OBJECT }}
+        run: bash ../../scripts/ci/fetch-fixtures.sh
+
       - name: Test FoilarkVision (iPhone simulator)
         run: |
           set -o pipefail
@@ -158,12 +168,19 @@ jobs:
       - name: Measurements and binary sizes
         if: always()
         run: |
+          mkdir -p build
+          # Report lines in test order, each once; the parity table is printed as Markdown.
+          {
+            grep -h '\[FoilarkVision\]' build/xcodebuild.log || true
+            xcrun xcresulttool get log --legacy --path build/vision.xcresult --type console 2>/dev/null \
+              | grep '\[FoilarkVision\]' || true
+          } | sed -E 's/^.*\[FoilarkVision\] //' | awk '!seen[$0]++' > build/report.txt
           {
             echo "## FoilarkVision"
+            grep -E '^\|' build/report.txt || true
+            echo
             echo '```'
-            grep -h '\[FoilarkVision\]' build/xcodebuild.log | sort -u || true
-            xcrun xcresulttool get log --legacy --path build/vision.xcresult --type console 2>/dev/null \
-              | grep '\[FoilarkVision\]' | sort -u || true
+            grep -vE '^\|' build/report.txt || true
             echo
             for f in $(find build/DerivedData/SourcePackages/artifacts -type f -path '*.framework/*' \
                          \( -name CLiteRT -o -name LiteRtMetalAccelerator \) 2>/dev/null); do

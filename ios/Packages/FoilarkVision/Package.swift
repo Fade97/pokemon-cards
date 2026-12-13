@@ -15,6 +15,11 @@ let package = Package(
     products: [
         .library(name: "FoilarkVision", targets: ["FoilarkVision"]),
     ],
+    dependencies: [
+        // Pure recognition logic (index, kNN, 180° check, two-pass, number rerank) and the OpenCV shim.
+        .package(path: "../FoilarkCore"),
+        .package(path: "../FoilarkCV"),
+    ],
     targets: [
         // LiteRT C API (CompiledModel, CPU via XNNPACK), dynamic framework, module `CLiteRT`.
         .binaryTarget(
@@ -30,11 +35,19 @@ let package = Package(
         ),
         .target(
             name: "FoilarkVision",
-            dependencies: ["CLiteRT", "LiteRtMetalAccelerator"]
+            dependencies: [
+                "CLiteRT", "LiteRtMetalAccelerator",
+                .product(name: "FoilarkCore", package: "FoilarkCore"),
+                .product(name: "FoilarkCV", package: "FoilarkCV"),
+            ]
         ),
         .testTarget(
             name: "FoilarkVisionTests",
-            dependencies: ["FoilarkVision"],
+            dependencies: [
+                "FoilarkVision",
+                .product(name: "FoilarkCore", package: "FoilarkCore"),
+                .product(name: "FoilarkCV", package: "FoilarkCV"),
+            ],
             resources: [.copy("Resources/reference-embeddings.json")]
         ),
     ]

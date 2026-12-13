@@ -29,4 +29,10 @@ FOUNDATION_EXPORT NSData * _Nullable FoilarkCVResizeCubic(
     NSData *bgraBuffer, NSInteger width, NSInteger height, NSInteger bytesPerRow,
     NSInteger outWidth, NSInteger outHeight);
 
+// INTER_AREA resize, as the embedder and the learned corner detector preprocess their input. CGRectNull resizes the
+// entire image; another rectangle (integer pixel bounds) resizes only that part, as an OpenCV submatrix.
+FOUNDATION_EXPORT NSData * _Nullable FoilarkCVResizeArea(
+    NSData *bgraBuffer, NSInteger width, NSInteger height, NSInteger bytesPerRow,
+    CGRect region, NSInteger outWidth, NSInteger outHeight);
+
 NS_ASSUME_NONNULL_END
