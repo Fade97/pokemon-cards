@@ -3,23 +3,14 @@ import FoilarkCore
 import Foundation
 import GRDB
 
-/// One card: its print in the requested language (or any), all its prints, and the user's copies of it. Android
-/// `CardDetail` in `data/collections/CollectionRepository.kt`.
-struct CardDetail: Sendable, Hashable {
-    var card: CardEntity
-    var set: CardSetEntity?
-    var prints: [CardEntity]
-    var copies: [CopyWithCard]
-}
-
 /// Collections over the database (ADR 0006): All Cards, automatic set collections, custom collections, the copies in
 /// them, and the wishlist (#134). Port of android `data/collections/CollectionRepository.kt`.
 ///
 /// The `CollectionStore` half (every Room query and write of the Kotlin class) is `GRDBCollectionStore`, which this
 /// type hands every call to; it adds the calls Android has beyond that contract: the card detail, membership edits of
-/// single copies, and the copy sheet's chips. It is the app's `collections` service, so `AppContainer.searchSource`
-/// finds the `CollectionStore` here.
-final class CollectionRepository: CollectionsService, CollectionStore, Sendable {
+/// single copies, and the copy sheet's chips. It is also the card detail's `CardDetailStore`. It is the app's
+/// `collections` service, so `AppContainer.searchSource` finds the `CollectionStore` here.
+final class CollectionRepository: CollectionsService, CollectionStore, CardDetailStore, Sendable {
     let store: GRDBCollectionStore
     private let database: AppDatabase
     private let clock: @Sendable () -> Instant
@@ -39,8 +30,10 @@ final class CollectionRepository: CollectionsService, CollectionStore, Sendable 
             let catalog = CatalogDao(db)
             let prints = try catalog.cardPrints(cardId)
             let copies = try CopyDao(db).copiesOfCard(cardId)
-            guard let card = CollectionRules.cardDetailPrint(language: language, prints: prints, copies: copies) else { return nil }
-            return CardDetail(card: card, set: try catalog.set(card.setId), prints: prints, copies: copies)
+            let sets = try Dictionary(
+                Set(prints.map(\.setId) + copies.map(\.card.setId)).compactMap { try catalog.set($0) }.map { ($0.id, $0) },
+                uniquingKeysWith: { a, _ in a })
+            return CardDetail.resolve(language: language, prints: prints, copies: copies) { sets[$0] }
         }
     }
 
