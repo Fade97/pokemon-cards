@@ -6,39 +6,65 @@ import Foundation
 /// request is in flight: the server keeps the scan and the token in the answer has nowhere to go. With it, the
 /// withdrawal waits for the upload, then finds the server id and queues the DELETE. (Kotlin `Mutex`; an actor alone
 /// would not do, its methods interleave at every `await`.)
-final class AsyncLock: Sendable {
-    private actor Gate {
-        private var held = false
-        private var waiters: [CheckedContinuation<Void, Never>] = []
+///
+/// Waiting is cancellation-aware: a cancelled waiter leaves the queue with `CancellationError` instead of blocking until
+/// the holder finishes, and a task cancelled while it waited never runs its body (review d5a).
+final class AsyncLock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held = false
+    private var nextTicket: UInt64 = 0
+    private var waiters: [(ticket: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
 
-        func acquire() async {
-            if !held {
-                held = true
-                return
-            }
-            await withCheckedContinuation { waiters.append($0) }
+    func withLock<T>(_ body: () async throws -> T) async throws -> T {
+        try await acquire()
+        defer { release() }
+        // Granted after the caller was cancelled: give the lock back without doing the work.
+        try Task.checkCancellation()
+        return try await body()
+    }
+
+    private func acquire() async throws {
+        try Task.checkCancellation()
+        let ticket: UInt64 = lock.withLock {
+            nextTicket &+= 1
+            return nextTicket
         }
-
-        func release() {
-            if waiters.isEmpty {
-                held = false
-            } else {
-                waiters.removeFirst().resume() // the lock passes straight to the next waiter, in order
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                lock.lock()
+                if !held {
+                    held = true
+                    lock.unlock()
+                    continuation.resume()
+                } else if Task.isCancelled {
+                    lock.unlock()
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    waiters.append((ticket, continuation))
+                    lock.unlock()
+                }
             }
+        } onCancel: {
+            lock.lock()
+            guard let index = waiters.firstIndex(where: { $0.ticket == ticket }) else {
+                lock.unlock()
+                return // not queued yet (the body sees the cancellation) or already granted
+            }
+            let waiter = waiters.remove(at: index)
+            lock.unlock()
+            waiter.continuation.resume(throwing: CancellationError())
         }
     }
 
-    private let gate = Gate()
-
-    func withLock<T>(_ body: () async throws -> T) async throws -> T {
-        await gate.acquire()
-        do {
-            let value = try await body()
-            await gate.release()
-            return value
-        } catch {
-            await gate.release()
-            throw error
+    private func release() {
+        lock.lock()
+        if waiters.isEmpty {
+            held = false
+            lock.unlock()
+        } else {
+            let next = waiters.removeFirst() // the lock passes straight to the next waiter, in order
+            lock.unlock()
+            next.continuation.resume()
         }
     }
 }
@@ -111,6 +137,12 @@ final class ContributionRepository: Sendable {
     }
 
     func observe() -> AsyncStream<[ContributionQueueItem]> { store.observeAll() }
+
+    /// Whether an upload or a withdrawal still waits: the background request is kept exactly while this holds.
+    func hasPendingWork() async throws -> Bool {
+        if try await !store.pendingWithdrawals().isEmpty { return true }
+        return try await !store.pendingUploads().isEmpty
+    }
 
     /// Queues the crop of a confirmed scan when the user contributes; returns the queue id (to take it back with
     /// `withdraw` if the scan is undone), or nil when contributing is off. Metadata is stripped before the file is

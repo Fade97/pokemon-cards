@@ -55,8 +55,10 @@ targets:
         CFBundleDisplayName: Foilark
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # Recognition runs on the device; only "Contribute my scans" (off by default) uploads card crops (#14).
         NSCameraUsageDescription: >-
-          Foilark uses the camera to identify your cards on this device. No image ever leaves your phone.
+          Foilark uses the camera to recognize your cards on this device. Pictures of cards are uploaded only if you
+          turn on Contribute my scans.
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts:
           - SchibstedGrotesk-Variable.ttf
@@ -73,8 +75,10 @@ targets:
           - de.fabianduerkop.foilark.alerts
           - de.fabianduerkop.foilark.contributions
         # Debug builds: the Pro tester token for the price history (ProTestToken), from the build setting
-        # FOILARK_PRO_TEST_TOKEN; empty unless a developer sets it locally. Never committed.
-        FoilarkProTestToken: "$(FOILARK_PRO_TEST_TOKEN)"
+        # FOILARK_PRO_TEST_TOKEN; empty unless a developer sets it locally. Never committed. Release leaves the value
+        # empty (FOILARK_PRO_TEST_TOKEN_PLIST below) and the script "Drop the Pro test token" deletes the key; the
+        # release workflow fails if an archive still has it.
+        FoilarkProTestToken: "$(FOILARK_PRO_TEST_TOKEN_PLIST)"
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
@@ -93,6 +97,11 @@ targets:
         # The script below deletes a folder Xcode copied into the bundle; a sandboxed script may only write its
         # declared outputs.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        Debug:
+          FOILARK_PRO_TEST_TOKEN_PLIST: "$(FOILARK_PRO_TEST_TOKEN)"
+        Release:
+          FOILARK_PRO_TEST_TOKEN_PLIST: ""
     postBuildScripts:
       # FoilarkCV's OpenCV xcframework is static (linked into the app binary), but Xcode still copies its
       # opencv2.framework folder into the app's Frameworks, without an executable: the simulator and the App Store
@@ -104,6 +113,14 @@ targets:
           - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/opencv2.framework
         script: |
           rm -rf "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/opencv2.framework"
+      # The Pro tester token is a Debug-only key: any other configuration (Release, TestFlight, App Store) ships
+      # without it, even when FOILARK_PRO_TEST_TOKEN is set in the environment (review d5a).
+      - name: Drop the Pro test token outside Debug
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "${CONFIGURATION}" != "Debug" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :FoilarkProTestToken" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}" 2>/dev/null || true
+          fi
 
   FoilarkTests:
     type: bundle.unit-test

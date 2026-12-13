@@ -146,6 +146,12 @@ final class GRDBCollectionStore: CollectionStore {
         database.observeSearch(terms, languages: languages.sorted(), limit: limit, query: query)
     }
 
+    func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        database.observeSearchThrowing(terms, languages: languages.sorted(), limit: limit, query: query)
+    }
+
     // MARK: Wishlist
 
     func observeWishlist() -> AsyncStream<[WantedWithCard]> { database.observeWishlist() }
@@ -191,7 +197,27 @@ final class GRDBCollectionStore: CollectionStore {
     }
 
     func importState(for data: BackupData) async throws -> BackupImportState {
-        try await database.read { db in
+        try await database.read { db in try Self.importState(for: data, in: db) }
+    }
+
+    /// Reads the state, plans and applies in one write transaction (review d5a, Android `db.withTransaction`).
+    func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan {
+        do {
+            return try await database.write { db in
+                let state = try Self.importState(for: data, in: db)
+                let plan = BackupImportPlanner.plan(data, collectionNamesByCopy: collectionNamesByCopy, state: state, now: now)
+                try Self.apply(plan, in: db)
+                return plan
+            }
+        } catch let error as DatabaseError {
+            throw BackupFormatError("Backup doesn't fit this app's data: \(error.message ?? error.description)")
+        } catch let error as StoredValueError {
+            throw BackupFormatError("Backup doesn't fit this app's data: \(error)")
+        }
+    }
+
+    static func importState(for data: BackupData, in db: Database) throws -> BackupImportState {
+        do {
             let catalog = CatalogDao(db)
             let copies = CopyDao(db)
             let collections = CollectionDao(db)

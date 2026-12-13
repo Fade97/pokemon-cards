@@ -49,6 +49,26 @@ extension AppDatabase {
         }
     }
 
+    /// `observeSearch` that hands a failing read (the set-name check or a page) to the consumer (review d5a).
+    func observeSearchThrowing(_ terms: SearchTerms, languages: [String], limit: Int = CatalogSearch.pageSize, query: String? = nil)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        let writer = self.writer
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let resolved = try await writer.read { try CatalogSearch.resolve(terms, languages: languages, query: query, in: $0) }
+                    let pages = self.observeThrowing { try CatalogSearch.page(resolved, languages: languages, limit: limit, in: $0) }
+                    for try await page in pages { continuation.yield(page) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     // MARK: CopyDao
 
     func observeCardCount() -> AsyncStream<Int> {

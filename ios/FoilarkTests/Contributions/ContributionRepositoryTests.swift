@@ -67,6 +67,49 @@ final class ContributionRepositoryTests: XCTestCase {
         XCTAssertNil(emptyConsent, "an empty consent version is no consent")
     }
 
+    // Review d5a: the background request follows the queue, made while work waits and dropped once it drained.
+    func testTheBackgroundRequestFollowsTheQueue() async throws {
+        let rig = makeRig()
+        let requests = LockedBox(0)
+        let drops = LockedBox(0)
+        func reconcile() async {
+            await ContributionBackground.reconcile(
+                rig.repo, request: { requests.update { $0 += 1 } }, drop: { drops.update { $0 += 1 } }
+            )
+        }
+
+        await reconcile()
+        XCTAssertEqual([requests.value, drops.value], [0, 1], "an empty queue needs no background run")
+
+        _ = try await rig.repo.contribute(cardId: "sv03.5-006", lang: "de", jpeg: jpegWithMetadataFixture)
+        let waiting = try await rig.repo.hasPendingWork()
+        XCTAssertTrue(waiting)
+        await reconcile()
+        XCTAssertEqual([requests.value, drops.value], [1, 1])
+
+        _ = try await rig.repo.processQueue()
+        let left = try await rig.repo.hasPendingWork()
+        XCTAssertFalse(left)
+        await reconcile()
+        XCTAssertEqual([requests.value, drops.value], [1, 2])
+    }
+
+    func testTheForegroundRunnerReconcilesOnceTheQueueDrains() async throws {
+        let rig = makeRig()
+        _ = try await rig.repo.contribute(cardId: "sv03.5-006", lang: "de", jpeg: jpegWithMetadataFixture)
+        let idle = AsyncStream<Bool>.makeStream()
+        let runner = ContributionQueueRunner(sleep: { _ in }, onIdle: { repo in
+            idle.continuation.yield((try? await repo.hasPendingWork()) ?? true)
+        })
+        runner.attach(rig.repo)
+
+        var iterator = idle.stream.makeAsyncIterator()
+        let pendingWhenIdle = await iterator.next()
+        XCTAssertEqual(pendingWhenIdle, false, "onIdle runs after the queue drained")
+        let uploads = await rig.api.uploads
+        XCTAssertEqual(uploads.count, 1)
+    }
+
     func testQueuedScanIsUploadedWithoutMetadataAndItsTokenKept() async throws {
         let rig = makeRig()
         let id = try await XCTUnwrapAsync(try await rig.repo.contribute(cardId: "sv03.5-006", lang: "de", jpeg: jpegWithMetadataFixture))

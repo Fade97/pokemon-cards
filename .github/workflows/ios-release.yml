@@ -123,6 +123,17 @@ jobs:
           test -d build/Foilark.xcarchive/Products/Applications/Foilark.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/Foilark.xcarchive/Products/Applications/Foilark.app/Info.plist
 
+      # The Pro tester token (FOILARK_PRO_TEST_TOKEN) is a Debug-only Info.plist key; a Release archive must not carry
+      # it, even empty. The value is never printed.
+      - name: No Pro test token in the archive
+        run: |
+          plist=build/Foilark.xcarchive/Products/Applications/Foilark.app/Info.plist
+          if /usr/libexec/PlistBuddy -c 'Print :FoilarkProTestToken' "$plist" > /dev/null 2>&1; then
+            echo "::error::The archived Info.plist contains FoilarkProTestToken; Release builds must not ship it"
+            exit 1
+          fi
+          echo "FoilarkProTestToken is absent from the archive"
+
       - name: Export .ipa
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

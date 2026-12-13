@@ -113,6 +113,7 @@ final class GRDBPriceHistoryRepository: PriceHistoryRepository, Sendable {
                 } catch {
                     return .failed(reason: PriceHTTP.reason(error))
                 }
+                if Task.isCancelled { return .failed(reason: PriceHTTP.reason(CancellationError())) }
                 let cards = chunk.flatMap { $0.cards }
                 let rows = chunk.flatMap { group in group.cards.flatMap { result[group.set]?.cards[$0] ?? [] } }
                 do {

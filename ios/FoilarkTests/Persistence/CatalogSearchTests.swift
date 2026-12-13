@@ -31,6 +31,28 @@ final class CatalogSearchTests: XCTestCase {
 
     private func ids(_ page: SearchPage) -> Set<String> { Set(page.hits.map(\.card.id)) }
 
+    // Review d5a: a catalog that can't be read ends the throwing search with the error, not as an empty success.
+    func testAnUnreadableCatalogEndsTheThrowingSearchWithItsError() async throws {
+        try await seed()
+        let store = GRDBCollectionStore(database: db)
+        let ok = store.observeSearchThrowing(SearchTerms.parse("Pikachu")!, languages: ["en"], limit: 10, query: nil)
+        var okIterator = ok.makeAsyncIterator()
+        let page = try await okIterator.next()
+        XCTAssertEqual(page?.hits.contains { $0.card.id == "sv03.5-025" }, true)
+
+        // The search counts owned copies; a table that is gone stands in for a damaged database.
+        try await db.execute(sql: "DROP TABLE scan_session_copies")
+        try await db.execute(sql: "DROP TABLE collection_copies")
+        try await db.execute(sql: "DROP TABLE owned_copies")
+        let broken = store.observeSearchThrowing(SearchTerms.parse("Pikachu")!, languages: ["en"], limit: 10, query: nil)
+        do {
+            for try await _ in broken {}
+            XCTFail("the read failure must reach the consumer")
+        } catch {
+            XCTAssertFalse(error is CancellationError)
+        }
+    }
+
     /// #220: a set whose name ends in a number is found as the set, not as that card number.
     func testASetNameEndingInANumberFindsTheWholeSet() async throws {
         try await seed()

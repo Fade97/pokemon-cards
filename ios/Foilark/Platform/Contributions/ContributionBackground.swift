@@ -34,11 +34,32 @@ enum ContributionBackground {
             let work = Task {
                 let outcome = (try? await repository.processQueue()) ?? .retry
                 // Android retries with backoff: ask for another run after the first backoff step.
-                if outcome == .retry { schedule(after: ContributionBackoff.delay(afterAttempts: 1)) }
+                if outcome == .retry {
+                    schedule(after: ContributionBackoff.delay(afterAttempts: 1))
+                } else {
+                    await reconcile(repository)
+                }
                 box.value.setTaskCompleted(success: outcome != .retry)
             }
             task.expirationHandler = { work.cancel() }
         }
+    }
+
+    /// Keeps the background request in line with the queue (review d5a): requested while uploads or withdrawals wait,
+    /// cancelled once the queue is empty. Runs when work enters the queue, when a run drains it and on foreground.
+    static func reconcile(
+        _ repository: ContributionRepository,
+        request: @Sendable () -> Void = { ContributionBackground.schedule() },
+        drop: @Sendable () -> Void = { ContributionBackground.cancel() }
+    ) async {
+        guard let pending = try? await repository.hasPendingWork() else { return }
+        if pending { request() } else { drop() }
+    }
+
+    /// Drops a pending request: nothing is queued.
+    static func cancel() {
+        guard registered.withValue({ $0 }) else { return }
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
     }
 
     /// Asks the system for a run with a network, not before `delay` seconds; replaces a pending request.

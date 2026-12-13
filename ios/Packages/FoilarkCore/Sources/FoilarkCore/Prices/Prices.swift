@@ -75,10 +75,10 @@ public enum PriceSelection {
         var unpriced = 0
         for copy in copies {
             if let quote = quote(pricesByCard[copy.cardId] ?? [], source: source, copy: copy) {
-                sum += quote.amountMinor * Int64(copy.quantity)
-                priced += copy.quantity
+                sum = sum.addingValue(quote.amountMinor, times: copy.quantity)
+                priced = priced.saturatingAdd(copy.quantity)
             } else {
-                unpriced += copy.quantity
+                unpriced = unpriced.saturatingAdd(copy.quantity)
             }
         }
         return CollectionValue(amountMinor: sum, source: source, unpricedCopies: unpriced, pricedCopies: priced)
