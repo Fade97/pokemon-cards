@@ -24,6 +24,7 @@ struct RouteView: View {
         case .contributions: ContributionsView()
         case .design: DesignGalleryView()
         case .licenses: LicensesView()
+        case .languages: LanguagesView()
         case .languagePicker: LanguagePickerView()
         }
     }

@@ -832,6 +832,116 @@
         }
       }
     },
+    "packs_all_installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All available card languages are installed."
+          }
+        }
+      }
+    },
+    "packs_broken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damaged, so recognition skips this language. Download it again."
+          }
+        }
+      }
+    },
+    "packs_catalog_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the available languages…"
+          }
+        }
+      }
+    },
+    "packs_catalog_unreachable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The language download service is not reachable. Check the connection and try again, or add languages later in Settings."
+          }
+        }
+      }
+    },
+    "packs_catalog_update_app": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These language packs need a newer version of the app. Your installed languages keep working."
+          }
+        }
+      }
+    },
+    "packs_download_again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download again"
+          }
+        }
+      }
+    },
+    "packs_downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "packs_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download failed: %1$@"
+          }
+        }
+      }
+    },
+    "packs_installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "packs_installing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing…"
+          }
+        }
+      }
+    },
     "packs_mobile_data": {
       "extractionState": "manual",
       "localizations": {
@@ -865,6 +975,28 @@
         }
       }
     },
+    "packs_model_broken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recognition model is damaged and will be downloaded again."
+          }
+        }
+      }
+    },
+    "packs_model_storage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognition model: %1$@"
+          }
+        }
+      }
+    },
     "packs_none": {
       "extractionState": "manual",
       "localizations": {
@@ -872,6 +1004,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "No language installed yet, so scanning can't recognize cards."
+          }
+        }
+      }
+    },
+    "packs_not_available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available yet"
+          }
+        }
+      }
+    },
+    "packs_picker_download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        }
+      }
+    },
+    "packs_picker_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card recognition works offline. Each language is a download with its cards and their fingerprints; card images load when you look at them. You can add or remove languages later in Settings."
           }
         }
       }
@@ -898,6 +1063,72 @@
         }
       }
     },
+    "packs_picker_total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download: %1$@"
+          }
+        }
+      }
+    },
+    "packs_remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "packs_remove_language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@"
+          }
+        }
+      }
+    },
+    "packs_remove_last_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is your only card language: scanning stops until you add one. Your copies and collections stay."
+          }
+        }
+      }
+    },
+    "packs_remove_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards in this language are no longer recognized. Your copies and collections stay."
+          }
+        }
+      }
+    },
+    "packs_remove_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@?"
+          }
+        }
+      }
+    },
     "packs_retry": {
       "extractionState": "manual",
       "localizations": {
@@ -916,6 +1147,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cards are recognized in the languages installed here. Downloads continue in the background and new sets arrive as small updates."
+          }
+        }
+      }
+    },
+    "packs_sync_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last update failed: %1$@"
+          }
+        }
+      }
+    },
+    "packs_waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for a connection"
+          }
+        }
+      }
+    },
+    "packs_waiting_wifi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Wi-Fi"
           }
         }
       }
