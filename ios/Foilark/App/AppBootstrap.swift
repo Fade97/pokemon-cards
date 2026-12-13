@@ -34,10 +34,11 @@ enum AppBootstrap {
             into: container, database: database, importer: importer, defaults: defaults, filesDirectory: files,
             images: CardImageService.makeDefault(), uploader: HTTPContributionUploader(baseURL: apiBaseURL)
         )
-        // Scan contributions (#14): uploads and withdrawals also while the app is in the background.
+        // Scan contributions (#14): uploads and withdrawals also while the app is in the background. The request follows
+        // the queue: made when work enters it (`requestRun`), dropped when a run drains it.
         if let contributions = container.contributionRepository {
             ContributionBackground.register(contributions)
-            ContributionBackground.schedule()
+            Task { await ContributionBackground.reconcile(contributions) }
         }
         // Price alerts (#76): the daily check's launch handler (before launching ends) and notification taps that open
         // `foilark://card/{cardId}/{language}`.
@@ -131,14 +132,18 @@ enum AppBootstrap {
             copiesInSet: { try await collections.copiesInSet($0) }
         )
 
-        let runner = ContributionQueueRunner()
+        let runner = ContributionQueueRunner(onIdle: { await ContributionBackground.reconcile($0) })
         let contributions = ContributionRepository(
             store: GRDBContributionStore(database: database),
             filesDir: filesDirectory,
             api: uploader,
             // Only while the consent the user accepted is the text this app shows: a newer text needs a new consent.
             acceptedConsent: { stored.acceptedContributionConsent },
-            requestRun: { runner.request() },
+            // In-process now, and a background request in case the app leaves before the queue is through.
+            requestRun: {
+                runner.request()
+                ContributionBackground.schedule()
+            },
             collectsNotCards: isDebugBuild,
             clock: clock
         )
@@ -188,13 +193,18 @@ struct StoredSettings: @unchecked Sendable {
 /// time, a request during a run runs it again afterwards, and `QueueOutcome.retry` (or an error) waits
 /// `ContributionBackoff` before the next attempt. In the background `ContributionBackground` runs the same queue.
 final class ContributionQueueRunner: Sendable {
-    private let state = State()
+    private let state: State
     private let sleep: @Sendable (TimeInterval) async -> Void
 
-    init(sleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
-        try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
-    }) {
+    /// - Parameter onIdle: after a run left nothing to retry: `ContributionBackground.reconcile` in the app.
+    init(
+        sleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
+            try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+        },
+        onIdle: @escaping @Sendable (ContributionRepository) async -> Void = { _ in }
+    ) {
         self.sleep = sleep
+        state = State(onIdle: onIdle)
     }
 
     /// The queue to run; a request before this is kept and runs once it is attached.
@@ -210,6 +220,9 @@ final class ContributionQueueRunner: Sendable {
         private var repository: ContributionRepository?
         private var running = false
         private var again = false
+        private let onIdle: @Sendable (ContributionRepository) async -> Void
+
+        init(onIdle: @escaping @Sendable (ContributionRepository) async -> Void) { self.onIdle = onIdle }
 
         func attach(_ repository: ContributionRepository, sleep: @escaping @Sendable (TimeInterval) async -> Void) {
             self.repository = repository
@@ -238,6 +251,7 @@ final class ContributionQueueRunner: Sendable {
                 }
             }
             running = false
+            await onIdle(repository)
         }
     }
 }

@@ -138,6 +138,12 @@ final class ContributionRepository: Sendable {
 
     func observe() -> AsyncStream<[ContributionQueueItem]> { store.observeAll() }
 
+    /// Whether an upload or a withdrawal still waits: the background request is kept exactly while this holds.
+    func hasPendingWork() async throws -> Bool {
+        if try await !store.pendingWithdrawals().isEmpty { return true }
+        return try await !store.pendingUploads().isEmpty
+    }
+
     /// Queues the crop of a confirmed scan when the user contributes; returns the queue id (to take it back with
     /// `withdraw` if the scan is undone), or nil when contributing is off. Metadata is stripped before the file is
     /// stored, so not even the queue holds any. `predicted` is the scanner's top match when the user picked another

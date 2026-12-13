@@ -102,8 +102,11 @@ final class AppContainer {
     /// The market whose price leads, now and after every change of the setting.
     func observeMainPriceSource() -> AsyncStream<PriceSource> { MainPriceSource.observe(settings: settings) }
 
-    /// On every `scenePhase == .active`: the alerts' schedule and a missed daily check.
+    /// On every `scenePhase == .active`: the alerts' schedule and a missed daily check, the pack poll iOS didn't run in
+    /// the background, and the contribution queue's background request.
     func appDidBecomeActive() {
+        packSync?.appDidBecomeActive()
+        if let contributions = contributionRepository { Task { await ContributionBackground.reconcile(contributions) } }
         guard let alerts = priceAlerts else { return }
         Task { await alerts.appDidBecomeActive() }
     }
