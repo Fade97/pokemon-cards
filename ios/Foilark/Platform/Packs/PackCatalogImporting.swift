@@ -9,6 +9,30 @@ import FoilarkCore
 protocol PackCatalogImporting: Sendable {
     /// Idempotent and crash-safe: the manager calls it again for a pack until it succeeded once.
     func importPack(lang: String, sets: [PackSet], cards: [PackCard]) async throws
+
+    /// False while there is no database to import into (it failed to open): the packs wait, unimported, as without an
+    /// importer, instead of failing every sync.
+    var isReady: Bool { get }
+}
+
+extension PackCatalogImporting {
+    var isReady: Bool { true }
+}
+
+/// The importer the pack manager gets at launch, before the database is known to open (review d5a): it forwards to
+/// the real one once `AppBootstrap` connected the database, possibly on a later retry.
+final class DeferredPackCatalogImporter: PackCatalogImporting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var target: (any PackCatalogImporting)?
+
+    func connect(_ importer: any PackCatalogImporting) { lock.withLock { target = importer } }
+
+    var isReady: Bool { lock.withLock { target != nil } }
+
+    func importPack(lang: String, sets: [PackSet], cards: [PackCard]) async throws {
+        guard let target = lock.withLock({ target }) else { throw PackIOError("The card database is not open") }
+        try await target.importPack(lang: lang, sets: sets, cards: cards)
+    }
 }
 
 /// The pure rules of `PackCatalogImporter`, so the database implementation and its tests share them.

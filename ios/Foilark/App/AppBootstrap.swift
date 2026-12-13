@@ -15,39 +15,80 @@ enum AppBootstrap {
 
     /// The container the app runs with. Opens `cardindex.db` in Application Support; the packs service imports into
     /// its catalog. If the database can't be opened the app still starts (packs, settings, images), the error is
-    /// logged and the data services stay nil, so the screens show their empty state instead of writing into a
-    /// throwaway database. The file is left alone, never deleted or recreated.
+    /// logged and kept in `AppContainer.startupError` with a retry (review d5a), and the data services stay nil, so
+    /// nothing writes into a throwaway database. The file is left alone, never deleted or recreated.
     static func live(defaults: UserDefaults = .standard) -> AppContainer {
-        let database: AppDatabase?
-        do {
-            database = try AppDatabase.open()
-        } catch {
-            log.error("the database could not be opened: \(String(describing: error), privacy: .public)")
-            database = nil
-        }
-        let importer = database.map { PackCatalogImporter(database: $0, preferredLanguages: { PackCatalogImporter.phoneLanguages() }) }
+        let importer = DeferredPackCatalogImporter()
         let container = AppContainer.live(defaults: defaults, importer: importer)
         let files = (try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )) ?? FileManager.default.temporaryDirectory
+        let images = CardImageService.makeDefault()
+        let uploader = HTTPContributionUploader(baseURL: apiBaseURL)
+        let connect = { @MainActor [weak container] (launching: Bool) in
+            guard let container else { return }
+            Self.connect(
+                container, open: { try AppDatabase.open() }, importer: importer, defaults: defaults, filesDirectory: files,
+                images: images, uploader: uploader, launching: launching
+            )
+        }
+        container.retryDataLayer = { connect(false) }
+        connect(true)
+        return container
+    }
+
+    /// Opens the database and wires everything on it into `container`; on failure records `startupError` and keeps
+    /// only the images. `launching` registers the background launch handlers, which iOS accepts only while the app
+    /// launches; a later retry leaves them to the next start. Returns whether the database opened.
+    @discardableResult
+    static func connect(
+        _ container: AppContainer,
+        open: () throws -> AppDatabase,
+        importer: DeferredPackCatalogImporter,
+        defaults: UserDefaults,
+        filesDirectory: URL,
+        images: CardImageService,
+        uploader: any ContributionUploader,
+        launching: Bool
+    ) -> Bool {
+        guard container.database == nil else { return true }
+        let database: AppDatabase
+        do {
+            database = try open()
+        } catch {
+            log.error("the database could not be opened: \(String(describing: error), privacy: .public)")
+            container.startupError = AppStartupError(message: String(describing: error))
+            if container.images == nil {
+                install(
+                    into: container, database: nil, importer: nil, defaults: defaults, filesDirectory: filesDirectory,
+                    images: images, uploader: uploader
+                )
+            }
+            return false
+        }
+        container.startupError = nil
+        let catalogImporter = PackCatalogImporter(database: database, preferredLanguages: { PackCatalogImporter.phoneLanguages() })
+        importer.connect(catalogImporter)
         install(
-            into: container, database: database, importer: importer, defaults: defaults, filesDirectory: files,
-            images: CardImageService.makeDefault(), uploader: HTTPContributionUploader(baseURL: apiBaseURL)
+            into: container, database: database, importer: catalogImporter, defaults: defaults, filesDirectory: filesDirectory,
+            images: images, uploader: uploader
         )
         // Scan contributions (#14): uploads and withdrawals also while the app is in the background. The request follows
         // the queue: made when work enters it (`requestRun`), dropped when a run drains it.
         if let contributions = container.contributionRepository {
-            ContributionBackground.register(contributions)
+            if launching { ContributionBackground.register(contributions) }
             Task { await ContributionBackground.reconcile(contributions) }
         }
         // Price alerts (#76): the daily check's launch handler (before launching ends) and notification taps that open
         // `foilark://card/{cardId}/{language}`.
         if let alerts = container.priceAlerts {
-            alerts.registerBackgroundTask()
+            if launching { alerts.registerBackgroundTask() }
             let router = container.router
             alerts.installNotificationDelegate { url in Task { @MainActor in router.handle(url: url) } }
         }
-        return container
+        // Packs installed while the database was closed reach the catalog now.
+        if !launching, let packs = container.packManager { Task { try? await packs.fillCatalogFromInstalled() } }
+        return true
     }
 
     /// A container on an empty in-memory database (GRDB `DatabaseQueue`) with files in a temporary directory, for

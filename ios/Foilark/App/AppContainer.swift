@@ -50,6 +50,14 @@ final class AppContainer {
     /// The one database of the app (Android `CardIndexDatabase.get`): every repository shares it, so every
     /// observation sees every write.
     var database: AppDatabase? = nil
+    /// Why the database could not be opened at launch (review d5a); nil when it is open or the container has none by
+    /// design (previews). The screens must show this instead of an empty collection; the file is left untouched.
+    var startupError: AppStartupError? = nil
+    /// Opens the database again and wires the data layer on success (`AppBootstrap.live` sets it).
+    @ObservationIgnored var retryDataLayer: (@MainActor () -> Void)? = nil
+
+    /// "Try again" on the startup error: opens the database again; `startupError` clears once it worked.
+    func retryOpeningDatabase() { retryDataLayer?() }
     /// Card metadata from the language packs (Android `AppContainer.catalog`).
     var catalog: (any CatalogSource)? = nil
     /// Writes language packs into the catalog; the pack manager calls it (Android `PackCatalogImporter`).
@@ -147,6 +155,12 @@ final class AppContainer {
         packPreferences.pickerDone = true
         isPickingLanguages = false
     }
+}
+
+/// The database failed to open at launch: the collection is unreadable, not empty. `message` is for the log and a
+/// support report, not a user-facing text.
+struct AppStartupError: Equatable, Sendable {
+    let message: String
 }
 
 /// When the app opens the language picker before anything else (`CardIndexApp.kt`, #39).

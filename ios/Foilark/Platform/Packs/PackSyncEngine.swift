@@ -340,7 +340,7 @@ final class PackSyncEngine: Sendable {
     /// language whose import fails doesn't stop the others; the first failure is thrown once all were tried, and the
     /// failed ones stay out of `catalogFilled` (`InstalledPacks.catalogPending`) for the next attempt.
     func fillCatalog(report: PackSyncReporter) async throws {
-        guard let importer else { return }
+        guard let importer, importer.isReady else { return }
         let now = store.installed
         var firstFailure: Error?
         for (lang, pack) in now.packs.sorted(by: { $0.key < $1.key }) {
