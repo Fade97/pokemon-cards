@@ -264,6 +264,10 @@ extension CollectionsHome {
                     .pearlText(.labelLarge)
                     .foregroundStyle(selected ? Pearl.primary : Pearl.onSurface)
                     .multilineTextAlignment(.center)
+                    // Android breaks a long label at a syllable with a hyphen ("Wish-list"); SwiftUI has no
+                    // hyphenation and broke "Wishlis-t" mid-word, so a one-word label shrinks to fit instead (200 %).
+                    .lineLimit(label.contains(" ") ? nil : 1)
+                    .minimumScaleFactor(0.6)
                     .padding(.horizontal, Spacing.sm)
                     .padding(.vertical, Spacing.xs)
                     .frame(maxWidth: .infinity, minHeight: Spacing.touchTarget, maxHeight: .infinity)
