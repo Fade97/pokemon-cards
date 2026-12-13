@@ -3,9 +3,18 @@ import SwiftUI
 
 @main
 struct FoilarkApp: App {
+    @State private var container = AppContainer()
+
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            AppShell()
+                .environment(container)
+                .environment(container.router)
+                .environment(container.settings)
+                .tint(Pearl.seaGlass)
+                // `foilark://card/{cardId}/{language}` (price alerts, #76). The scheme still has to be registered in
+                // the target's Info.plist (`CFBundleURLTypes`, project.yml) for the system to route it here.
+                .onOpenURL { container.router.handle(url: $0) }
         }
     }
 }
