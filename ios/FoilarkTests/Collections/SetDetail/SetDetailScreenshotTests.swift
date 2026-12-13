@@ -84,7 +84,8 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     private func screen(
         _ model: SetDetailViewModel, device: Device, share: Bool = true
     ) -> some View {
-        let handler: (@MainActor @Sendable (SetDetailShare) -> Void)? = share ? { _ in } : nil
+        var handler: (@MainActor @Sendable (SetDetailShare) -> Void)?
+        if share { handler = { _ in } }
         return SetDetailScreen(
             model: model,
             onBack: {},
@@ -229,7 +230,7 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     func testRenderPartlyPricedAndPinnedDark() async throws {
         var library = smallLibrary
         library.copies.append(SetDetailLibrary.copy(11, language: "de"))
-        let settings = MemorySetDetailSettings(setLegendVisits: SetLegend.firstVisits, featuredSet: SetDetailLibrary.setId)
+        let settings = MemorySetDetailSettings(featuredSet: SetDetailLibrary.setId, setLegendVisits: SetLegend.firstVisits)
         let model = try await loadedRig(library: library, settings: settings)
         try render("partly-priced-pinned-dark", scheme: .dark) { screen(model, device: .iPhone) }
     }
