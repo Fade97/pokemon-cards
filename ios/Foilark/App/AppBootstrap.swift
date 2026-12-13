@@ -34,6 +34,11 @@ enum AppBootstrap {
             into: container, database: database, importer: importer, defaults: defaults, filesDirectory: files,
             images: CardImageService.makeDefault(), uploader: HTTPContributionUploader(baseURL: apiBaseURL)
         )
+        // Scan contributions (#14): uploads and withdrawals also while the app is in the background.
+        if let contributions = container.contributionRepository {
+            ContributionBackground.register(contributions)
+            ContributionBackground.schedule()
+        }
         // Price alerts (#76): the daily check's launch handler (before launching ends) and notification taps that open
         // `foilark://card/{cardId}/{language}`.
         if let alerts = container.priceAlerts {
@@ -181,7 +186,7 @@ struct StoredSettings: @unchecked Sendable {
 
 /// Runs the contribution queue while the app is open (Android `ContributionWorker` on WorkManager): one run at a
 /// time, a request during a run runs it again afterwards, and `QueueOutcome.retry` (or an error) waits
-/// `ContributionBackoff` before the next attempt. Background runs (BGTaskScheduler) are not wired yet.
+/// `ContributionBackoff` before the next attempt. In the background `ContributionBackground` runs the same queue.
 final class ContributionQueueRunner: Sendable {
     private let state = State()
     private let sleep: @Sendable (TimeInterval) async -> Void

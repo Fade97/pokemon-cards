@@ -204,15 +204,17 @@ enum DemoMode {
         let sizes: [String: Int64] = ["en": 41_800_000, "de": 39_200_000, "fr": 38_600_000, "ja": 52_300_000]
         var packs: [String: Any] = [:]
         for (lang, size) in sizes {
+            let files: [String: Any] = [
+                "cards": file("\(lang)/cards-1.json.gz", size / 4), "index": file("\(lang)/index-1.bin", size - size / 4),
+            ]
             packs[lang] = [
                 "version": 1, "model": "demo", "dim": 4, "cards": 21, "modelSha256": demoHash, "indexSha256": demoHash,
-                "keysSha256": demoHash, "metadataCards": 21, "sets": 3, "size": size,
-                "files": ["cards": file("\(lang)/cards-1.json.gz", size / 4), "index": file("\(lang)/index-1.bin", size - size / 4)],
-            ]
+                "keysSha256": demoHash, "metadataCards": 21, "sets": 3, "size": size, "files": files,
+            ] as [String: Any]
         }
         let document: [String: Any] = [
             "formatVersion": 1,
-            "models": ["demo": ["embedder": file("models/demo.tflite", 18_400_000), "dim": 4]],
+            "models": ["demo": ["embedder": file("models/demo.tflite", 18_400_000), "dim": 4] as [String: Any]],
             "packs": packs,
         ]
         return try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys])

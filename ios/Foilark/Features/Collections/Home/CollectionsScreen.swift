@@ -116,7 +116,9 @@ struct CollectionsScreen: View {
             }
         } else if !state.loading {
             VStack(alignment: .leading, spacing: 0) {
-                HomeValueHeader(state: state) { onOpenCollection(AppRoute.allCards) }
+                HomeValueHeader(
+                    state: state, portfolio: model.portfolio, onPortfolioRange: { model.setPortfolioRange($0) }
+                ) { onOpenCollection(AppRoute.allCards) }
                 // Ready recaps (#175) wait here, above the switch.
                 ForEach(model.recaps, id: \.period) { entry in
                     CollectionsHome.RecapRow(entry: entry) { model.showRecap(entry.period) }
@@ -272,17 +274,31 @@ private struct HomeCollectionsSwitch: View {
 /// the set rows.
 private struct HomeValueHeader: View {
     let state: CollectionsUiState
+    /// Pro (#17): the portfolio chart under the value; nil without Pro.
+    var portfolio: HistoryUiState? = nil
+    var onPortfolioRange: (HistoryRange) -> Void = { _ in }
     let onOpenAll: () -> Void
 
     var body: some View {
         // The same 8 pt under the bar as the set screen and Search (#221).
-        CollectionsHome.ValueSummary(
-            value: state.value,
-            caption: CollectionsHome.plural("collections_summary", state.totalCopies),
-            label: CollectionsHome.valueLabel(source: state.source, value: state.value),
-            priceDate: state.priceDate,
-            onCaptionClick: onOpenAll
-        )
+        VStack(alignment: .leading, spacing: 0) {
+            CollectionsHome.ValueSummary(
+                value: state.value,
+                caption: CollectionsHome.plural("collections_summary", state.totalCopies),
+                label: CollectionsHome.valueLabel(source: state.source, value: state.value),
+                priceDate: state.priceDate,
+                onCaptionClick: onOpenAll
+            )
+            if let portfolio {
+                PriceHistoryBlock(state: portfolio, onRange: onPortfolioRange)
+                    .padding(.top, Spacing.md)
+                Text(CollectionsHome.text("history_portfolio_hint"))
+                    .pearlText(.bodySmall)
+                    .foregroundStyle(Pearl.onSurfaceVariant)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Spacing.xs)
+            }
+        }
         .padding(.horizontal, CollectionsHome.screenPadding)
         .padding(.top, Spacing.sm)
     }

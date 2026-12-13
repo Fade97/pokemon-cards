@@ -65,11 +65,16 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: de.fabianduerkop.foilark
             CFBundleURLSchemes: [foilark]
-        # Background refresh: language packs (PackSyncCoordinator) and the daily price-alert check (ADR 0013).
-        UIBackgroundModes: [fetch]
+        # Background work: language packs (PackSyncCoordinator) and the daily price-alert check (ADR 0013) as
+        # refresh tasks, scan contribution uploads (ContributionBackground) as a processing task with a network.
+        UIBackgroundModes: [fetch, processing]
         BGTaskSchedulerPermittedIdentifiers:
           - de.fabianduerkop.foilark.pack-sync
           - de.fabianduerkop.foilark.alerts
+          - de.fabianduerkop.foilark.contributions
+        # Debug builds: the Pro tester token for the price history (ProTestToken), from the build setting
+        # FOILARK_PRO_TEST_TOKEN; empty unless a developer sets it locally. Never committed.
+        FoilarkProTestToken: "$(FOILARK_PRO_TEST_TOKEN)"
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
