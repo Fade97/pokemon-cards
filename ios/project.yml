@@ -26,6 +26,10 @@ settings:
 packages:
   FoilarkCore:
     path: Packages/FoilarkCore
+  # On-device recognition (LiteRT embedder and corner model, OpenCV detection via FoilarkCV, Vision OCR) for the
+  # live scan (Features/Scan/VisionScanEngine.swift).
+  FoilarkVision:
+    path: Packages/FoilarkVision
   # SQLite persistence (Platform/Persistence), the iOS counterpart of Room. Exact pin: schema and query behaviour
   # are tested against this version.
   GRDB:
@@ -42,6 +46,7 @@ targets:
           - Info.plist
     dependencies:
       - package: FoilarkCore
+      - package: FoilarkVision
       - package: GRDB
         product: GRDB
     info:
@@ -80,6 +85,20 @@ targets:
         PRODUCT_NAME: Foilark
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
+        # The script below deletes a folder Xcode copied into the bundle; a sandboxed script may only write its
+        # declared outputs.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      # FoilarkCV's OpenCV xcframework is static (linked into the app binary), but Xcode still copies its
+      # opencv2.framework folder into the app's Frameworks, without an executable: the simulator and the App Store
+      # refuse such a bundle ("missing or invalid CFBundleExecutable"). Nothing loads it at run time.
+      - name: Remove static opencv2.framework copy
+        basedOnDependencyAnalysis: false
+        # The copy as input: the build system runs the script after the copy, not alongside it.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/opencv2.framework
+        script: |
+          rm -rf "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/opencv2.framework"
 
   FoilarkTests:
     type: bundle.unit-test
