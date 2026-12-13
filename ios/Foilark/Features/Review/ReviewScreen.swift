@@ -749,8 +749,23 @@ private struct ReviewFooter: View {
         let buttons = stacked
             ? AnyLayout(VStackLayout(spacing: Spacing.sm))
             : AnyLayout(HStackLayout(spacing: Spacing.md))
+        let buttonRow = buttons {
+            SecondaryButton(String(localized: "review_skip"), enabled: enabled, fillWidth: true, action: onSkip)
+            PrimaryButton(
+                ReviewLabels.text(saving ? "review_confirm_saving" : "review_confirm"),
+                enabled: enabled && draft.canConfirm,
+                fillWidth: true,
+                action: onConfirm
+            )
+        }
+        let failedNotice = saveFailed ? StatusNotice(String(localized: "review_confirm_failed"), tone: .error) : nil
         // Little top padding: the button's 48 pt touch height already spaces the summary line (#218).
         VStack(alignment: .leading, spacing: Spacing.sm) {
+            // The buttons come first at the accessibility sizes, so that the part of the footer that scrolls is the summary.
+            if stacked {
+                failedNotice
+                buttonRow
+            }
             summaryLayout {
                 Text(ReviewLabels.confirmSummary(draft: draft, card: card) ?? String(localized: "review_pick_variant"))
                     .pearlText(.bodySmall)
@@ -771,15 +786,9 @@ private struct ReviewFooter: View {
                     .pearlText(.bodySmall)
                     .foregroundStyle(Pearl.onSurfaceVariant)
             }
-            if saveFailed { StatusNotice(String(localized: "review_confirm_failed"), tone: .error) }
-            buttons {
-                SecondaryButton(String(localized: "review_skip"), enabled: enabled, fillWidth: true, action: onSkip)
-                PrimaryButton(
-                    ReviewLabels.text(saving ? "review_confirm_saving" : "review_confirm"),
-                    enabled: enabled && draft.canConfirm,
-                    fillWidth: true,
-                    action: onConfirm
-                )
+            if !stacked {
+                failedNotice
+                buttonRow
             }
         }
         .padding(.leading, Spacing.gutter)
