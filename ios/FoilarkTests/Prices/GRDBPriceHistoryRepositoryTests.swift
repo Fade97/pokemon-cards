@@ -248,8 +248,9 @@ final class GRDBPriceHistoryRepositoryTests: XCTestCase {
         }
         let repository = makeRepository(api)
 
-        async let one = repository.refresh(cardIds: ["a-1"], from: date("2026-11-01"))
-        async let two = repository.refresh(cardIds: ["b-1"], from: date("2026-11-01"))
+        let from = date("2026-11-01")
+        async let one = repository.refresh(cardIds: ["a-1"], from: from)
+        async let two = repository.refresh(cardIds: ["b-1"], from: from)
         _ = await (one, two)
 
         XCTAssertEqual(api.calls.count, 2)
