@@ -1,21 +1,44 @@
 # FoilarkVision
 
-On-device recognition for the iOS app. For now it holds the card **embedder**: the pack's `.tflite` model on LiteRT,
-the iOS port of Android's `recognition/Embedder.kt` (plan task 0.5, [BUILD-PLAN](../../../docs/ios/BUILD-PLAN.md)).
-Corner model, OpenCV detection/rectification and Vision OCR follow in task 2.3. iOS 17+, not linked into the app yet.
+On-device recognition for the iOS app: the port of Android's `recognition/` package (plan task 2.3,
+[BUILD-PLAN](../../../docs/ios/BUILD-PLAN.md)). Detection and pixel transforms come from [FoilarkCV](../FoilarkCV)
+(OpenCV 5.1.0), the pure logic (index, kNN, 180° check, two-pass, outline gate, number rerank) from
+[FoilarkCore](../FoilarkCore); this package adds the models (LiteRT), Apple Vision OCR and the engine around them.
+iOS 17+, not linked into the app yet.
 
 ```swift
-let embedder = try Embedder(modelURL: modelFile, threads: 4, preferMetal: true)
-embedder.backend                 // .cpu or .metal, whatever actually runs
-embedder.metalUnavailableReason  // why Metal was not used, nil if it runs or was not asked for
-let vector = try embedder.embed(rgbPixels: rgb, width: w, height: h)   // [Float], dim 256, L2-normalised
+let packs = try LoadedPacks(model: InstalledModel(id: id, embedderFile: e, cornersFile: c), packs: contents)
+let engine = try RecognitionEngine(packs: packs, numberReader: VisionNumberReader())
+await engine.startMetalUpgrade()                       // optional: Metal compiles in the background, CPU meanwhile
+
+// Photo (upright CGImage): classic detection on the whole image, OCR + rerank.
+let result = try await engine.recognize(BGRAImage(cgImage: photo)!)
+// Camera frame: copy the BGRA pixel buffer, detect inside the scan guide.
+let frame = BGRAImage(pixelBuffer: pixelBuffer)!
+let guide = ScanGuide.forFrame(width: frame.width, height: frame.height).searchArea
+let (detection, scan) = try await engine.scan(frame, guide: guide, kind: engine.hasLearnedDetector ? .learned : .classic)
+result.best.card; result.quad; result.flipped; result.reading; result.timings   // Android RecognitionResult
 ```
+
+## Android → iOS
+
+| Android (`recognition/`) | iOS | Notes |
+|---|---|---|
+| `RecognitionEngine.kt` | `RecognitionEngine.swift` | an `actor` on its own serial `DispatchSerialQueue` (synchronous CPU work and the OCR wait stay off the cooperative pool); same steps: detect → rectify 252×352 → embed crop + 180° crop → kNN + 180° check → number strip 630×880, `NUM_BOX`, 2× cubic → OCR → rerank; `identifyTwoPass`, `readNumber`, `detect(area:kind:)`, `Timings` (ms as `Double`), `RecognitionResult`, `ModelInfo` |
+| `CardDetector.kt` (`detect`, `rectify`, `centerCropFallback`) | FoilarkCV `detectCard`/`rectify`, FoilarkCore `ScanGuide.centerCropFallback` | |
+| `CornerDetector.kt` | `CornerDetector.swift` | guide area → 192×256 `INTER_AREA` (OpenCV) → RGB/255 → LiteRT CPU → corners × area + offset, score = mean peak; `passesGate` = score ≥ 0.10 and card-shaped (`detect_app`) |
+| `Embedder.kt` | `Embedder.swift` | `embed(image:)` resizes with OpenCV `INTER_AREA` (bit-identical to Android/Python); the Swift area resize stays for `embed(rgbPixels:)` |
+| `NumberReader.kt` (`NumberReader`, `TimedNumberReader`) | `NumberReader.swift` | same single-read/timeout/busy rules, 5 s timeout |
+| `MlKitNumberReader.kt` | `VisionNumberReader.swift` | `VNRecognizeTextRequest`, `.accurate`, language correction off, `en-US`; of each line's top 3 candidates the first with a `number/total` pattern wins (Vision has no whitelist); CPU-only on the simulator |
+| `CollectorNumberReading.kt` | `CollectorNumberReading.swift` (`parseCollectorNumber`, `numberKey`) + FoilarkCore `rerank` | parsing is not in FoilarkCore yet |
+| `PackChecksums.kt` | FoilarkCore `PackChecksums` | the engine checks model SHA-256s when `InstalledModel` carries them |
+| `data/packs/LoadedPacks` | `LoadedPacks` / `InstalledModel` | input only; download and storage are the pack store's job |
 
 ## Preprocessing (same as Android)
 
 | Step | Android `Embedder.embed` | Here |
 |---|---|---|
-| Resize | OpenCV `INTER_AREA` to 224 × 224 (squash, no crop) | `Preprocess.resizeArea`, a port of OpenCV's area tables; within 1 of OpenCV on downscaling (checked against `cv2` for 367×512, 448×448, 300×420) |
+| Resize | OpenCV `INTER_AREA` to 224 × 224 (squash, no crop) | `embed(image:)` (the engine's path): the same OpenCV call through FoilarkCV (OpenCV 5.1.0 as on Android). `embed(rgbPixels:)` keeps `Preprocess.resizeArea`, a Swift port of OpenCV's area tables (within 1 of OpenCV; slow in Debug) |
 | Channels | BGR crop → RGB | input is RGB bytes, 3 per pixel, no row padding |
 | Scale | byte / 255, float32 NHWC `1×224×224×3` | same; ImageNet normalisation is inside the model |
 | Output | L2-normalised in Float | same (`Embedder.normalized`) |
@@ -85,15 +108,72 @@ from the Lab view (task 4.6).
 ## Tests
 
 `xcodebuild test -scheme FoilarkVision -destination 'platform=iOS Simulator,name=iPhone 17'` (CI: `vision` job in
-`.github/workflows/ios.yml`). The tests download `catalog.json` and the English pack's embedder from
-`https://cards-api.fdu.gg/v1/packs/` (network needed), feed synthetic gradient+noise images (`SyntheticImage.swift`,
-no card art) and compare with `Tests/FoilarkVisionTests/Resources/reference-embeddings.json`. When the catalog
-switches to a new model, the cosine check is skipped with a log line until the reference is regenerated:
+`.github/workflows/ios.yml`, which copies every `[FoilarkVision]` line into the job summary).
+
+| Suite | Needs | What |
+|---|---|---|
+| `EmbedderTests` | network | the catalog's embedder on synthetic gradient+noise images (`SyntheticImage.swift`) vs `Resources/reference-embeddings.json` (Python `ai-edge-litert`); CPU threads, Metal probe |
+| `EngineSyntheticTests` | network | the whole engine on drawn cards (`SyntheticScene.swift`, no card art) with the catalog's embedder and corner model: detection, 180° check, fallback box, learned corners, two-pass, `scan`, Vision OCR + rerank, Metal upgrade in the background, stage timings |
+| `RecognitionParityTests` | fixture bundle | the parity gate against `ml/ios_fixtures.py` (below); skips when `ios/FoilarkTests/Fixtures/bundle` is absent |
+| `CollectorNumberReadingTests`, `TimedNumberReaderTests` | – | ports of Android's `RecognitionLogicTest` (number part) and `TimedNumberReaderTest` |
+
+The fixture bundle is private (card-art derived, [MANIFEST](../../FoilarkTests/Fixtures/MANIFEST.md)): CI fetches it
+with `ios/scripts/ci/fetch-fixtures.sh` and the `FIXTURES_S3_*` secrets; the simulator reads it straight from the
+checkout (`FOILARK_FIXTURES_DIR` overrides the location). When the catalog switches to a new embedder, the reference
+cosine check is skipped with a log line until it is regenerated:
 
 ```sh
 uv venv .venv && uv pip install -p .venv ai-edge-litert==2.4.1 opencv-python-headless numpy
 .venv/Scripts/python -I scripts/make_reference.py <model.tflite> <model-id> Tests/FoilarkVisionTests/Resources/reference-embeddings.json
 ```
+
+## Parity with Python (fixture bundle `2381d56a0f0b`, CPU, iPhone simulator)
+
+[CI run 49110488000](https://github.com/Fade97/pokemon-cards/actions/runs/49110488000), `macos-26`, Xcode 26.6, Debug.
+
+| Category | n | quad ≤ 2 px | cosine ≥ 0.995 | top-1 = Python | top-1 after OCR = truth | learned quad ≤ 2 px |
+|---|---|---|---|---|---|---|
+| normal | 5 | 5 | 5 | 5 | 5 | 2 |
+| tilted | 5 | 5 | 5 | 5 | 5 | 3 |
+| rot180 | 3 | 3 | 3 | 3 | 3 | 1 |
+| lowlight | 3 | 3 | 3 | 3 | 3 | 1 |
+| number | 3 | 3 | 3 | 3 (after the Vision rerank) | 3 | 3 |
+| fallback | 1 | 1 | 1 | 1 | 1 | 1 |
+| **all** | **20** | **20** | **20** | **20** | **20** | 11 |
+
+- **Quad**: the classic detector (FoilarkCV) reproduces Python's corners to 0.00 px on all 20, `found` and `flipped`
+  included; the fallback fixture gets the same centred box.
+- **Embedding** of the crop rectified from the expected quad: cosine 0.99998–1.00000. The crop bytes are never
+  bit-identical to Python's (x86 OpenCV build there, ARM here), but the 16 × 16 thumbnails differ by at most 0.01 on
+  average. For a flipped card the crop is rectified with the detector's corner order and then turned by 180°, as the
+  pipeline does; rectifying with the rolled quad samples half a pixel off (cosine 0.983–0.994).
+- **Vision**: read the printed number on 3/3 `number` fixtures (`056/165`, `053/086`, `022/088`; the target was ≥ 2/3),
+  and the rerank put the expected card first each time. Over all 20 strips it read a correct number on 6; on the
+  others it returned no `number/total` line (no wrong number), so the embedding order stands. Tesseract was only
+  checked on the 3 `number` strips, so there is no like-for-like rate for the rest.
+- **Learned corners** (manifest: informational): max corner Δ 0.9–3.5 px against Python, score within 0.01, the
+  corner gate (score ≥ 0.10 and card-shaped) agrees on all 20. One model input pixel is ≈ 3 frame pixels here, so this
+  is CPU kernel numerics (ARM vs x86), not preprocessing; the test bounds it at 8 px.
+- **Two-pass** on the 5 tilted photos: right card every time, second pass kept once.
+
+## Timings (CI simulator, Debug, CPU unless noted)
+
+| Stage | Median |
+|---|---|
+| Engine load (CPU embedder + corner model + SHA-256 of both) | 73–330 ms |
+| Detect, classic (720×960 photo / 1080×1920 frame) | 49–63 ms / 57 ms |
+| Learned corner model on the guide area (resize + LiteRT) | 64–87 ms |
+| Embed, both orientations (OpenCV resize + LiteRT ×2) | 60–71 ms (Metal: 61 ms) |
+| kNN + 180° check, 466-card test index / 4-card index | 45 ms / < 1 ms |
+| Vision OCR of the number strip (CPU-only on the simulator) | 690–960 ms |
+| Total per photo without OCR / with OCR | ≈ 120–130 ms / ≈ 850–1100 ms |
+| Two-pass (both passes, no OCR) | 245–280 ms |
+| Metal upgrade (background, CPU keeps serving: a recognition meanwhile took 133 ms) | 7.5 s (earlier runs up to 31 s) |
+
+Debug builds (`-Onone`) make the Swift loops slow: FoilarkCore's kNN (`ReferenceIndex.similarities`, two queries)
+takes 45 ms for 466 cards here and grows linearly with the pack, so a full pack needs a Release build (or a
+vectorised dot product in the core) to stay interactive; FoilarkCore's portable SHA-256 needed ≈ 5 s per 9 MB model, so the
+engine hashes the models with CryptoKit. Real-device and Release numbers come from the Lab view (task 4.6).
 
 ## Risks for real devices
 

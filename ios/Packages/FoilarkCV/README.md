@@ -32,6 +32,10 @@ For collector-number OCR, request a 630 × 880 rectification, crop the bottom-le
 (`x: 0..<315, y: 796..<871`), then pass that strip to `resizeCubic` with double its width and height.
 The scanner owns the outline gate, centered fallback, and number-strip crop.
 
+`resizeArea` is OpenCV's `INTER_AREA` resize of the whole image or of an integral `region` (an OpenCV submatrix, as
+Android's `submat`). FoilarkVision uses it for the embedder's 224 × 224 input and the learned corner detector's
+192 × 256 guide-area input.
+
 ## Size
 
 The ZIP is **21,648,262 bytes** (20.65 MiB). The unpacked XCFramework is **68,843,550 bytes**

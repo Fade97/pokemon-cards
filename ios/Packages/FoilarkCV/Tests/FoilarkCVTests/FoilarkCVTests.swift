@@ -56,6 +56,30 @@ final class FoilarkCVTests: XCTestCase {
             XCTAssertEqual(Array(resized[(offset + 1)..<(offset + 4)]), [80, 120, 255])
         }
     }
+
+    func testAreaResizesWholeImageAndRegion() throws {
+        // 4 x 2 BGRA, padded rows: left half (30, 60, 90), right half (200, 100, 50).
+        var pixels = Data(count: 2 * 20)
+        for y in 0..<2 {
+            for x in 0..<4 {
+                let value: [UInt8] = x < 2 ? [30, 60, 90, 255] : [200, 100, 50, 255]
+                pixels.replaceSubrange((y * 20 + x * 4)..<(y * 20 + x * 4 + 4), with: value)
+            }
+        }
+        let whole = try XCTUnwrap(FoilarkCV.resizeArea(
+            pixels, width: 4, height: 2, bytesPerRow: 20, outWidth: 2, outHeight: 1
+        ))
+        XCTAssertEqual(Array(whole), [30, 60, 90, 255, 200, 100, 50, 255])
+        let right = try XCTUnwrap(FoilarkCV.resizeArea(
+            pixels, width: 4, height: 2, bytesPerRow: 20, region: CGRect(x: 2, y: 0, width: 2, height: 2),
+            outWidth: 1, outHeight: 1
+        ))
+        XCTAssertEqual(Array(right), [200, 100, 50, 255])
+        XCTAssertNil(FoilarkCV.resizeArea(
+            pixels, width: 4, height: 2, bytesPerRow: 20, region: CGRect(x: 3, y: 0, width: 2, height: 2),
+            outWidth: 1, outHeight: 1
+        ))
+    }
 }
 
 private struct Fixture {

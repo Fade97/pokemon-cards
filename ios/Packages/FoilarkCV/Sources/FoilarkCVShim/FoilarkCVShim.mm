@@ -131,3 +131,29 @@ NSData *FoilarkCVResizeCubic(NSData *buffer, NSInteger width, NSInteger height, 
         return nil;
     }
 }
+
+NSData *FoilarkCVResizeArea(NSData *buffer, NSInteger width, NSInteger height, NSInteger stride,
+                            CGRect region, NSInteger outWidth, NSInteger outHeight) {
+    const bool useRegion = !CGRectIsNull(region);
+    if (!validDimensions(outWidth, outHeight) || (useRegion && !validGuide(region, width, height))) {
+        return nil;
+    }
+    try {
+        const cv::Mat bgr = readBGR(buffer, width, height, stride);
+        if (bgr.empty()) {
+            return nil;
+        }
+        cv::Mat source = bgr;
+        if (useRegion) {
+            source = bgr(cv::Rect(static_cast<int>(region.origin.x), static_cast<int>(region.origin.y),
+                                  static_cast<int>(region.size.width), static_cast<int>(region.size.height)));
+        }
+        cv::Mat resized;
+        cv::resize(source, resized, {static_cast<int>(outWidth), static_cast<int>(outHeight)}, 0, 0, cv::INTER_AREA);
+        return writeBGRA(resized);
+    } catch (const cv::Exception&) {
+        return nil;
+    } catch (const std::bad_alloc&) {
+        return nil;
+    }
+}

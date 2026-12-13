@@ -48,6 +48,16 @@ public enum FoilarkCV {
         return FoilarkCVResizeCubic(bgraBuffer, width, height, stride, outWidth, outHeight)
     }
 
+    /// Resizes a BGRA image, or only `region` of it (integral full-frame pixel bounds), with OpenCV's `INTER_AREA`:
+    /// the embedder's 224 × 224 input and the learned corner detector's 192 × 256 guide-area input.
+    public static func resizeArea(
+        _ bgraBuffer: Data, width: Int, height: Int, bytesPerRow: Int? = nil, region: CGRect? = nil,
+        outWidth: Int, outHeight: Int
+    ) -> Data? {
+        guard let stride = inputStride(width: width, bytesPerRow: bytesPerRow) else { return nil }
+        return FoilarkCVResizeArea(bgraBuffer, width, height, stride, region ?? .null, outWidth, outHeight)
+    }
+
     private static func inputStride(width: Int, bytesPerRow: Int?) -> Int? {
         guard width > 0, width <= Int(Int32.max) else { return nil }
         return bytesPerRow ?? 4 * width

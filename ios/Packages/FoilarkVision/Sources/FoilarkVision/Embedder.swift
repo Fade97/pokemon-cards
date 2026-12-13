@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import FoilarkCV
 import Foundation
 import os
 
@@ -86,6 +87,25 @@ public final class Embedder {
             throw EmbedderError.invalidInput("\(rgbPixels.count) bytes for \(width)×\(height) RGB")
         }
         return try embed(modelInput: Preprocess.modelInput(rgb: rgbPixels, width: width, height: height, size: Self.inputSize))
+    }
+
+    /// Embeds a BGRA card crop of any size, as Android's `Embedder.embed(bgrCrop)`: OpenCV `INTER_AREA` resize to
+    /// 224 × 224 (squash, no crop), BGR → RGB, bytes / 255. This is the path the recognition engine uses; the resize
+    /// runs in OpenCV, so it is bit-identical to Android and Python and much faster than ``embed(rgbPixels:width:height:)``.
+    public func embed(image: BGRAImage) throws -> [Float] {
+        try embed(modelInput: Self.modelInput(image))
+    }
+
+    /// The model input for a BGRA crop (see ``embed(image:)``).
+    public static func modelInput(_ image: BGRAImage) throws -> [Float] {
+        let n = inputSize
+        guard let resized = FoilarkCV.resizeArea(
+            image.data, width: image.width, height: image.height, bytesPerRow: image.bytesPerRow,
+            outWidth: n, outHeight: n
+        ), let square = BGRAImage(data: resized, width: n, height: n) else {
+            throw EmbedderError.invalidInput("OpenCV resize of a \(image.width)×\(image.height) crop failed")
+        }
+        return square.rgbFloats()
     }
 
     /// Embeds a prepared model input (224 × 224 × 3 RGB floats in [0, 1]) as is.
