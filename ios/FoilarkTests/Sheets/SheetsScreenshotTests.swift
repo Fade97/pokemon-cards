@@ -19,12 +19,12 @@ final class SheetsScreenshotTests: XCTestCase {
 
     private func copySheet(
         _ model: CopySheetModel, collections: [CollectionSummary] = SheetFixtures.collections,
-        photo: CopyPhotoField? = nil, deletable: Bool = true
+        photo: CopyPhotoActions? = nil, deletable: Bool = true
     ) -> some View {
         SheetPreviewFrame {
             CopySheet(
                 model: model, title: "Venusaur ex · 003/165", prints: SheetFixtures.prints, collections: collections,
-                photo: photo, onDelete: deletable ? {} : nil
+                photo: photo, onDelete: deletable ? {} : nil, onCreateCollection: { _, _ in }
             )
         }
     }
@@ -39,7 +39,7 @@ final class SheetsScreenshotTests: XCTestCase {
 
     func testRenderCopySheetEditDark() throws {
         let model = model(SheetFixtures.savedCopy(), collections: [2, 3]) { $0.setFinish(.reverseHolo) }
-        let photo = CopyPhotoField(hasPhoto: true, onPick: {}, onRemove: {})
+        let photo = CopyPhotoActions(hasPhoto: true, onView: {}, onPick: { _ in }, onRemove: {})
         try Shots.render("copy-sheet-edit-dark", scheme: .dark) { copySheet(model, photo: photo) }
     }
 
@@ -52,7 +52,7 @@ final class SheetsScreenshotTests: XCTestCase {
     /// Graded: grader chips and the grade field instead of the condition.
     func testRenderCopySheetGradedDark() throws {
         let model = model(SheetFixtures.gradedCopy(), collections: [3]) { $0.setGrader(.cgc) }
-        let photo = CopyPhotoField(hasPhoto: false, onPick: {}, onRemove: {})
+        let photo = CopyPhotoActions(hasPhoto: false, onView: {}, onPick: { _ in }, onRemove: {})
         try Shots.render("copy-sheet-graded-dark", scheme: .dark) { copySheet(model, photo: photo) }
     }
 

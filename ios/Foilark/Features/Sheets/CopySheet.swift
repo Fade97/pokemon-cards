@@ -1,29 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import FoilarkCore
+import PhotosUI
 import SwiftUI
-
-/// The own-photo row of the copy sheet (Android `OwnPhotoField`): the thumbnail (tap to view it full screen), pick or
-/// replace, remove. The sheet offers it for saved copies only, so a cancelled new copy leaves no file behind; the
-/// presenter owns the picker and the file, the sheet only asks.
-struct CopyPhotoField {
-    /// The copy has a photo on this device; the thumbnail shows it.
-    var hasPhoto: Bool
-    var onView: () -> Void = {}
-    var onPick: () -> Void
-    var onRemove: () -> Void
-}
+import UIKit
 
 /// The copy sheet from the mockup ("Edit copy"): it edits a copy or, for a new `copy` (id 0), adds one. Turning on
 /// Graded swaps the condition for grader and grade. `prints` are the languages the card can be switched to.
 ///
 /// Port of android `ui/collections/CopySheet.kt`. Present it with `.sheet`; it sets its own detents, corners and
 /// background. `onDismiss` is the Cancel button (the presenter clears its sheet state); swiping the sheet away needs no
-/// call. `photo` is the own-photo row (nil: none); `onDelete` nil hides "Delete copy".
+/// call. `photo` is the own-photo row (nil: none); `onDelete` nil hides "Delete copy"; `onCreateCollection` (nil: no
+/// "New collection" chip) is told the name and description typed in the collection sheet the chip opens.
 struct CopySheet: View {
     private let title: String
     private let prints: [CardEntity]
     private let collections: [CollectionSummary]
-    private let photo: CopyPhotoField?
+    private let photo: CopyPhotoActions?
+    private let onCreateCollection: ((_ name: String, _ description: String?) -> Void)?
     private let onDismiss: () -> Void
     private let onSave: (OwnedCopyEntity, Set<Int64>) -> Void
     private let onDelete: (() -> Void)?
@@ -31,29 +24,36 @@ struct CopySheet: View {
     @State private var model: CopySheetModel
     @State private var pickingDate = false
     @State private var confirmingDelete = false
+    @State private var creatingCollection = false
     @Environment(\.sheetSnapshot) private var snapshot
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The sheet for what the card detail asks for (`CopySheetRequest`). `onDismiss` closes it after Cancel, Save and
+    /// Delete; the request's own closures do the storing.
     @MainActor
-    init(
-        title: String = "",
-        copy: OwnedCopyEntity,
-        prints: [CardEntity] = [],
-        collections: [CollectionSummary] = [],
-        initialCollections: Set<Int64> = [],
-        photo: CopyPhotoField? = nil,
-        onDismiss: @escaping () -> Void = {},
-        onSave: @escaping (OwnedCopyEntity, Set<Int64>) -> Void,
-        onDelete: (() -> Void)? = nil
-    ) {
-        self.title = title
-        self.prints = prints
-        self.collections = collections
-        self.photo = photo
-        self.onDismiss = onDismiss
-        self.onSave = onSave
-        self.onDelete = onDelete
-        _model = State(initialValue: CopySheetModel(copy: copy, initialCollections: initialCollections))
+    init(request: CopySheetRequest, onDismiss: @escaping () -> Void) {
+        let onSave = request.onSave
+        let onDelete = request.onDelete
+        let onCreate = request.onCreateCollection
+        self.init(
+            model: CopySheetModel(copy: request.copy, initialCollections: request.initialCollectionIds),
+            title: request.title,
+            prints: request.prints,
+            collections: request.collections,
+            photo: request.photo,
+            onDismiss: onDismiss,
+            onSave: { copy, ids in
+                MainActor.assumeIsolated { onSave(copy, ids) }
+                onDismiss()
+            },
+            onDelete: onDelete.map { delete in
+                {
+                    MainActor.assumeIsolated { delete() }
+                    onDismiss()
+                }
+            },
+            onCreateCollection: { name, description in MainActor.assumeIsolated { onCreate(name, description) } }
+        )
     }
 
     /// For tests and previews: a model with its own locale and currency.
@@ -63,10 +63,11 @@ struct CopySheet: View {
         title: String = "",
         prints: [CardEntity] = [],
         collections: [CollectionSummary] = [],
-        photo: CopyPhotoField? = nil,
+        photo: CopyPhotoActions? = nil,
         onDismiss: @escaping () -> Void = {},
         onSave: @escaping (OwnedCopyEntity, Set<Int64>) -> Void = { _, _ in },
-        onDelete: (() -> Void)? = nil
+        onDelete: (() -> Void)? = nil,
+        onCreateCollection: ((_ name: String, _ description: String?) -> Void)? = nil
     ) {
         self.title = title
         self.prints = prints
@@ -75,6 +76,7 @@ struct CopySheet: View {
         self.onDismiss = onDismiss
         self.onSave = onSave
         self.onDelete = onDelete
+        self.onCreateCollection = onCreateCollection
         _model = State(initialValue: model)
     }
 
@@ -94,6 +96,17 @@ struct CopySheet: View {
                 model.setPurchaseDate(date)
                 pickingDate = false
             }
+        }
+        .sheet(isPresented: $creatingCollection) {
+            CollectionSheet(
+                mode: .create,
+                takenNames: Set(collections.map { binderNameKey($0.name) }),
+                onDismiss: { creatingCollection = false },
+                onSave: { name, description, _ in
+                    onCreateCollection?(name, description)
+                    creatingCollection = false
+                }
+            )
         }
         .confirmationDialog(
             Text("copy_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible
@@ -126,7 +139,7 @@ struct CopySheet: View {
             graded
             if model.isGraded { gradeFields } else { condition }
             purchase.padding(.top, Spacing.sm)
-            if !collections.isEmpty { collectionChoices }
+            if !collections.isEmpty || onCreateCollection != nil { collectionChoices }
             if let photo, !model.isNew { OwnPhotoField(copyUuid: model.draft.uuid, photo: photo) }
             if onDelete != nil {
                 TextAction(String(localized: "copy_delete"), destructive: true) { confirmingDelete = true }
@@ -288,6 +301,11 @@ struct CopySheet: View {
                     model.toggleCollection(collection.id)
                 }
             }
+            if onCreateCollection != nil {
+                MenuChip(String(localized: "collections_new_description"), active: false, trailingIcon: .add) {
+                    creatingCollection = true
+                }
+            }
         }
     }
 
@@ -359,7 +377,11 @@ private struct StepButton: View {
 /// The own-photo row: label, thumbnail with pick/replace and remove next to it, and the hint under them.
 private struct OwnPhotoField: View {
     let copyUuid: String
-    let photo: CopyPhotoField
+    let photo: CopyPhotoActions
+
+    @State private var choosing = false
+    @State private var item: PhotosPickerItem?
+    @State private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -369,7 +391,7 @@ private struct OwnPhotoField: View {
                 .padding(.top, Spacing.sm)
             FlowLayout(spacing: Spacing.xs, lineSpacing: 0) {
                 if photo.hasPhoto {
-                    Button(action: photo.onView) {
+                    Button { photo.onView() } label: {
                         CardImage(source: .ownPhoto(copyUuid: copyUuid), localId: "", printedTotal: nil)
                             .frame(width: 56)
                             .contentShape(RoundedRectangle.pearl(PearlShapes.small))
@@ -380,17 +402,45 @@ private struct OwnPhotoField: View {
                     .accessibilityLabel(String(localized: "copy_photo"))
                     .accessibilityHint(String(localized: "viewer_open"))
                 }
-                TextAction(NSLocalizedString(photo.hasPhoto ? "copy_photo_replace" : "copy_photo_add", comment: ""), action: photo.onPick)
+                TextAction(NSLocalizedString(photo.hasPhoto ? "copy_photo_replace" : "copy_photo_add", comment: "")) {
+                    failed = false
+                    choosing = true
+                }
                 if photo.hasPhoto {
-                    TextAction(String(localized: "copy_photo_remove"), action: photo.onRemove)
+                    TextAction(String(localized: "copy_photo_remove")) { photo.onRemove() }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if failed {
+                Text("copy_photo_failed")
+                    .pearlText(.bodySmall)
+                    .foregroundStyle(Pearl.error)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Text("copy_photo_hint")
                 .pearlText(.bodySmall)
                 .foregroundStyle(Pearl.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .photosPicker(isPresented: $choosing, selection: $item, matching: .images)
+        .onChange(of: item) { _, picked in
+            guard let picked else { return }
+            Task { await load(picked) }
+        }
+    }
+
+    /// The picked image as JPEG bytes, which is what the card detail stores; a file that is no image says so (Android's
+    /// `copy_photo_failed` toast).
+    private func load(_ picked: PhotosPickerItem) async {
+        defer { item = nil }
+        guard let data = try? await picked.loadTransferable(type: Data.self),
+              let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9)
+        else {
+            failed = true
+            return
+        }
+        failed = false
+        photo.onPick(jpeg)
     }
 }
 
