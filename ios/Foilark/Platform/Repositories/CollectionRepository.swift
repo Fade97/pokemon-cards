@@ -146,6 +146,9 @@ final class CollectionRepository: CollectionsService, CollectionStore, CardDetai
     func backupSnapshot() async throws -> BackupData { try await store.backupSnapshot() }
     func importState(for data: BackupData) async throws -> BackupImportState { try await store.importState(for: data) }
     func apply(_ plan: BackupImportPlan) async throws { try await store.apply(plan) }
+    func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan {
+        try await store.importBackup(data, collectionNamesByCopy: collectionNamesByCopy, now: now)
+    }
     func isCollectionEmpty() async throws -> Bool { try await store.isCollectionEmpty() }
 }
 

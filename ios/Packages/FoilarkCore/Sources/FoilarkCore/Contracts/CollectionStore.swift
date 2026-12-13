@@ -101,6 +101,21 @@ public protocol CollectionStore: Sendable {
     /// Applies a plan in one transaction; a rejected row rolls everything back and throws `BackupFormatError`.
     func apply(_ plan: BackupImportPlan) async throws
 
+    /// The whole merge of an already parsed backup: reads this device's state, plans and applies in one write
+    /// transaction (Android `importInTransaction` in `db.withTransaction`), so an edit between reading and writing can't
+    /// be overwritten by a plan made from older state (review d5a). Returns the applied plan.
+    func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan
+
     /// Whether the user owns no copy at all (the iOS counterpart of Android's restore-once check).
     func isCollectionEmpty() async throws -> Bool
+}
+
+extension CollectionStore {
+    /// For stores without one write transaction to offer (test doubles): `importState`, plan, `apply`.
+    public func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan {
+        let state = try await importState(for: data)
+        let plan = BackupImportPlanner.plan(data, collectionNamesByCopy: collectionNamesByCopy, state: state, now: now)
+        try await apply(plan)
+        return plan
+    }
 }
