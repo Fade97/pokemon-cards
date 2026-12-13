@@ -52,8 +52,11 @@ final class ScanScreenshotTests: XCTestCase {
         packs: PreviewScanPacks? = nil, settings: AppSettingsStore? = nil
     ) async -> ScanViewModel {
         let clock = clock
+        // A real (in-memory) collection store, so the "Scanning into" chip is on as in the app.
+        let collections = (try? inMemoryDatabase()).map { GRDBCollectionStore(database: $0) }
         let model = ScanViewModel(
-            services: ScanServices(scans: store, reviewQueue: store, prices: PreviewScanPrices(), milestones: store),
+            services: ScanServices(scans: store, reviewQueue: store, collections: collections, prices: PreviewScanPrices(),
+                                   milestones: store),
             settings: settings ?? self.settings(), packs: packs ?? PreviewScanPacks(load: .loaded(engine)),
             pipeline: ScanPipeline(clock: { clock.now }), sessionId: "shots"
         )

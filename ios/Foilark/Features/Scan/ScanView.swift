@@ -265,14 +265,9 @@ struct ScanPackWaitNotice: View {
         }
         StatusNotice(text)
         if case let .downloading(done, total) = wait {
-            if total > 0 {
-                ProgressView(value: min(1, max(0, Double(done) / Double(total))))
-                    .tint(Pearl.primary)
-            } else {
-                ProgressView(value: nil as Double?)
-                    .progressViewStyle(.linear)
-                    .tint(Pearl.primary)
-            }
+            // Before the first file starts there is no total yet: an empty track, as the bar has nothing to show.
+            ScanProgressBar(fraction: total > 0 ? Double(done) / Double(total) : 0)
+                .accessibilityValue(total > 0 ? "\(Int(100 * Double(done) / Double(total))) %" : "")
         }
     }
 }

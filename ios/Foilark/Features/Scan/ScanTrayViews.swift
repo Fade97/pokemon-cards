@@ -158,6 +158,23 @@ struct ScanLatest: View {
     }
 }
 
+/// A thin Pearl progress bar (Material's linear indicator as the Scan screen uses it), drawn in SwiftUI so it also
+/// renders in screenshots.
+struct ScanProgressBar: View {
+    let fraction: Double
+    var track: Color = Pearl.surfaceContainerHighest
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(track)
+                Capsule().fill(Pearl.primary).frame(width: proxy.size.width * min(1, max(0, fraction)))
+            }
+        }
+        .frame(height: 4)
+    }
+}
+
 /// The first-run goal (#174): "First goal: 3 of 10 cards" with a thin bar while it runs, then what the first cards are
 /// worth and the way to see them. Calm like the rest of the tray (ADR 0014): no confetti, the number is the reward.
 struct ScanFirstGoalCard: View {
@@ -174,16 +191,9 @@ struct ScanFirstGoalCard: View {
                 Text(ScanLabels.string("first_goal_hint"))
                     .pearlText(.bodySmall)
                     .foregroundStyle(Pearl.onSurfaceVariant)
-                GeometryReader { proxy in
-                    let fraction = min(1, max(0, Double(cards) / Double(FirstGoal.target)))
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Pearl.surface)
-                        Capsule().fill(Pearl.primary).frame(width: proxy.size.width * fraction)
-                    }
-                }
-                .frame(height: 4)
-                .padding(.top, Spacing.xxs)
-                .accessibilityHidden(true)
+                ScanProgressBar(fraction: Double(cards) / Double(FirstGoal.target), track: Pearl.surface)
+                    .padding(.top, Spacing.xxs)
+                    .accessibilityHidden(true)
             case let .reached(value):
                 Text(ScanLabels.string("first_goal_reached", FirstGoal.target))
                     .pearlText(.titleSmall)
