@@ -10,7 +10,7 @@ func refCard(_ localId: String, lang: String = "de", set: String = "sv03.5", pri
     RefCard(
         key: "\(lang)/\(set)-\(localId)", cardId: "\(set)-\(localId)", lang: lang, setId: set, setName: "151",
         localId: localId, official: 165, name: "Card \(localId)", imageUrl: "https://assets.tcgdex.net/x", unseen: false,
-        printings: printings
+        printingVariants: printings.flatMap { Printings.ofKeys($0) }
     )
 }
 

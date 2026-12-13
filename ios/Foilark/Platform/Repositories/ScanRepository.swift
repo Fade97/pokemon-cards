@@ -14,7 +14,7 @@ struct ScanHit: Sendable, Equatable {
 ///
 /// Each hit is its own copy with the copy defaults (DESIGN.md, Recognition): finish and edition can't be told
 /// reliably from a photo, and merging into an existing copy would make Undo and later edits touch copies the user
-/// added by hand. A card printed in a single finish gets that finish (`Printings.onlyFinish`, #143).
+/// added by hand. A card printed in a single finish gets that finish (`CopyDefaults.finishFor`, #143).
 final class ScanRepository: Sendable {
     private let database: AppDatabase
     private let clock: @Sendable () -> Instant
@@ -22,12 +22,6 @@ final class ScanRepository: Sendable {
     init(database: AppDatabase, clock: @escaping @Sendable () -> Instant = { Instant.now() }) {
         self.database = database
         self.clock = clock
-    }
-
-    /// Kotlin `CopyDefaults.finishFor`: the only finish the card was printed in, else `.normal`. Unknown printings and
-    /// cards printed in several finishes keep `.normal`; the user can change it either way.
-    static func defaultFinish(for card: RefCard) -> Finish {
-        card.printings.flatMap { Printings.ofKeys($0) }?.onlyFinish ?? .normal
     }
 
     /// Adds one copy of `card`, also to the custom collection `targetUuid` when it still exists (`ScanTarget`);
@@ -81,9 +75,9 @@ final class ScanRepository: Sendable {
         let id = try CopyDao(db).insert(OwnedCopyEntity(
             cardId: card.cardId,
             cardLanguage: card.lang,
-            finish: defaultFinish(for: card),
-            edition: .unlimited,
-            condition: .nearMint,
+            finish: CopyDefaults.finishFor(printings: card.printings),
+            edition: CopyDefaults.edition,
+            condition: CopyDefaults.condition,
             createdAt: now
         ))
         try ScanTarget.addCopy(id, to: targetUuid, in: db)

@@ -31,7 +31,7 @@ enum ScanCatalog {
             rarity: nil,
             energyType: nil,
             imageUrl: card.imageUrl,
-            printings: card.printings.flatMap { Printings.ofKeys($0) }
+            printings: card.printings
         )
     }
 
