@@ -73,6 +73,10 @@ final class PackStore: @unchecked Sendable {
         return current
     }
 
+    /// A lease on the directories of `snapshot`, for code that reads its files later (engine construction, a deferred
+    /// Metal load). `PackLoader.load` takes one itself; hold it as long as anything built from the snapshot lives.
+    func lease(_ snapshot: InstalledPacks) -> PackLease { PackLease(snapshot) }
+
     // MARK: Commit
 
     /// Applies the change atomically. With `collectGarbage` it also deletes directories the state no longer names;
@@ -277,13 +281,18 @@ final class PackStore: @unchecked Sendable {
         )
     }
 
+    /// Leased directories (an engine still uses them) survive; the next collection after the lease ends takes them.
     private func collectGarbage(_ state: StateDocument) {
         let fileManager = FileManager.default
         let models = (try? fileManager.contentsOfDirectory(at: modelsDir, includingPropertiesForKeys: nil)) ?? []
-        for dir in models where dir.lastPathComponent != state.model { try? fileManager.removeItem(at: dir) }
+        for dir in models where dir.lastPathComponent != state.model && !PackLeases.shared.isLeased(dir) {
+            try? fileManager.removeItem(at: dir)
+        }
         let active = Set(state.packs.values)
         let langs = (try? fileManager.contentsOfDirectory(at: langsDir, includingPropertiesForKeys: nil)) ?? []
-        for dir in langs where !active.contains(dir.lastPathComponent) { try? fileManager.removeItem(at: dir) }
+        for dir in langs where !active.contains(dir.lastPathComponent) && !PackLeases.shared.isLeased(dir) {
+            try? fileManager.removeItem(at: dir)
+        }
     }
 
     private func writeMeta(_ meta: PackMeta, in dir: URL) throws {
@@ -308,4 +317,54 @@ final class PackStore: @unchecked Sendable {
     }
 
     private static func suffix() -> String { String(UUID().uuidString.prefix(8)).lowercased() }
+}
+
+/// Directories in use by a loaded snapshot, counted per path, process-wide (the loader has no store at hand). Garbage
+/// collection skips them (review d5a).
+final class PackLeases: @unchecked Sendable {
+    static let shared = PackLeases()
+
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+
+    func isLeased(_ dir: URL) -> Bool { lock.withLock { counts[Self.key(dir), default: 0] > 0 } }
+
+    fileprivate func acquire(_ keys: [String]) {
+        lock.withLock { for key in keys { counts[key, default: 0] += 1 } }
+    }
+
+    fileprivate func release(_ keys: [String]) {
+        lock.withLock {
+            for key in keys {
+                let left = counts[key, default: 0] - 1
+                counts[key] = left > 0 ? left : nil
+            }
+        }
+    }
+
+    fileprivate static func key(_ dir: URL) -> String { dir.standardizedFileURL.resolvingSymlinksInPath().path }
+}
+
+/// Keeps a snapshot's model and pack directories from garbage collection until it is released or deinitialized.
+final class PackLease: @unchecked Sendable {
+    private let keys: [String]
+    private let lock = NSLock()
+    private var released = false
+
+    init(_ snapshot: InstalledPacks) {
+        let dirs = [snapshot.model?.dir].compactMap { $0 } + snapshot.packs.values.map(\.dir)
+        keys = dirs.map(PackLeases.key)
+        PackLeases.shared.acquire(keys)
+    }
+
+    /// Ends the lease now; the next garbage collection may delete the directories. Calling it again does nothing.
+    func release() {
+        let first = lock.withLock { () -> Bool in
+            defer { released = true }
+            return !released
+        }
+        if first { PackLeases.shared.release(keys) }
+    }
+
+    deinit { release() }
 }

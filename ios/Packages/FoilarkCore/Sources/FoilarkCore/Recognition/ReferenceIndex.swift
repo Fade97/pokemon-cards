@@ -85,6 +85,9 @@ public struct ReferenceIndex: Sendable {
     public let cards: [RefCard]
     public let dim: Int
     public let languages: [String]
+    /// Kept alive as long as this index (and every engine holding it) lives: the app hangs the lease on its pack files
+    /// here, so a pack switch can't delete files an engine still reads, e.g. for a deferred Metal load (review d5a).
+    public var keepAlive: (AnyObject & Sendable)?
 
     private let segments: [Data]
     private let rowWidth: Int

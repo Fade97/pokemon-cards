@@ -96,6 +96,45 @@ final class PackLoaderTests: PackTestCase {
         XCTAssertEqual(PackLoader.load(installed).loaded?.languages, ["en"])
     }
 
+    // Review d5a: an engine built from a loaded snapshot holds its index, and through it the lease on its files.
+    func testAPackSwitchKeepsTheFilesOfALoadedSnapshotUntilItsIndexIsReleased() async throws {
+        let m1 = try await install([en1])
+        let v1 = installed
+        var index: ReferenceIndex? = try XCTUnwrap(PackLoader.load(v1).loaded).index
+        let model = try XCTUnwrap(v1.model)
+        let oldPack = try XCTUnwrap(v1.packs["en"])
+
+        // A model switch commits new directories while the engine (here: its index) still lives.
+        let m2 = server.publishModel("mnv4", Data(repeating: 9, count: 310))
+        server.publish(FxPack("en", 2, sets: en2.sets, cards: en2.cards), model: m2)
+        try await syncDone(true)
+        XCTAssertNotEqual(installed.model?.id, m1)
+        XCTAssertTrue(PackFileSystem.exists(model.embedderFile), "a deferred Metal load can still read the old model")
+        XCTAssertTrue(PackFileSystem.exists(oldPack.indexFile))
+        XCTAssertNotNil(index?.size)
+
+        // Released: the next collection (the start of the next sync) deletes them.
+        index = nil
+        store.cleanUp()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: model.dir.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldPack.dir.path))
+    }
+
+    func testAnExplicitLeaseProtectsASnapshotUntilReleased() async throws {
+        try await install([en1])
+        let snapshot = installed
+        let dir = try XCTUnwrap(snapshot.packs["en"]).dir
+        let lease = store.lease(snapshot)
+
+        try await manager.removeLanguage("en")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.path))
+
+        lease.release()
+        lease.release() // a second release changes nothing
+        store.cleanUp()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.path))
+    }
+
     func testDamagedModelDisablesRecognition() async throws {
         try await install([en1])
         try Data(count: 300).write(to: try XCTUnwrap(installed.model).embedderFile)
