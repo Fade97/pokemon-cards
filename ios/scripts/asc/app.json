@@ -9,5 +9,9 @@
     "MQ6U4A57P4"
   ],
   "profileName": "Foilark App Store",
-  "profileUuid": "0ee01241-b5c8-4853-ba70-0d73b439ff11"
+  "profileUuid": "0ee01241-b5c8-4853-ba70-0d73b439ff11",
+  "appId": "6846690174",
+  "appName": "Foilark",
+  "sku": "foilark-ios",
+  "betaGroupId": "3b08878d-8aa9-4b74-b2d6-2db52a093b41"
 }
