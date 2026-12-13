@@ -27,3 +27,6 @@ android/app/src/main/assets/recognition/
 
 # Upload-key signing config for release builds (android/README.md, "Signed release")
 keystore.properties
+
+# iOS parity fixtures: card-art derived, fetched by ios/scripts/ci/fetch-fixtures.sh, never committed
+ios/FoilarkTests/Fixtures/bundle/
