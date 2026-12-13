@@ -11,8 +11,9 @@ struct ReviewCandidate: Sendable, Hashable {
     var set: CardSetEntity
 }
 
-/// A card the user picked by hand for a review item: its candidate `rank`, and the item's variant check.
-struct PickedCard: Sendable, Equatable {
+/// A card the user picked by hand for a review item: its candidate `rank`, and the item's variant check (Android
+/// `PickedCard`; renamed because `AppRouter` has a navigation `PickedCard`).
+struct ReviewPick: Sendable, Equatable {
     var rank: Int
     var checkVariant: Bool
 }
@@ -190,7 +191,7 @@ final class ReviewQueueRepository: Sendable {
     /// (#140). Returns the rank and whether the item asks for a variant check, or nil when the item is gone. The card
     /// must be in the catalog (search only finds catalog cards).
     @discardableResult
-    func pickCard(itemId: Int64, cardId: String, language: String) async throws -> PickedCard? {
+    func pickCard(itemId: Int64, cardId: String, language: String) async throws -> ReviewPick? {
         try await database.write { db in
             let dao = ReviewDao(db)
             guard let item = try dao.item(itemId) else { return nil }
@@ -203,7 +204,7 @@ final class ReviewQueueRepository: Sendable {
                 similarity: ReviewCandidateEntity.pickedByHand
             )])
             try dao.saveDraftRank(itemId, rank: Self.pickedRank)
-            return PickedCard(rank: Self.pickedRank, checkVariant: item.checkVariant)
+            return ReviewPick(rank: Self.pickedRank, checkVariant: item.checkVariant)
         }
     }
 
