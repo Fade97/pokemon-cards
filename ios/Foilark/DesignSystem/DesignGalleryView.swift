@@ -232,7 +232,6 @@ private struct GallerySwatches: View {
                     Text(role.name)
                         .pearlText(.labelSmall)
                         .foregroundStyle(Pearl.onSurfaceVariant)
-                        .lineLimit(1)
                 }
                 .frame(width: 96)
             }

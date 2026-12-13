@@ -194,6 +194,8 @@ struct PearlTextModifier: ViewModifier {
             .font(Font(uiFont as CTFont))
             .tracking(style.tracking * size)
             .lineSpacing(extra)
+            // Text takes the lines it needs at the given width, as in Compose; never truncated by the height a stack offers.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, extra / 2)
     }
 }

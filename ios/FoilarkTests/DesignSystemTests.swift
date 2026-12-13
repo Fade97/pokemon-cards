@@ -167,7 +167,7 @@ final class DesignSystemTests: XCTestCase {
     func testIconPathsStayInsideTheGrid() {
         for icon in PearlIcon.allCases {
             let bounds = icon.path.boundingRect
-            XCTAssertFalse(bounds.isEmpty, "\(icon) has no path")
+            XCTAssertFalse(icon.path.isEmpty,"\(icon) has no path")
             XCTAssertGreaterThanOrEqual(bounds.minX, -0.5, "\(icon)")
             XCTAssertGreaterThanOrEqual(bounds.minY, -0.5, "\(icon)")
             XCTAssertLessThanOrEqual(bounds.maxX, 24.5, "\(icon)")
