@@ -254,7 +254,7 @@ struct CoverPicker: View {
                 .padding(.top, Spacing.xxs)
             Group {
                 // `ImageRenderer` draws no scroll views: a screenshot gets the row as it is.
-                if snapshot { row } else { ScrollView(.horizontal, showsIndicators: false) { row } }
+                if snapshot { FlowLayout(spacing: Spacing.sm, lineSpacing: Spacing.sm) { rowContent } } else { ScrollView(.horizontal, showsIndicators: false) { row } }
             }
             .padding(.top, Spacing.sm - Spacing.xs)
         }
@@ -264,26 +264,29 @@ struct CoverPicker: View {
     @Environment(\.sheetSnapshot) private var snapshot
 
     private var row: some View {
-        HStack(alignment: .top, spacing: Spacing.sm) {
+        HStack(alignment: .top, spacing: Spacing.sm) { rowContent }
+            .padding(.vertical, Spacing.xs)
+    }
+
+    @ViewBuilder
+    private var rowContent: some View {
+        CoverChoice(
+            cover: automatic,
+            label: String(localized: "collection_cover_automatic"),
+            description: String(
+                format: NSLocalizedString("collection_cover_automatic_description", comment: ""),
+                automatic.map(coverLabel) ?? ""
+            ),
+            selected: selectedUuid == nil, photos: photos
+        ) { onSelect(nil) }
+        ForEach(choices, id: \.copy.uuid) { choice in
             CoverChoice(
-                cover: automatic,
-                label: String(localized: "collection_cover_automatic"),
-                description: String(
-                    format: NSLocalizedString("collection_cover_automatic_description", comment: ""),
-                    automatic.map(coverLabel) ?? ""
-                ),
-                selected: selectedUuid == nil, photos: photos
-            ) { onSelect(nil) }
-            ForEach(choices, id: \.copy.uuid) { choice in
-                CoverChoice(
-                    cover: choice,
-                    label: padCollectorNumber(choice.card.localId, choice.set.printedTotal),
-                    description: coverLabel(choice),
-                    selected: selectedUuid == choice.copy.uuid, photos: photos
-                ) { onSelect(choice.copy.uuid) }
-            }
+                cover: choice,
+                label: padCollectorNumber(choice.card.localId, choice.set.printedTotal),
+                description: coverLabel(choice),
+                selected: selectedUuid == choice.copy.uuid, photos: photos
+            ) { onSelect(choice.copy.uuid) }
         }
-        .padding(.vertical, Spacing.xs)
     }
 }
 

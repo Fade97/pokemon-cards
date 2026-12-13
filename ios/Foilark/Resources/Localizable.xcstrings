@@ -663,6 +663,17 @@
         }
       }
     },
+    "collections_new_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New collection"
+          }
+        }
+      }
+    },
     "collections_only_all_cards": {
       "extractionState": "manual",
       "localizations": {
