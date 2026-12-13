@@ -82,6 +82,9 @@ jobs:
           xcrun simctl list devices available | grep -E "iPhone|iPad" | head -20
 
       - name: Unit tests (iPhone simulator)
+        env:
+          # DesignGalleryScreenshotTests writes its PNGs here (the simulator shares the host file system).
+          TEST_RUNNER_FOILARK_SHOTS_DIR: ${{ runner.temp }}/foilark-shots
         run: |
           set -o pipefail
           xcodebuild test \
@@ -104,6 +107,15 @@ jobs:
             -resultBundlePath build/ipad.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Upload design gallery screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-gallery
+          path: ${{ runner.temp }}/foilark-shots
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload test results
         if: failure()
