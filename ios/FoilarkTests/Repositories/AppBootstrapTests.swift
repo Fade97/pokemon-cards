@@ -56,6 +56,10 @@ final class AppBootstrapTests: XCTestCase {
         XCTAssertNotNil(container.priceRefresher)
         XCTAssertNotNil(container.alertsSource)
         XCTAssertNotNil(container.contributionRecords)
+        XCTAssertNotNil(container.resolvedReviewRepository, "the Review screen finds the queue")
+        XCTAssertNotNil(container.resolvedReviewContributions)
+        XCTAssertNotNil(container.wishlistStore)
+        XCTAssertNotNil(container.collectionDetailServices.store)
         // Recognition: the engine lives in FoilarkVision, which the app target does not link yet. The in-memory
         // container has no packs service; `live()` has one.
         XCTAssertNil(container.recognition)
@@ -133,5 +137,42 @@ final class AppBootstrapTests: XCTestCase {
         XCTAssertEqual(container.mainPriceSource, .tcgplayer)
         container.settings.priceSource = .cardmarket
         XCTAssertEqual(container.mainPriceSource, .cardmarket)
+    }
+
+    /// The Review screen's path: the queue found through the container, confirming into the scan target chosen now.
+    func testTheReviewScreenConfirmsIntoTheScanTargetThroughTheContainer() async throws {
+        let container = try AppBootstrap.inMemory(defaults: freshTestDefaults(), filesDirectory: dir)
+        let collections = try XCTUnwrap(container.collectionRepository)
+        let binder = try await collections.createCollection(name: "Binder", description: nil)
+        let itemId = try await XCTUnwrap(container.reviewQueue).enqueue(
+            cropJpeg: Data([1]), candidates: [Match(index: 0, card: refCard("006"), similarity: 0.6)], reading: nil,
+            reason: .numberNotRead, checkVariant: false
+        )
+        try await XCTUnwrap(container.scanTarget).choose(binder)
+
+        let review = try XCTUnwrap(container.resolvedReviewRepository)
+        let items = try await first(review.observeItems())
+        XCTAssertEqual(items.map(\.id), [itemId])
+        let target = try await first(review.observeScanTarget())
+        XCTAssertEqual(target?.id, binder)
+        let uuid = await review.scanTargetUuid()
+        let confirmed = try await review.confirm(
+            itemId: itemId, rank: 0, finish: .normal, edition: .unlimited, condition: .nearMint, quantity: 1, targetUuid: uuid
+        )
+        let inBinder = try await first(collections.observeCopiesInCollection(id: binder))
+        XCTAssertEqual(inBinder.map(\.copy.id), [confirmed.copyId])
+        let waiting = try await first(review.observeCount())
+        XCTAssertEqual(waiting, 0)
+    }
+
+    func testAStoreWithoutAQueueShowsAnEmptyReview() async throws {
+        let db = try inMemoryDatabase()
+        let review: any ReviewRepository = CollectionRepository(database: db)
+        let items = try await first(review.observeItems())
+        XCTAssertTrue(items.isEmpty)
+        let count = try await first(review.observeCount())
+        XCTAssertEqual(count, 0)
+        let skipped = try await review.skip(itemId: 1)
+        XCTAssertFalse(skipped)
     }
 }

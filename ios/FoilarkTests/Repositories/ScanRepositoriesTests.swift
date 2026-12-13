@@ -218,14 +218,14 @@ final class ScanRepositoriesTests: XCTestCase {
 
         // A pipeline match found in search moves to the hand-pick slot, so the choice is stored (#140).
         let moved = try await queue.pickCard(itemId: id, cardId: "sv03.5-006", language: "en")
-        XCTAssertEqual(moved, ReviewPick(rank: 3, checkVariant: true))
+        XCTAssertEqual(moved, PickedCandidate(rank: 3, checkVariant: true))
         var candidates = try await XCTUnwrapAsync(try await items().first).candidates
         XCTAssertEqual(candidates.map(\.rank), [0, 3])
         XCTAssertEqual(candidates.last?.card.language, "en")
         let pick025 = try await queue.pickCard(itemId: id, cardId: "sv03.5-025", language: "de")
-        XCTAssertEqual(pick025, ReviewPick(rank: 3, checkVariant: true))
+        XCTAssertEqual(pick025, PickedCandidate(rank: 3, checkVariant: true))
         let pick026 = try await queue.pickCard(itemId: id, cardId: "sv03.5-026", language: "de") // #129: replaces 025
-        XCTAssertEqual(pick026, ReviewPick(rank: 3, checkVariant: true))
+        XCTAssertEqual(pick026, PickedCandidate(rank: 3, checkVariant: true))
         candidates = try await XCTUnwrapAsync(try await items().first).candidates
         XCTAssertEqual(candidates.map(\.rank), [0, 3])
         XCTAssertEqual(candidates.last?.card.id, "sv03.5-026")
@@ -382,7 +382,7 @@ final class ScanRepositoriesTests: XCTestCase {
         XCTAssertTrue(item.entity.checkVariant)
         let discarded = try await queue.discard(itemId: id)
         XCTAssertTrue(discarded)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: item.cropFile.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: item.cropURL.path))
         let twice = try await queue.discard(itemId: id)
         XCTAssertFalse(twice)
         let waiting = try await count()

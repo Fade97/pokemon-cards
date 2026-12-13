@@ -60,9 +60,9 @@ final class PricesHub: PricesService, PriceRepository, PriceHistoryRepository, P
     func delete(uuid: String) async throws { try await alerts.repository.delete(uuid: uuid) }
 }
 
-/// Scan contributions (Android `AppContainer.contributions`): the queue (`ContributionRepository`) and, for the
-/// contribution screens, the same queue as `ContributionRecords`.
-final class ContributionService: ContributionsService, ContributionRecords, Sendable {
+/// Scan contributions (Android `AppContainer.contributions`): the queue (`ContributionRepository`) and the same queue
+/// as the contribution screens' `ContributionRecords` and Review's `ReviewContributions`.
+final class ContributionService: ContributionsService, ContributionRecords, ReviewContributions, Sendable {
     let repository: ContributionRepository
 
     init(repository: ContributionRepository) { self.repository = repository }
@@ -81,6 +81,18 @@ final class ContributionService: ContributionsService, ContributionRecords, Send
     func withdraw(id: Int64) async throws { try await repository.withdraw(id: id) }
     func withdrawAll() async throws { try await repository.withdrawAll() }
     func dropQueued() async throws { try await repository.dropQueued() }
+
+    // MARK: ReviewContributions (Review's confirm, undo and "Not a card")
+
+    var collectsNotCards: Bool { repository.collectsNotCards }
+
+    func contribute(cardId: String, language: String, crop: Data, predicted: CardKey?) async throws -> Int64? {
+        try await repository.contribute(cardId: cardId, language: language, crop: crop, predicted: predicted)
+    }
+
+    func contributeNotCard(crop: Data, predicted: CardKey?) async throws -> Int64? {
+        try await repository.contributeNotCard(crop: crop, predicted: predicted)
+    }
 
     static func entry(_ item: ContributionQueueItem) -> ContributionEntry {
         let record = item.contribution

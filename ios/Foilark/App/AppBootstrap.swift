@@ -83,16 +83,20 @@ enum AppBootstrap {
         container.imageLoader = CardImageLoader(service: images)
         guard let database else { return }
 
-        let collections = CollectionRepository(database: database, images: images, clock: clock)
+        let scanTarget = ScanTargetChoice(database: database, settings: container.settings)
+        let reviewQueue = ReviewQueueRepository(
+            database: database, filesDir: filesDirectory, scanTarget: ReviewScanTarget(scanTarget), clock: clock
+        )
+        let collections = CollectionRepository(database: database, images: images, review: reviewQueue, clock: clock)
         container.database = database
         container.catalog = DatabaseCatalogSource(database: database)
         container.catalogImporter = importer
         container.collections = collections
         container.scans = ScanRepository(database: database, clock: clock)
         container.scanSessions = ScanSessionRepository(database: database)
-        container.reviewQueue = ReviewQueueRepository(database: database, filesDir: filesDirectory, clock: clock)
+        container.reviewQueue = reviewQueue
         container.wishlist = WishlistRepository(database: database, clock: clock)
-        container.scanTarget = ScanTargetChoice(database: database, settings: container.settings)
+        container.scanTarget = scanTarget
         let alertStore = GRDBPriceAlertStore(database: database)
         container.priceAlertStore = alertStore
 

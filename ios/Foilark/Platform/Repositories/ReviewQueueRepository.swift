@@ -3,35 +3,28 @@ import FoilarkCore
 import Foundation
 import GRDB
 
-/// A candidate of a review item with its catalog card and set.
-struct ReviewCandidate: Sendable, Hashable {
-    var rank: Int
-    var similarity: Float
-    var card: CardEntity
-    var set: CardSetEntity
-}
+// `ReviewItem`, `ReviewCandidate`, `PickedCandidate` and `ConfirmedReview` are the review screen's types
+// (`Features/Review/ReviewRepository.swift`); this repository is its `ReviewRepository`.
 
-/// A card the user picked by hand for a review item: its candidate `rank`, and the item's variant check (Android
-/// `PickedCard`; renamed because `AppRouter` has a navigation `PickedCard`).
-struct ReviewPick: Sendable, Equatable {
-    var rank: Int
-    var checkVariant: Bool
-}
+/// The scan target as the review queue reads it (#139): the chosen collection and its uuid, from `ScanTargetChoice`
+/// on the main actor. Nil target source: All Cards only.
+struct ReviewScanTarget: Sendable {
+    let observe: @Sendable () -> AsyncStream<CollectionEntity?>
+    let uuid: @Sendable () async -> String?
 
-/// A queued scan with its crop and its candidates, best first.
-struct ReviewItem: Sendable, Hashable {
-    var entity: ReviewItemEntity
-    var cropFile: URL
-    var candidates: [ReviewCandidate]
-}
-
-/// A confirmed review item: the copy it became (`copyId`) and everything the confirm removed, so
-/// `ReviewQueueRepository.undoConfirm` can put the item back as it was. `cropJpeg` is nil if the crop couldn't be read.
-struct ConfirmedReview: Sendable, Equatable {
-    var copyId: Int64
-    var item: ReviewItemEntity
-    var candidates: [ReviewCandidateEntity]
-    var cropJpeg: Data?
+    @MainActor
+    init(_ choice: ScanTargetChoice) {
+        observe = {
+            AsyncStream { continuation in
+                let task = Task { @MainActor in
+                    for await target in choice.observe() { continuation.yield(target) }
+                    continuation.finish()
+                }
+                continuation.onTermination = { _ in task.cancel() }
+            }
+        }
+        uuid = { await choice.uuid }
+    }
 }
 
 /// Why a review queue call was refused (Kotlin `require` / `NoSuchElementException`).
@@ -49,7 +42,7 @@ enum ReviewQueueError: Error, Equatable {
 /// The review queue (#9): unsure live scans, persisted in the database with their crop as a JPEG under
 /// `<filesDir>/review/`. Live scanning never waits for the user; these items do. Port of android
 /// `data/scan/ReviewQueueRepository.kt`.
-final class ReviewQueueRepository: Sendable {
+final class ReviewQueueRepository: ReviewRepository, Sendable {
     static let maxCandidates = 3
     /// The rank of a card picked by hand: after every pipeline candidate.
     static let pickedRank = maxCandidates
@@ -59,12 +52,28 @@ final class ReviewQueueRepository: Sendable {
     /// The app's files directory (Application Support); crop paths are stored relative to it.
     private let filesDir: URL
     private let clock: @Sendable () -> Instant
+    private let scanTarget: ReviewScanTarget?
 
-    init(database: AppDatabase, filesDir: URL, clock: @escaping @Sendable () -> Instant = { Instant.now() }) {
+    init(
+        database: AppDatabase, filesDir: URL, scanTarget: ReviewScanTarget? = nil,
+        clock: @escaping @Sendable () -> Instant = { Instant.now() }
+    ) {
         self.database = database
         self.filesDir = filesDir
+        self.scanTarget = scanTarget
         self.clock = clock
     }
+
+    /// The collection Confirm adds a copy to besides All Cards (#139); nil is All Cards only.
+    func observeScanTarget() -> AsyncStream<CollectionEntity?> {
+        scanTarget?.observe() ?? AsyncStream { continuation in
+            continuation.yield(nil)
+            continuation.onTermination = { _ in withExtendedLifetime(continuation) {} }
+        }
+    }
+
+    /// The scan target's uuid at the moment the user confirms (#139).
+    func scanTargetUuid() async -> String? { await scanTarget?.uuid() }
 
     /// Number of items waiting; every one of them is reachable in the review screen.
     func observeCount() -> AsyncStream<Int> { database.observeReviewCount() }
@@ -116,7 +125,7 @@ final class ReviewQueueRepository: Sendable {
             return try dao.items().map { item in
                 ReviewItem(
                     entity: item,
-                    cropFile: filesDir.appendingPathComponent(item.cropPath),
+                    cropURL: filesDir.appendingPathComponent(item.cropPath),
                     candidates: (byItem[item.id] ?? []).map {
                         ReviewCandidate(rank: $0.rank, similarity: $0.similarity, card: $0.card, set: $0.set)
                     }
@@ -191,7 +200,7 @@ final class ReviewQueueRepository: Sendable {
     /// (#140). Returns the rank and whether the item asks for a variant check, or nil when the item is gone. The card
     /// must be in the catalog (search only finds catalog cards).
     @discardableResult
-    func pickCard(itemId: Int64, cardId: String, language: String) async throws -> ReviewPick? {
+    func pickCard(itemId: Int64, cardId: String, language: String) async throws -> PickedCandidate? {
         try await database.write { db in
             let dao = ReviewDao(db)
             guard let item = try dao.item(itemId) else { return nil }
@@ -204,7 +213,7 @@ final class ReviewQueueRepository: Sendable {
                 similarity: ReviewCandidateEntity.pickedByHand
             )])
             try dao.saveDraftRank(itemId, rank: Self.pickedRank)
-            return ReviewPick(rank: Self.pickedRank, checkVariant: item.checkVariant)
+            return PickedCandidate(rank: Self.pickedRank, checkVariant: item.checkVariant)
         }
     }
 

@@ -12,11 +12,17 @@ import GRDB
 /// `collections` service, so `AppContainer.searchSource` finds the `CollectionStore` here.
 final class CollectionRepository: CollectionsService, CollectionStore, CardDetailStore, Sendable {
     let store: GRDBCollectionStore
+    /// The review queue the Review screen finds through this service (see the `ReviewRepository` extension).
+    let review: ReviewQueueRepository?
     private let database: AppDatabase
     private let clock: @Sendable () -> Instant
 
-    init(database: AppDatabase, images: (any ImageCache)? = nil, clock: @escaping @Sendable () -> Instant = { Instant.now() }) {
+    init(
+        database: AppDatabase, images: (any ImageCache)? = nil, review: ReviewQueueRepository? = nil,
+        clock: @escaping @Sendable () -> Instant = { Instant.now() }
+    ) {
         self.database = database
+        self.review = review
         self.clock = clock
         store = GRDBCollectionStore(database: database, images: images, clock: clock)
     }
@@ -141,4 +147,50 @@ final class CollectionRepository: CollectionsService, CollectionStore, CardDetai
     func importState(for data: BackupData) async throws -> BackupImportState { try await store.importState(for: data) }
     func apply(_ plan: BackupImportPlan) async throws { try await store.apply(plan) }
     func isCollectionEmpty() async throws -> Bool { try await store.isCollectionEmpty() }
+}
+
+/// The Review screen looks for its `ReviewRepository` among the container's service slots
+/// (`AppContainer.resolvedReviewRepository`); the review queue adds copies to the collection, so the collections service
+/// carries it and hands every call to `review`. Without one (a store built for tests) the queue is empty.
+extension CollectionRepository: ReviewRepository {
+    func observeItems() -> AsyncStream<[ReviewItem]> { review?.observeItems() ?? Self.single([]) }
+    func observeCount() -> AsyncStream<Int> { review?.observeCount() ?? Self.single(0) }
+    func observeScanTarget() -> AsyncStream<CollectionEntity?> { review?.observeScanTarget() ?? Self.single(nil) }
+    func scanTargetUuid() async -> String? { await review?.scanTargetUuid() }
+
+    func confirm(
+        itemId: Int64, rank: Int, finish: Finish, edition: Edition, condition: Condition, quantity: Int, targetUuid: String?
+    ) async throws -> ConfirmedReview {
+        guard let review else { throw ReviewQueueError.itemGone(itemId) }
+        return try await review.confirm(
+            itemId: itemId, rank: rank, finish: finish, edition: edition, condition: condition, quantity: quantity,
+            targetUuid: targetUuid
+        )
+    }
+
+    func undoConfirm(_ confirmed: ConfirmedReview) async throws -> Bool { try await review?.undoConfirm(confirmed) ?? false }
+
+    func pickCard(itemId: Int64, cardId: String, language: String) async throws -> PickedCandidate? {
+        try await review?.pickCard(itemId: itemId, cardId: cardId, language: language)
+    }
+
+    func saveDraft(
+        itemId: Int64, rank: Int?, finish: Finish?, edition: Edition?, condition: Condition?, quantity: Int?
+    ) async throws -> Bool {
+        try await review?.saveDraft(
+            itemId: itemId, rank: rank, finish: finish, edition: edition, condition: condition, quantity: quantity
+        ) ?? false
+    }
+
+    func skip(itemId: Int64) async throws -> Bool { try await review?.skip(itemId: itemId) ?? false }
+
+    func discard(itemId: Int64) async throws -> Bool { try await review?.discard(itemId: itemId) ?? false }
+
+    /// One value, then open until the consumer stops, as a Room flow.
+    private static func single<T: Sendable>(_ value: T) -> AsyncStream<T> {
+        AsyncStream { continuation in
+            continuation.yield(value)
+            continuation.onTermination = { _ in withExtendedLifetime(continuation) {} }
+        }
+    }
 }
