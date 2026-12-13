@@ -2,8 +2,9 @@
 import UIKit
 import XCTest
 
-/// The first-run gate, on the real (empty) app.
-final class FoilarkUITests: XCTestCase {
+/// The first-run gate, on the real (empty) app. Its class sorts before the flow's, so this plain launch also warms up
+/// a cold simulator before the long flow (a first launch on a busy CI runner can exceed XCUITest's launch timeout).
+final class FoilarkUIAFirstRunTests: XCTestCase {
     @MainActor
     func testFirstStartShowsTheLanguagePicker() {
         let app = XCUIApplication()
@@ -133,9 +134,12 @@ final class FoilarkUIFlowTests: XCTestCase {
             tab.tap()
             return
         }
-        let candidates = [element("sidebar.\(route)"), app.cells.staticTexts[label].firstMatch, app.buttons[label].firstMatch]
+        // The sidebar row is a cell or a button; its identifier may sit on the row's icon, which is not hittable on
+        // its own, so `tap` falls back to a coordinate tap on it.
+        let candidates = [app.cells.containing(NSPredicate(format: "label == %@", label)).firstMatch, element("sidebar.\(route)"),
+                          app.buttons[label].firstMatch]
         for candidate in candidates where candidate.exists {
-            candidate.tap()
+            tap(candidate)
             return
         }
         XCTFail("no way to open the \(label) tab")
