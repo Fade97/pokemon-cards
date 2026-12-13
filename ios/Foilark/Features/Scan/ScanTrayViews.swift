@@ -271,6 +271,7 @@ struct ScanReviewQueueButton: View {
         .focusEffectDisabled()
         .disabled(!enabled)
         .accessibilityLabel(waiting ? ScanLabels.plural("scan_review_description", count) : ScanLabels.string("scan_review_empty_description"))
+        .accessibilityIdentifier("scan.review")
     }
 }
 

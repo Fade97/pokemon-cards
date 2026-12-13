@@ -21,7 +21,9 @@ struct SettingsView: View {
             alerts: container?.alertsSource,
             contributions: container?.contributionRecords,
             languagesInstalled: container?.packs?.hasInstalledPacks ?? false,
-            router: router
+            router: router,
+            onAddSampleData: container?.addSampleDataAction,
+            onCheckAlerts: container?.checkAlertsAction
         )
         // The services arrive after the first frame: a screen built for the old ones starts over.
         .id(container?.settingsServiceIdentity)
@@ -85,6 +87,8 @@ private struct SettingsHost: View {
     @State private var notificationsOff = false
     private let languagesInstalled: Bool
     private let router: AppRouter?
+    private let onAddSampleData: (() -> Void)?
+    private let onCheckAlerts: (() -> Void)?
 
     init(
         settings: AppSettingsStore,
@@ -93,13 +97,17 @@ private struct SettingsHost: View {
         alerts: (any SettingsAlertsSource)?,
         contributions: (any ContributionRecords)?,
         languagesInstalled: Bool,
-        router: AppRouter?
+        router: AppRouter?,
+        onAddSampleData: (() -> Void)? = nil,
+        onCheckAlerts: (() -> Void)? = nil
     ) {
         _model = State(initialValue: SettingsViewModel(
             settings: settings, backup: backup, prices: prices, alerts: alerts, contributions: contributions
         ))
         self.languagesInstalled = languagesInstalled
         self.router = router
+        self.onAddSampleData = onAddSampleData
+        self.onCheckAlerts = onCheckAlerts
     }
 
     var body: some View {
@@ -114,7 +122,9 @@ private struct SettingsHost: View {
             onOpenDesignGallery: { router?.navigate(.design) },
             onOpenLicenses: { router?.navigate(.licenses) },
             onExport: { type in Task { await model.prepareExport(type) } },
-            onImport: { model.isImporterPresented = true }
+            onImport: { model.isImporterPresented = true },
+            onAddSampleData: onAddSampleData,
+            onCheckAlerts: onCheckAlerts
         )
         // The alerts list follows Pro: turning it on or off restarts the observation.
         .task(id: model.isPro) { await model.observeAlerts() }
@@ -285,6 +295,7 @@ struct SettingsScreen: View {
             StatusNotice(String(localized: "packs_none"), tone: .warning)
         }
         SecondaryButton(String(localized: "packs_add"), icon: .add, action: onOpenLanguages)
+            .accessibilityIdentifier("settings.languages")
         // Room between the button and the switch, as between the other settings groups (#218).
         Color.clear.frame(height: Spacing.sm)
         SwitchRow(
@@ -415,6 +426,7 @@ struct SettingsScreen: View {
                 alignToText: true
             )
             TextAction(String(localized: "settings_licenses"), alignToText: true, action: onOpenLicenses)
+                .accessibilityIdentifier("settings.licenses")
             testerFeedback
         }
         SettingsHint(String(format: String(localized: "settings_disclaimer"), SettingsLabels.appName))

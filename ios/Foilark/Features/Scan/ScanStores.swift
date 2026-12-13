@@ -92,19 +92,7 @@ extension EnvironmentValues {
 }
 
 extension AppContainer {
-    /// The services of the app, from whichever slots implement the Scan protocols.
-    var scanServices: ScanServices {
-        ScanServices(
-            scans: collections as? any ScanSessionStore,
-            // The same queue Review works through (`ReviewRepository`), when its store also takes scans.
-            reviewQueue: (resolvedReviewRepository as? any ScanReviewQueueStore)
-                ?? (collections as? any ScanReviewQueueStore) ?? (contributions as? any ScanReviewQueueStore),
-            collections: collections as? any CollectionStore,
-            prices: prices as? any PriceRepository,
-            milestones: collections as? any ScanMilestoneStore,
-            contributions: contributions as? any ScanContributionStore
-        )
-    }
+    // `scanServices` is wired in `Platform/Repositories/ScanServiceAdapters.swift`.
 
     /// The main market (`AppContainer.primaryPriceSource`): the user's choice, or the region's market.
     var scanPriceSource: PriceSource { ScanLabels.priceSource(settings.priceSource) }

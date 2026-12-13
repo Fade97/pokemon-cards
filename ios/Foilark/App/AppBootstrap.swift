@@ -77,6 +77,9 @@ enum AppBootstrap {
         filesDirectory: URL,
         images: CardImageService,
         uploader: any ContributionUploader,
+        entitlements: (any Entitlements)? = nil,
+        priceApi: (any PriceApi)? = nil,
+        historyApi: (any PriceHistoryApi)? = nil,
         clock: @escaping @Sendable () -> Instant = { Instant.now() }
     ) {
         container.images = images
@@ -101,11 +104,15 @@ enum AppBootstrap {
         container.priceAlertStore = alertStore
 
         // Prices, history, alerts and Pro (b5), on the deployed price API.
-        let entitlements = ProEntitlements.makeDefault(settings: container.settings)
-        let prices = GRDBPriceRepository.makeDefault(database: database, settings: container.settings)
+        let entitlements = entitlements ?? ProEntitlements.makeDefault(settings: container.settings)
+        // Demo mode passes offline APIs; the app talks to the deployed backend.
+        let prices = priceApi.map { GRDBPriceRepository(database: database, api: $0) }
+            ?? GRDBPriceRepository.makeDefault(database: database, settings: container.settings)
+        let history = historyApi.map { GRDBPriceHistoryRepository(database: database, api: $0, entitlements: entitlements) }
+            ?? GRDBPriceHistoryRepository.makeDefault(database: database, settings: container.settings, entitlements: entitlements)
         container.prices = PricesHub(
             prices: prices,
-            history: GRDBPriceHistoryRepository.makeDefault(database: database, settings: container.settings, entitlements: entitlements),
+            history: history,
             alerts: PriceAlerts.makeDefault(database: database, settings: container.settings, prices: prices, entitlements: entitlements),
             alertStore: alertStore,
             entitlements: entitlements

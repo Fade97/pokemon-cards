@@ -166,12 +166,14 @@ private struct SetDetailGrid: View {
                         SetDetailCompactSlot(slot: slot, printedTotal: detail.set.printedTotal, selected: selected) {
                             open(slot)
                         }
+                        .accessibilityIdentifier("set.slot.\(slot.localId)")
                     } else {
                         SetDetailCardSlot(
                             slot: slot, printedTotal: detail.set.printedTotal, photos: state.photos, selected: selected
                         ) {
                             open(slot)
                         }
+                        .accessibilityIdentifier("set.slot.\(slot.localId)")
                     }
                 }
             }

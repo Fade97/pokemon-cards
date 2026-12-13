@@ -70,7 +70,7 @@ struct ConsentScreen: View {
                 .pearlText(.bodyLarge)
                 .foregroundStyle(Pearl.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            SettingsHint(String(format: String(localized: "contribute_consent_version"), ContributionConsentText.version))
+            SettingsHint(String(format: String(localized: "contribute_consent_version"), ContributionConsent.version))
             // Who processes the uploads, legal basis, retention and rights (#70).
             ExternalLink(
                 url: SettingsLinks.privacyPolicy,

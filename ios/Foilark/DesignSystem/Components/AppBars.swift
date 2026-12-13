@@ -49,8 +49,9 @@ struct PearlScrollView<Content: View>: View {
 }
 
 /// Pearl's top app bar (ADR 0014): flat on the page colour, a quiet raised tint once content scrolls under it, title in
-/// the heading weight on one line. 64 pt high; the bar's colour reaches up under the status bar. `pinnedBelow`: a pinned
-/// block under the bar (search field, view switch) takes the tint and draws the edge itself (#221).
+/// the heading weight on one line. 64 pt high, more when large text grows the actions; the bar's colour reaches up
+/// under the status bar. `pinnedBelow`: a pinned block under the bar (search field, view switch) takes the tint and
+/// draws the edge itself (#221).
 struct LumifoilTopAppBar<Title: View, Navigation: View, Actions: View>: View {
     private let scrolled: Bool
     private let pinnedBelow: Bool
@@ -90,7 +91,8 @@ struct LumifoilTopAppBar<Title: View, Navigation: View, Actions: View>: View {
                 actions
             }
             .padding(.horizontal, Spacing.xs)
-            .frame(height: 64)
+            // At least 64 pt: at a large text size the actions (the Scan button) grow the bar instead of being cut.
+            .frame(minHeight: 64)
             .background(container, ignoresSafeAreaEdges: .top)
             Rectangle().fill(hairline).frame(height: 1)
         }

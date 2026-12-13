@@ -25,76 +25,35 @@ protocol LicenseSource: Sendable {
     func load() async -> [OpenSourceLibrary]
 }
 
-/// The list in the app bundle: `OpenSourceLicenses.json` in the format Android's AboutLibraries plugin writes, two flat
-/// lists (`libraries[]` and a `licenses` map). Nothing is fetched at runtime. Empty when the file is missing or broken:
-/// the screen then shows only its introduction, not a crash.
+/// The list in the app bundle, read by b7's `OpenSourceLicenses` (`Platform/Licenses`, the one loader of
+/// `OpenSourceLicenses.json`). Empty when the file is missing or broken: the screen then shows only its introduction.
 struct BundledLicenseSource: LicenseSource {
-    static let resourceName = "OpenSourceLicenses"
+    static let resourceName = OpenSourceLicenses.resourceName
 
     var bundle: Bundle = .main
 
     func load() async -> [OpenSourceLibrary] {
-        guard let url = bundle.url(forResource: Self.resourceName, withExtension: "json"),
-              let data = try? Data(contentsOf: url)
-        else { return [] }
-        return (try? LicenseListParser.parse(data)) ?? []
+        OpenSourceLicenses.load(bundle: bundle).map(OpenSourceLibrary.init)
     }
 }
 
-/// `OpenSourceLicenses.parse` of Android: sorted by name; a license without text keeps its link.
+/// `OpenSourceLicenses.parse` in the screen's types.
 enum LicenseListParser {
     static func parse(_ json: String) throws -> [OpenSourceLibrary] {
-        try parse(Data(json.utf8))
+        try OpenSourceLicenses.parse(json).map(OpenSourceLibrary.init)
     }
 
     static func parse(_ data: Data) throws -> [OpenSourceLibrary] {
-        let root = try JSONDecoder().decode(Root.self, from: data)
-        let licenses = root.licenses ?? [:]
-        return (root.libraries ?? [])
-            .map { library in
-                OpenSourceLibrary(
-                    id: library.uniqueId,
-                    name: library.name.text ?? library.uniqueId,
-                    version: library.artifactVersion.text,
-                    website: library.website.text,
-                    licenses: (library.licenses ?? [])
-                        .compactMap { key in
-                            licenses[key].map { LicenseDocument(name: $0.name.text ?? key, url: $0.url.text, text: $0.content.text) }
-                        }
-                        .sorted { $0.name < $1.name }
-                )
-            }
-            .sorted {
-                let a = $0.name.lowercased(), b = $1.name.lowercased()
-                return a == b ? $0.id < $1.id : a < b
-            }
-    }
-
-    private struct Root: Decodable {
-        var libraries: [Library]?
-        var licenses: [String: License]?
-    }
-
-    private struct Library: Decodable {
-        var uniqueId: String
-        var name: String?
-        var artifactVersion: String?
-        var website: String?
-        var licenses: [String]?
-    }
-
-    private struct License: Decodable {
-        var name: String?
-        var url: String?
-        var content: String?
+        try OpenSourceLicenses.parse(data).map(OpenSourceLibrary.init)
     }
 }
 
-private extension Optional where Wrapped == String {
-    /// A non-blank string field, else nil (Android's `text`).
-    var text: String? {
-        guard let self, !self.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return self
+extension OpenSourceLibrary {
+    init(_ library: LibraryLicense) {
+        self.init(
+            id: library.id, name: library.name, version: library.version, website: library.website,
+            licenses: library.licenses.map { LicenseDocument(name: $0.name, url: $0.url, text: $0.text) }
+        )
     }
 }
 

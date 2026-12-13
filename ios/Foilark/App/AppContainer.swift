@@ -75,6 +75,10 @@ final class AppContainer {
         FrameSourceFactory.make(mode: $0, stillImageURLs: $1)
     }
 
+    /// Overrides the language packs the Scan screen loads recognition from (demo mode's scripted engine); nil uses
+    /// the pack manager.
+    @ObservationIgnored var scanPacks: (any ScanPackSource)? = nil
+
     /// The collections service as its concrete type, for calls beyond `CollectionStore`.
     var collectionRepository: CollectionRepository? { collections as? CollectionRepository }
     /// The images service as its concrete type (`ImageCache`).

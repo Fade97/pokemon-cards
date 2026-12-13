@@ -18,8 +18,11 @@ struct ScanView: View {
     var body: some View {
         let settings = container?.settings ?? environmentSettings ?? AppSettingsStore(defaults: .standard)
         let services = environmentServices ?? container?.scanServices ?? .none
-        let packs: (any ScanPackSource)? = container?.packManager
-        ScanHost(services: services, settings: settings, packs: packs, actions: ScanActions(router: router))
+        let packs: (any ScanPackSource)? = container?.scanPacks ?? container?.packManager
+        let makeSource: @MainActor () -> any FrameSource = { [container] in
+            container?.makeFrameSource(.live, []) ?? FrameSourceFactory.make(mode: .live)
+        }
+        ScanHost(services: services, settings: settings, packs: packs, makeSource: makeSource, actions: ScanActions(router: router))
             // The services arrive after the first frame: a screen built for the old ones starts over.
             .id(ScanHostIdentity(services: services, packs: packs))
     }
@@ -81,16 +84,21 @@ private struct ScanHost: View {
     @State private var source: (any FrameSource)?
     @Environment(\.scenePhase) private var scenePhase
     private let actions: ScanActions
+    private let makeSource: @MainActor () -> any FrameSource
 
-    init(services: ScanServices, settings: AppSettingsStore, packs: (any ScanPackSource)?, actions: ScanActions) {
+    init(
+        services: ScanServices, settings: AppSettingsStore, packs: (any ScanPackSource)?,
+        makeSource: @escaping @MainActor () -> any FrameSource, actions: ScanActions
+    ) {
         _model = State(initialValue: ScanViewModel(services: services, settings: settings, packs: packs))
+        self.makeSource = makeSource
         self.actions = actions
     }
 
     private var camera: CameraController? { source as? CameraController }
 
     private func attach() {
-        let current = source ?? FrameSourceFactory.make(mode: .live)
+        let current = source ?? makeSource()
         source = current
         model.attach(current)
     }

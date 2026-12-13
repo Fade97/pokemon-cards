@@ -2,11 +2,7 @@
 import FoilarkCore
 import Foundation
 
-/// The consent text the user accepts on the consent screen; its version goes with every upload and the backend accepts
-/// only versions it knows (Android `ContributionConsent.VERSION`, ADR 0016: training and testing only, never published).
-enum ContributionConsentText {
-    static let version = "train-1"
-}
+// The consent version is `ContributionConsent.version` (`Platform/Contributions/ContributionTypes.swift`).
 
 /// Where an upload stands (Android: `withdrawRequested`, `uploadedAt == null`, else shared).
 enum ContributionState: Sendable, Equatable {

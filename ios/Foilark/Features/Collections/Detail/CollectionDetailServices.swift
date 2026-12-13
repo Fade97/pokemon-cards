@@ -101,7 +101,7 @@ struct CollectionEditRequest {
 }
 
 /// Builds the sheet that edits a binder. The collection sheet feature sets it with
-/// `.environment(\.collectionEditSheet, …)`; without one the screen shows `CollectionDetail.BasicEditSheet`.
+/// `.environment(\.collectionEditSheet, …)`; without one the screen shows `CollectionSheet(request:)` (rename mode).
 struct CollectionEditSheetBuilder: Sendable {
     let make: @MainActor (CollectionEditRequest) -> AnyView
 

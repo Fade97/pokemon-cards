@@ -58,10 +58,12 @@ struct CollectionsScreen: View {
             }
         }
         .sheet(isPresented: $creating) {
-            CollectionsHome.NewCollectionSheet(
-                takenNames: Set(model.state.collections.map { CollectionsHome.binderNameKey($0.name) }),
+            // c10's shared collection sheet, as the copy sheet's "New collection" uses it.
+            CollectionSheet(
+                mode: .create,
+                takenNames: Set(model.state.collections.map { binderNameKey($0.name) }),
                 onDismiss: { creating = false },
-                onSave: { name, description in
+                onSave: { name, description, _ in
                     model.createCollection(name: name, description: description)
                     creating = false
                     // A new collection lives under Binders: show it there, not behind another view (#164).
@@ -168,6 +170,7 @@ struct CollectionsScreen: View {
                 pinned: state.featuredPinned,
                 change: model.weeklyChanges[featured.completion.setId]
             ) { onOpenSet(featured.completion.setId, languages) }
+                .accessibilityIdentifier("collections.set.\(featured.completion.setId)")
                 .padding(.horizontal, CollectionsHome.screenPadding)
                 .padding(.vertical, Spacing.xs)
         }
@@ -175,6 +178,7 @@ struct CollectionsScreen: View {
             HomeSetRow(row: row, change: model.weeklyChanges[row.completion.setId]) {
                 onOpenSet(row.completion.setId, languages)
             }
+            .accessibilityIdentifier("collections.set.\(row.completion.setId)")
         }
     }
 

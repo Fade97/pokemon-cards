@@ -175,7 +175,7 @@ struct CollectionDetailScreen: View {
         if let editSheet {
             editSheet.make(request)
         } else {
-            CollectionDetail.BasicEditSheet(request: request)
+            CollectionSheet(request: request)
         }
     }
 }

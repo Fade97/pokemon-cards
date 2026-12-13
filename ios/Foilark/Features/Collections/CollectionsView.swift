@@ -19,7 +19,10 @@ struct CollectionsView: View {
 
     var body: some View {
         let resolved = source ?? environmentSource ?? container?.collectionsHomeSource ?? EmptyCollectionsHomeSource()
-        CollectionsHost(source: resolved, settings: container?.settings ?? AppSettingsStore.ephemeral(), router: container?.router)
+        CollectionsHost(
+            source: resolved, settings: container?.settings ?? AppSettingsStore.ephemeral(), router: container?.router,
+            onAddSampleData: container?.addSampleDataAction
+        )
             // The services arrive after the first frame: a screen built for the old ones starts over.
             .id(container?.collections.map { ObjectIdentifier($0) })
     }
@@ -43,15 +46,17 @@ private struct CollectionsHost: View {
     @State private var model: CollectionsViewModel
     private let settings: AppSettingsStore
     private let router: AppRouter?
+    private let onAddSampleData: (() -> Void)?
 
-    init(source: any CollectionsHomeSource, settings: AppSettingsStore, router: AppRouter?) {
+    init(source: any CollectionsHomeSource, settings: AppSettingsStore, router: AppRouter?, onAddSampleData: (() -> Void)?) {
         self.settings = settings
         self.router = router
+        self.onAddSampleData = onAddSampleData
         _model = State(
             initialValue: CollectionsViewModel(
                 source: source,
                 priceSource: CollectionsHome.priceSource(settings),
-                isPro: settings.debugPro,
+                isPro: ProAccess.isPro(settings),
                 pinnedSet: settings.featuredSet,
                 storedView: settings.collectionsView,
                 saveView: { settings.collectionsView = $0 },
@@ -72,12 +77,13 @@ private struct CollectionsHost: View {
             onOpenWishlist: { router?.navigate(.wishlist) },
             onOpenCard: { cardId, language in router?.navigate(.collectionsCard(cardId: cardId, language: language)) },
             // "Find a card" promises the search field: Search from its start (#249).
-            onOpenSearch: { router?.navigateTopLevel(.search, fresh: true) }
+            onOpenSearch: { router?.navigateTopLevel(.search, fresh: true) },
+            onAddSampleData: onAddSampleData
         )
         .task { await model.run() }
         // Settings change while the home is in the tab stack: follow them as Android's flows do.
         .onChange(of: CollectionsHome.priceSource(settings)) { _, value in model.setPriceSource(value) }
-        .onChange(of: settings.debugPro) { _, value in model.setPro(value) }
+        .onChange(of: ProAccess.isPro(settings)) { _, value in model.setPro(value) }
         .onChange(of: settings.featuredSet) { _, value in model.setPinnedSet(value) }
         .onChange(of: settings.preferOwnPhotos) { _, value in model.setPreferOwnPhotos(value) }
         // The Pearl bar is drawn by the scaffold.
