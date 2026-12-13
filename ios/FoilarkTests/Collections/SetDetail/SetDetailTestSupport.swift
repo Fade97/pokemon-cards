@@ -47,7 +47,7 @@ class SetDetailTestCase: XCTestCase {
     }
 
     /// Waits until `condition` holds; fails the test after ten seconds.
-    func until(_ message: String, _ condition: @MainActor () -> Bool) async throws {
+    func until(_ message: String, _ condition: @escaping @MainActor () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(10)
         while !condition() {
             if ContinuousClock.now > deadline {
