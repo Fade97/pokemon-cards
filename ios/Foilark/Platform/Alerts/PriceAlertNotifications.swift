@@ -17,6 +17,18 @@ protocol AlertNotifying: Sendable {
 
     /// One notification per fired alert; a new one for the same alert replaces the old.
     func post(_ hits: [PriceAlertHit]) async
+
+    /// `post` that reports which alerts' notifications the system accepted (by alert uuid), so only those leave the
+    /// outbox. One refused notification doesn't stop the others.
+    func deliver(_ hits: [PriceAlertHit]) async -> Set<String>
+}
+
+extension AlertNotifying {
+    /// For notifiers that can't tell: everything posted counts as delivered.
+    func deliver(_ hits: [PriceAlertHit]) async -> Set<String> {
+        await post(hits)
+        return Set(hits.map(\.alert.uuid))
+    }
 }
 
 /// The text and the link of one alert notification (android `PriceAlertNotifications.post`).
@@ -86,23 +98,29 @@ struct UserNotificationAlertNotifier: AlertNotifying {
         }
     }
 
-    func post(_ hits: [PriceAlertHit]) async {
-        guard !hits.isEmpty, await permitted() else { return }
+    func post(_ hits: [PriceAlertHit]) async { _ = await deliver(hits) }
+
+    func deliver(_ hits: [PriceAlertHit]) async -> Set<String> {
+        guard !hits.isEmpty, await permitted() else { return [] }
         let ids = Array(Set(hits.map(\.alert.cardId)))
         let prints = (try? await database.read { try CatalogDao($0).cardsByIds(ids) }) ?? []
         let center = UNUserNotificationCenter.current()
+        var delivered = Set<String>()
         for hit in hits {
             let alert = hit.alert
             let card = PriceAlertNotificationContent.cardPrint(for: alert, in: prints)
             let content = PriceAlertNotificationContent.make(hit: hit, card: card)
             let request = UNNotificationRequest(identifier: content.identifier, content: Self.unContent(content), trigger: nil)
             do {
+                // The id is the alert's uuid, so a retried delivery replaces instead of duplicating.
                 try await center.add(request)
+                delivered.insert(alert.uuid)
             } catch {
+                // Stays in the outbox for the next run; the others still go out.
                 Self.log.error("Could not post an alert notification: \(String(describing: error), privacy: .public)")
-                return // permission revoked between the check and now
             }
         }
+        return delivered
     }
 
     static func unContent(_ content: PriceAlertNotificationContent) -> UNMutableNotificationContent {

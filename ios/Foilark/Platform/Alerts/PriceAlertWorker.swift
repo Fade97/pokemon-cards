@@ -91,13 +91,15 @@ final class PriceAlertWorker: Sendable {
     private let checker: PriceAlertChecker
     private let state: any PriceAlertCheckState
     private let clock: @Sendable () -> Instant
+    private let outbox: (any PendingAlertNotificationStore)?
     private let lock = AsyncLock()
     private static let log = Logger(subsystem: "de.fabianduerkop.foilark", category: "PriceAlerts")
 
     init(
         entitlements: any Entitlements, notifier: any AlertNotifying, checker: PriceAlertChecker, state: any PriceAlertCheckState,
-        clock: @escaping @Sendable () -> Instant = { Instant.now() }
+        clock: @escaping @Sendable () -> Instant = { Instant.now() }, outbox: (any PendingAlertNotificationStore)? = nil
     ) {
+        self.outbox = outbox
         self.entitlements = entitlements
         self.notifier = notifier
         self.checker = checker
@@ -126,7 +128,11 @@ final class PriceAlertWorker: Sendable {
         // user allows notifications again.
         guard await notifier.permitted() else { return .skipped(.notificationsOff) }
         let now = clock()
-        if onlyIfDue, !PriceAlertSlots.isDue(lastCheck: state.lastCheck, now: now) { return .skipped(.notDue) }
+        if onlyIfDue, !PriceAlertSlots.isDue(lastCheck: state.lastCheck, now: now) {
+            // Not a check's time, but notifications an earlier run couldn't hand over go out now.
+            await deliverPending()
+            return .skipped(.notDue)
+        }
         do {
             switch try await checker.check() {
             case .pricesUnavailable:
@@ -136,13 +142,29 @@ final class PriceAlertWorker: Sendable {
                 state.resetAttempts()
                 return .failed
             case .checked(let hits):
-                await notifier.post(hits)
                 state.recordCheck(at: now)
-                return .checked(notified: hits.count)
+                return .checked(notified: await deliver(hits))
             }
         } catch {
             Self.log.error("Alert check failed: \(String(describing: error), privacy: .public)")
             return .failed
         }
+    }
+
+    /// Hands `hits` to the notifier and clears the accepted ones from the outbox; how many were accepted.
+    private func deliver(_ hits: [PriceAlertHit]) async -> Int {
+        if hits.isEmpty { return 0 }
+        let delivered = await notifier.deliver(hits)
+        do {
+            try await outbox?.remove(uuids: delivered)
+        } catch {
+            Self.log.error("Could not clear delivered alerts: \(String(describing: error), privacy: .public)")
+        }
+        return delivered.count
+    }
+
+    private func deliverPending() async {
+        guard let outbox, let waiting = try? await outbox.pending(), !waiting.isEmpty else { return }
+        _ = await deliver(waiting)
     }
 }

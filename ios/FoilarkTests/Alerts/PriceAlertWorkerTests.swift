@@ -11,6 +11,7 @@ final class FakeAlertNotifier: AlertNotifying, @unchecked Sendable {
     private var undecided: Bool
     private var hits: [PriceAlertHit] = []
     private var requests = 0
+    private var refused: Set<String> = []
 
     /// - Parameters:
     ///   - allowed: notifications can show.
@@ -21,6 +22,9 @@ final class FakeAlertNotifier: AlertNotifying, @unchecked Sendable {
     }
 
     var posted: [PriceAlertHit] { locked { hits } }
+
+    /// The system refuses these alerts' notifications (by uuid) until `refuse` changes again.
+    func refuse(_ uuids: Set<String>) { locked { refused = uuids } }
     var permissionRequests: Int { locked { requests } }
 
     func permitted() async -> Bool { locked { allowed } }
@@ -36,7 +40,15 @@ final class FakeAlertNotifier: AlertNotifying, @unchecked Sendable {
         }
     }
 
-    func post(_ posts: [PriceAlertHit]) async { locked { hits += posts } }
+    func post(_ posts: [PriceAlertHit]) async { _ = await deliver(posts) }
+
+    func deliver(_ posts: [PriceAlertHit]) async -> Set<String> {
+        locked {
+            let accepted = posts.filter { !refused.contains($0.alert.uuid) }
+            hits += accepted
+            return Set(accepted.map(\.alert.uuid))
+        }
+    }
 
     private func locked<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -121,11 +133,13 @@ final class PriceAlertWorkerTests: XCTestCase {
 
     private func makeWorker(
         pro: Bool = true, notifier: FakeAlertNotifier = FakeAlertNotifier(), state: InMemoryCheckState = InMemoryCheckState(),
+        outbox: InMemoryPendingAlertNotifications? = nil,
         prices: @escaping @Sendable (Set<String>) async -> [PriceKey: MarketPrice]?
     ) -> PriceAlertWorker {
-        let checker = PriceAlertChecker(store: store, prices: prices, clock: clock.function)
+        let checker = PriceAlertChecker(store: store, prices: prices, clock: clock.function, outbox: outbox)
         return PriceAlertWorker(
-            entitlements: FixedEntitlements(pro: pro, bearer: nil), notifier: notifier, checker: checker, state: state, clock: clock.function
+            entitlements: FixedEntitlements(pro: pro, bearer: nil), notifier: notifier, checker: checker, state: state, clock: clock.function,
+            outbox: outbox
         )
     }
 
@@ -253,6 +267,88 @@ final class PriceAlertWorkerTests: XCTestCase {
         XCTAssertTrue(PriceAlertRunOutcome.skipped(.notPro).succeeded)
         XCTAssertFalse(PriceAlertRunOutcome.retry(afterSeconds: 900).succeeded)
         XCTAssertFalse(PriceAlertRunOutcome.failed.succeeded)
+    }
+
+    // MARK: Outbox (iOS, review d5a)
+
+    func testARefusedNotificationStaysPendingAndGoesOutOnTheNextForeground() async throws {
+        try await store.save(priceAlert("up", threshold: 1000))
+        try await store.save(priceAlert("also", threshold: 900))
+        let notifier = FakeAlertNotifier()
+        notifier.refuse(["up"])
+        let outbox = InMemoryPendingAlertNotifications()
+        let state = InMemoryCheckState()
+        let worker = makeWorker(notifier: notifier, state: state, outbox: outbox) { _ in eurPrices(1200) }
+
+        let outcome = await worker.run()
+
+        XCTAssertEqual(outcome, .checked(notified: 1), "one refusal doesn't stop the other notification")
+        XCTAssertEqual(notifier.posted.map(\.alert.uuid), ["also"])
+        let waiting = try await outbox.pending()
+        XCTAssertEqual(waiting.map(\.alert.uuid), ["up"], "disarmed, but its notification is still owed")
+        let alerts = try await store.all()
+        XCTAssertEqual(alerts.map(\.armed), [false, false])
+
+        notifier.refuse([])
+        let foreground = await worker.runIfDue()
+        XCTAssertEqual(foreground, .skipped(.notDue))
+        XCTAssertEqual(notifier.posted.map(\.alert.uuid), ["also", "up"])
+        let left = try await outbox.pending()
+        XCTAssertTrue(left.isEmpty)
+    }
+
+    func testAForegroundRetryIsScheduledLikeABackgroundOne() async throws {
+        try await store.save(priceAlert())
+        let scheduler = FakeAlertScheduler()
+        let notifier = FakeAlertNotifier()
+        let worker = makeWorker(notifier: notifier) { _ in nil }
+        let alerts = PriceAlerts(store: store, scheduler: scheduler, notifier: notifier, worker: worker, clock: clock.function)
+
+        await alerts.appDidBecomeActive()
+
+        XCTAssertEqual(scheduler.submissions.last, clock.now.plus(seconds: 900), "the slot's retry is kept, not dropped")
+    }
+
+    func testImportedArmedAlertsScheduleTheCheckAndAskForNotifications() async throws {
+        try await store.save(priceAlert())
+        let scheduler = FakeAlertScheduler()
+        let notifier = FakeAlertNotifier(allowed: false, undecided: true)
+        let worker = makeWorker(notifier: notifier) { _ in [:] }
+        let alerts = PriceAlerts(store: store, scheduler: scheduler, notifier: notifier, worker: worker, clock: clock.function)
+
+        await alerts.alertsImported()
+
+        XCTAssertEqual(scheduler.submissions.count, 1)
+        XCTAssertEqual(notifier.permissionRequests, 1)
+    }
+
+    func testImportedFiredAlertsOnlyDoNotAsk() async throws {
+        try await store.save(priceAlert(armed: false))
+        let notifier = FakeAlertNotifier(allowed: false, undecided: true)
+        let alerts = PriceAlerts(
+            store: store, scheduler: FakeAlertScheduler(), notifier: notifier, worker: makeWorker(notifier: notifier) { _ in [:] },
+            clock: clock.function
+        )
+
+        await alerts.alertsImported()
+
+        XCTAssertEqual(notifier.permissionRequests, 0)
+    }
+
+    func testTheFileOutboxSurvivesARestartAndReplacesByAlert() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = FilePendingAlertNotifications(url: url)
+        try await first.add([PriceAlertHit(alert: priceAlert("a"), price: MarketPrice(amountMinor: 1, currency: "EUR"))])
+        try await first.add([PriceAlertHit(alert: priceAlert("a"), price: MarketPrice(amountMinor: 2, currency: "EUR")),
+                             PriceAlertHit(alert: priceAlert("b"), price: MarketPrice(amountMinor: 3, currency: "EUR"))])
+
+        let reopened = FilePendingAlertNotifications(url: url)
+        let pending = try await reopened.pending()
+        XCTAssertEqual(pending.map(\.alert.uuid), ["a", "b"])
+        XCTAssertEqual(pending.first?.price.amountMinor, 2)
+        try await reopened.remove(uuids: ["a", "b"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
     // MARK: On foreground
