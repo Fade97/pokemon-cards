@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreGraphics
+import CryptoKit
 import Dispatch
 import FoilarkCore
 import FoilarkCV
@@ -214,9 +215,15 @@ public actor RecognitionEngine {
         loadMs = Self.ms(since: started)
     }
 
+    /// Android `verifyChecksum` on a model file. Hashes with CryptoKit (streamed): FoilarkCore's portable
+    /// `PackChecksums.sha256Hex(file:)` gives the same hex but took ≈ 5 s per 9 MB model in a Debug simulator build.
     private static func verify(_ file: URL, expected: String?) throws {
         guard let expected else { return }
-        let actual = try PackChecksums.sha256Hex(file: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hash = SHA256()
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { hash.update(data: chunk) }
+        let actual = hash.finalize().map { String(format: "%02x", $0) }.joined()
         guard actual == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
             throw PackIntegrityException(
                 "\(file.lastPathComponent) is damaged or from another pack: SHA-256 \(actual), expected \(expected)"

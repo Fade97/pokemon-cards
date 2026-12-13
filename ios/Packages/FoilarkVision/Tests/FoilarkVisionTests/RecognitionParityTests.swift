@@ -22,6 +22,7 @@ final class RecognitionParityTests: XCTestCase {
         var top1 = 0
         var cropIdentical = 0
         var learnedQuad = 0
+        var afterOcr = 0
     }
 
     func testParityAgainstPythonFixtures() async throws {
@@ -88,8 +89,13 @@ final class RecognitionParityTests: XCTestCase {
             XCTAssertLessThanOrEqual(quadDiff, expected.tolerances.quadMaxPx, "\(name): quad")
             if quadOK { t.quad += 1 }
 
-            // 2. Embedding of the crop rectified from the EXPECTED quad (detection and embedding tested apart).
-            let crop = try RecognitionEngine.rectify(image, quad: expectedQuad)
+            // 2. Embedding of the crop rectified from the EXPECTED quad (detection and embedding tested apart). As in
+            // the pipeline, a flipped card is rectified with the detector's corner order and the crop then turned by
+            // 180° (rectifying with the rolled quad samples half a pixel off: cosine ≈ 0.98–0.99).
+            let flipped = det.flipped ?? false
+            let crop = flipped
+                ? try RecognitionEngine.rectify(image, quad: expectedQuad.roll(2)).rotated180()
+                : try RecognitionEngine.rectify(image, quad: expectedQuad)
             let e = try embedder.embed(image: crop)
             let cosine = Embedder.dot(e, Embedder.normalized(fixture.embedding))
             XCTAssertGreaterThanOrEqual(cosine, expected.tolerances.embeddingCosineMin, "\(name): embedding cosine")
@@ -104,13 +110,14 @@ final class RecognitionParityTests: XCTestCase {
             XCTAssertEqual(top1, fixture.top5[0].id, "\(name): embedding top-1")
             let printed = fixture.number.printed
             let read = result.reading
-            if let printed {
+            // The parser keeps the total as printed ("086"); the manifest strips leading zeros ("86").
+            let readOK = printed.map { p in read?.number == p.number && read?.total.map(numberKey) == p.total } ?? false
+            if printed != nil {
                 visionStrips += 1
-                if read?.number == printed.number && read?.total == printed.total { visionHits += 1 }
+                if readOK { visionHits += 1 }
             }
             if fixture.category == "number", let printed {
                 numberFixtures += 1
-                let readOK = read?.number == printed.number && read?.total == printed.total
                 if readOK {
                     numberRead += 1
                     let reranked = result.reranked[0].card.cardId
@@ -122,6 +129,7 @@ final class RecognitionParityTests: XCTestCase {
                 }
             }
             if top1OK { t.top1 += 1 }
+            if result.reranked[0].card.cardId == fixture.truth { t.afterOcr += 1 }
 
             // 4. Learned corner model on the scan guide area (informational in the manifest; checked here).
             let area = ScanGuide.forFrame(width: image.width, height: image.height).searchArea
@@ -129,7 +137,10 @@ final class RecognitionParityTests: XCTestCase {
             let learned = try corners.detect(image, area: area)
             learnedMs.append(RecognitionEngine.ms(since: started))
             let learnedDiff = learned.quad.maxAbsDiff(quad(fixture.learnedDetection.quad))
-            XCTAssertLessThanOrEqual(learnedDiff, 2, "\(name): learned quad")
+            // The corners come from heatmaps on a 192 × 256 input (one input pixel ≈ 3 frame pixels here): ARM vs x86
+            // CPU kernels move them by up to about one input pixel. The manifest sets no gate; this bound only catches
+            // preprocessing errors (channel order, area, scaling), which move them by tens of pixels.
+            XCTAssertLessThanOrEqual(learnedDiff, 8, "\(name): learned quad")
             XCTAssertEqual(CornerDetector.passesGate(learned), fixture.learnedDetection.found, "\(name): corner gate")
             XCTAssertEqual(learned.score, fixture.learnedDetection.score, accuracy: 0.01, "\(name): corner score")
             if learnedDiff <= 2 { t.learnedQuad += 1 }
@@ -143,16 +154,17 @@ final class RecognitionParityTests: XCTestCase {
             ))
         }
 
-        report("| category | n | quad ≤ 2 px | cosine ≥ 0.995 | top-1 | crop bytes identical | learned quad ≤ 2 px |")
-        report("|---|---|---|---|---|---|---|")
+        report("| category | n | quad ≤ 2 px | cosine ≥ 0.995 | top-1 | top-1 after OCR = truth | crop bytes identical | learned quad ≤ 2 px |")
+        report("|---|---|---|---|---|---|---|---|")
         var total = Tally()
         for category in categories {
             guard let t = tallies[category] else { continue }
-            report("| \(category) | \(t.n) | \(t.quad) | \(t.embedding) | \(t.top1) | \(t.cropIdentical) | \(t.learnedQuad) |")
+            report("| \(category) | \(t.n) | \(t.quad) | \(t.embedding) | \(t.top1) | \(t.afterOcr) | \(t.cropIdentical) | \(t.learnedQuad) |")
             total.n += t.n; total.quad += t.quad; total.embedding += t.embedding; total.top1 += t.top1
+            total.afterOcr += t.afterOcr
             total.cropIdentical += t.cropIdentical; total.learnedQuad += t.learnedQuad
         }
-        report("| **all** | \(total.n) | \(total.quad) | \(total.embedding) | \(total.top1) | \(total.cropIdentical) | \(total.learnedQuad) |")
+        report("| **all** | \(total.n) | \(total.quad) | \(total.embedding) | \(total.top1) | \(total.afterOcr) | \(total.cropIdentical) | \(total.learnedQuad) |")
         report("Vision number reads: \(numberRead)/\(numberFixtures) number fixtures, \(numberRescued) reranked to the expected card; all strips with a printed number: \(visionHits)/\(visionStrips)")
         for row in rows { report(row) }
         logTimings("fixtures 720x960, CPU, with Vision OCR", timings)
