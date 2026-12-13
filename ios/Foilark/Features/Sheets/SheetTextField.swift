@@ -18,6 +18,10 @@ struct SheetTextField: View {
     private let minLines: Int
     private let backdrop: Color
 
+    /// The field's height and the label's place follow the text size, so a large label never covers the value.
+    @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 56
+    @ScaledMetric(relativeTo: .caption) private var floatedLift: CGFloat = 9
+    @ScaledMetric(relativeTo: .body) private var restingDrop: CGFloat = 16
     @FocusState private var focused: Bool
     @Environment(\.sheetSnapshot) private var snapshot
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -74,8 +78,9 @@ struct SheetTextField: View {
             }
         }
         .padding(.horizontal, Spacing.lg)
+        .padding(.top, floated ? floatedLift : 0)
         .padding(.vertical, minLines > 1 ? Spacing.md : 0)
-        .frame(minHeight: 56, alignment: minLines > 1 ? .topLeading : .center)
+        .frame(minHeight: fieldHeight, alignment: minLines > 1 ? .topLeading : .center)
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
         .overlay(shape.strokeBorder(border, lineWidth: focused || error ? 2 : 1))
@@ -87,7 +92,7 @@ struct SheetTextField: View {
                 .padding(.horizontal, floated ? Spacing.xs : 0)
                 .background(floated ? backdrop : Color.clear)
                 // Floated: centred on the top border, 12 pt in. Resting: where the typed text starts.
-                .offset(x: floated ? Spacing.md : Spacing.lg, y: floated ? -9 : (minLines > 1 ? Spacing.md : 16))
+                .offset(x: floated ? Spacing.md : Spacing.lg, y: floated ? -floatedLift : (minLines > 1 ? Spacing.md : restingDrop))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .animation(reduceMotion ? nil : PearlMotion.quick, value: floated)
