@@ -38,48 +38,6 @@ struct ScanTargetSheet: View {
     }
 }
 
-/// Finish, edition and condition chips with their state: "default" before the user picks one, "your choice" after
-/// (Review's `VariantChoices`, shared on Android with this sheet).
-struct ScanVariantChoices: View {
-    let finishes: [Finish]
-    let variant: CopyVariant
-    let onChoose: (CopyVariant) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            group("variant_finish", values: finishes, selected: variant.finish, chosen: variant.finishChosen,
-                  label: ScanLabels.finishKey) { onChoose(variant.withFinish($0)) }
-            group("variant_edition", values: Edition.allCases, selected: variant.edition, chosen: variant.editionChosen,
-                  label: ScanLabels.editionKey) { onChoose(variant.withEdition($0)) }
-            group("variant_condition", values: Condition.allCases, selected: variant.condition, chosen: variant.conditionChosen,
-                  label: ScanLabels.conditionKey) { onChoose(variant.withCondition($0)) }
-        }
-    }
-
-    @ViewBuilder
-    private func group<T: Hashable>(
-        _ titleKey: String, values: [T], selected: T, chosen: Bool, label: @escaping (T) -> String,
-        onSelect: @escaping (T) -> Void
-    ) -> some View {
-        HStack(spacing: 0) {
-            Text(ScanLabels.string(titleKey))
-                .pearlText(.titleSmall)
-                .foregroundStyle(Pearl.onSurface)
-            Text(ScanLabels.string("variant_state_separator") + ScanLabels.string(chosen ? "variant_state_chosen" : "variant_state_default"))
-                .pearlText(.labelMedium)
-                .foregroundStyle(Pearl.onSurfaceVariant)
-        }
-        .padding(.top, Spacing.sm)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        FlowLayout(spacing: Spacing.sm) {
-            ForEach(values, id: \.self) { value in
-                ChoiceChip(ScanLabels.string(label(value)), selected: value == selected) { onSelect(value) }
-            }
-        }
-    }
-}
-
 /// Finish, edition and condition of the latest added copy, as the user's choice. Saved at once.
 struct ScanVariantSheet: View {
     let added: LastScan.Added
@@ -96,10 +54,15 @@ struct ScanVariantSheet: View {
                 Text(ScanLabels.string("variant_not_detected"))
                     .pearlText(.bodyMedium)
                     .foregroundStyle(Pearl.onSurfaceVariant)
-                ScanVariantChoices(
+                // Review's chips, shared on Android too (`VariantChoices`).
+                let v = added.variant
+                VariantChoices(
                     finishes: finishOrder(added.card.printings),
-                    variant: added.variant,
-                    onChoose: onChoose
+                    finish: v.finish, edition: v.edition, condition: v.condition,
+                    finishChosen: v.finishChosen, editionChosen: v.editionChosen, conditionChosen: v.conditionChosen,
+                    onFinish: { onChoose(v.withFinish($0)) },
+                    onEdition: { onChoose(v.withEdition($0)) },
+                    onCondition: { onChoose(v.withCondition($0)) }
                 )
                 PrimaryButton(ScanLabels.string("scan_variant_done"), fillWidth: true, action: onDone)
                     .padding(.top, Spacing.md)

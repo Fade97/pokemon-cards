@@ -284,12 +284,13 @@ final class PreviewScanStore: ScanSessionStore, ScanReviewQueueStore, ScanMilest
         return id
     }
 
-    func discard(itemId: Int64) async throws {
-        let count = lock.withLock { () -> Int in
-            items.removeValue(forKey: itemId)
-            return items.count
+    func discard(itemId: Int64) async throws -> Bool {
+        let (removed, count) = lock.withLock { () -> (Bool, Int) in
+            let removed = items.removeValue(forKey: itemId) != nil
+            return (removed, items.count)
         }
         reviewCount.send(count)
+        return removed
     }
 
     // MARK: ScanMilestoneStore

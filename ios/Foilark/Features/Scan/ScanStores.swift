@@ -49,8 +49,10 @@ protocol ScanReviewQueueStore: Sendable {
     /// distinct ones are kept), `numberRead` the collector number as read. Returns the item id.
     func enqueue(cropJpeg: Data, candidates: [Match], numberRead: String?, reason: ReviewReason, checkVariant: Bool) async throws -> Int64
 
-    /// Removes an item and its crop: Undo of a queued scan.
-    func discard(itemId: Int64) async throws
+    /// Removes an item and its crop: Undo of a queued scan. False if it is gone (the same call as
+    /// `ReviewRepository.discard`, so one queue store serves both screens).
+    @discardableResult
+    func discard(itemId: Int64) async throws -> Bool
 }
 
 /// Set milestones (#169, Android `MilestoneRepository`).
@@ -99,7 +101,9 @@ extension AppContainer {
     var scanServices: ScanServices {
         ScanServices(
             scans: collections as? any ScanSessionStore,
-            reviewQueue: (collections as? any ScanReviewQueueStore) ?? (contributions as? any ScanReviewQueueStore),
+            // The same queue Review works through (`ReviewRepository`), when its store also takes scans.
+            reviewQueue: (resolvedReviewRepository as? any ScanReviewQueueStore)
+                ?? (collections as? any ScanReviewQueueStore) ?? (contributions as? any ScanReviewQueueStore),
             collections: collections as? any CollectionStore,
             prices: prices as? any PriceRepository,
             milestones: collections as? any ScanMilestoneStore,

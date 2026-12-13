@@ -309,7 +309,7 @@ final class ScanViewModel {
                 }
             case let .queued(queued):
                 // Already confirmed or discarded in Review: that was the user's decision, so it stays.
-                do { try await services.reviewQueue?.discard(itemId: queued.itemId) } catch {
+                do { _ = try await services.reviewQueue?.discard(itemId: queued.itemId) } catch {
                     Self.log.error("undoing review item \(queued.itemId) failed: \(String(describing: error), privacy: .public)")
                 }
             }
