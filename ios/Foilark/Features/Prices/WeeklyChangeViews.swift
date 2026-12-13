@@ -50,7 +50,9 @@ struct WeeklyChangeLine: View {
                 color: Pearl.onSurfaceVariant,
                 alignment: alignment
             )
-            .fixedSize(horizontal: short, vertical: false)
+            // Only the Pro short text ("+12% · 7 days") is meant to stay on one line; the free direction line is long and
+            // wraps inside the price column instead of running over the row's details (c5).
+            .fixedSize(horizontal: short && change is WeeklyChange, vertical: false)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(WeeklyChangeTexts.description(change))
