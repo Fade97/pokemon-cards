@@ -111,7 +111,7 @@ struct ReviewScreen: View {
 
     @ViewBuilder
     private func content(_ state: ReviewUiState) -> some View {
-        ZStack(alignment: .bottom) {
+        Group {
             if state.loading {
                 Color.clear
             } else if let item = state.current {
@@ -135,9 +135,11 @@ struct ReviewScreen: View {
                     onAgain: { model.reviewSkippedAgain() }, onSample: { model.addSampleItems() }
                 )
             }
-            if state.current != nil { FooterFade() }
         }
-        .frame(maxWidth: .infinity, maxHeight: scrollable ? .infinity : nil, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The form that is taller than the screen (a screenshot, where nothing scrolls) never pushes the footer away.
+        .clipped()
+        .overlay(alignment: .bottom) { if state.current != nil { FooterFade() } }
     }
 }
 
