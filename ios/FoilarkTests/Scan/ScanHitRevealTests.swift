@@ -82,7 +82,7 @@ final class ScanHitRevealTests: XCTestCase {
         // Prices that were already there changing (a different finish chosen) is not an arrival.
         XCTAssertNil(HitFeel.between(priced, priced.withPrices(7, [price(cm, 4000)]), primary: cm, hitOnScreen: true))
         // A wanted card already had its own haptic when it was added.
-        let wanted = ScanTray().record(.added(hit(copyId: 8, wishlist: true)))
+        let wanted = ScanTray().record(.added(hit(wishlist: true, copyId: 8)))
         XCTAssertNil(HitFeel.between(wanted, wanted.withPrices(8, [price(cm, 3000)]), primary: cm, hitOnScreen: true))
     }
 
