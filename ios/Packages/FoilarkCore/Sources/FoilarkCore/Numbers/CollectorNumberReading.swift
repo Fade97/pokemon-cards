@@ -2,7 +2,7 @@
 import Foundation
 
 // Port of android `recognition/CollectorNumberReading.kt`. The Vision OCR on iOS hands its lines to
-// `parseCollectorNumber`, as ML Kit does on Android; `rerank` is generic so the recognition types (task a2) plug in.
+// `parseCollectorNumber`, as ML Kit does on Android.
 
 /// A collector number read from the card, normalized (`"006"` → `"6"`), and the printed set total if read.
 public struct NumberReading: Sendable, Hashable {
@@ -13,16 +13,26 @@ public struct NumberReading: Sendable, Hashable {
         self.number = number
         self.total = total
     }
+
+    func matchTier(localId: String, official: Int) -> Int {
+        guard recognitionNumberKey(localId) == number else { return 0 }
+        return total == nil || String(official) == total ? 2 : 1
+    }
 }
 
 /// Normalizes a collector number for comparison, like `number_key` in ml/common.py: "006" → "6", "TG01" stays,
-/// "000" → "0". Not the same as `CardEntity.numberKey` (search), which upper-cases letters too but turns "000" into "".
-public func numberKey(_ localId: String) -> String {
+/// "000" → "0". Search uses `CardEntity.searchNumberKey`.
+public func recognitionNumberKey(_ localId: String) -> String {
     let s = localId.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-    guard !s.isEmpty, s.allSatisfy(\.isASCIIDigit) else { return s }
+    // Kotlin's Char::isDigit on Android tests individual UTF-16 code units.
+    guard !s.isEmpty, s.unicodeScalars.allSatisfy({ $0.value <= 0xFFFF && $0.properties.numericType == .decimal })
+    else { return s }
     let trimmed = s.drop(while: { $0 == "0" })
     return trimmed.isEmpty ? "0" : String(trimmed)
 }
+
+@available(*, deprecated, renamed: "recognitionNumberKey")
+public func numberKey(_ localId: String) -> String { recognitionNumberKey(localId) }
 
 /// Finds the first `number/total` pattern in OCR lines (e.g. "006/165", "6 / 165"). OCR often reads the slash as
 /// I, l or 1-like glyphs; only the clear separators `/`, `|` and `\` count, as in pipeline.py.
@@ -30,7 +40,7 @@ public func numberKey(_ localId: String) -> String {
 public func parseCollectorNumber(_ lines: [String]) -> NumberReading? {
     for line in lines {
         if let (number, total) = firstNumberMatch(Array(line.unicodeScalars)) {
-            return NumberReading(number: numberKey(number), total: total)
+            return NumberReading(number: recognitionNumberKey(number), total: total)
         }
     }
     return nil
@@ -39,20 +49,16 @@ public func parseCollectorNumber(_ lines: [String]) -> NumberReading? {
 /// Collector-number rerank (`rerank_one` in ml/pipeline.py): candidates whose number and printed total match move
 /// to the front, then those whose number matches; the similarity order is kept inside each tier (stable).
 /// - Parameters:
-///   - localId: the candidate's printed number (`ReferenceCard.localId` on Android).
-///   - official: the candidate set's printed total (`ReferenceCard.official`).
+///   - localId: the candidate's printed number (`RefCard.localId` on Android).
+///   - official: the candidate set's printed total (`RefCard.official`).
 public func rerank<T>(_ candidates: [T], reading: NumberReading?, localId: (T) -> String, official: (T) -> Int) -> [T] {
     guard let reading else { return candidates }
-    func tier(_ m: T) -> Int {
-        if numberKey(localId(m)) != reading.number { return 0 }
-        return (reading.total == nil || String(official(m)) == reading.total) ? 2 : 1
+    var tiers = [[T]](repeating: [], count: 3)
+    for candidate in candidates {
+        let tier = reading.matchTier(localId: localId(candidate), official: official(candidate))
+        tiers[tier].append(candidate)
     }
-    return candidates.enumerated()
-        .sorted { a, b in
-            let ta = tier(a.element), tb = tier(b.element)
-            return ta != tb ? ta > tb : a.offset < b.offset
-        }
-        .map(\.element)
+    return tiers[2] + tiers[1] + tiers[0]
 }
 
 extension Character {

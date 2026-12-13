@@ -40,7 +40,7 @@ struct CopyVariant: Equatable, Sendable {
 
     /// The variant a copy of `card` is added with: the only finish it was printed in, else the defaults (#143).
     static func scanDefault(for card: RefCard) -> CopyVariant {
-        CopyVariant(finish: Finish(rawValue: CopyDefaults.finishFor(printings: card.printings)) ?? .normal)
+        CopyVariant(finish: CopyDefaults.finishFor(printings: card.printings))
     }
 }
 

@@ -64,7 +64,7 @@ enum ScanSamples {
 
     /// A holo-only card: the scan adds it as holo (#143).
     static let charizard = RefCard(key: "en/sv03.5-006", cardId: "sv03.5-006", lang: "en", setId: "sv03.5", setName: "151",
-                                   localId: "006", official: 165, name: "Charizard ex", imageUrl: "", printings: ["holo"])
+                                   localId: "006", official: 165, name: "Charizard ex", imageUrl: "", printingVariants: Printings.ofKeys(["holo"]))
     static let pikachu = RefCard(key: "en/sv03.5-025", cardId: "sv03.5-025", lang: "en", setId: "sv03.5", setName: "151",
                                  localId: "025", official: 165, name: "Pikachu", imageUrl: "")
     static let bulbasaur = RefCard(key: "en/sv03.5-001", cardId: "sv03.5-001", lang: "en", setId: "sv03.5", setName: "151",
@@ -414,7 +414,7 @@ final class PreviewScanEngine: ScanEngine, @unchecked Sendable {
         }
         var result = base
         result.reading = reading
-        result.reranked = rerank(candidates: base.candidates, reading: reading.map { (number: $0.number, total: $0.total) })
+        result.reranked = rerank(candidates: base.candidates, reading: reading)
         return result
     }
 

@@ -76,14 +76,17 @@ public struct CardEntity: Sendable, Codable, Hashable {
         self.energyType = energyType
         self.imageUrl = imageUrl
         self.retired = retired
-        self.numberKey = numberKey ?? CardEntity.numberKey(localId)
+        self.numberKey = numberKey ?? CardEntity.searchNumberKey(localId)
         self.printings = printings
     }
 
     /// The search key of a collector number; `SearchTerms` uses it too. `"000"` becomes `""`, as in Kotlin.
-    public static func numberKey(_ localId: String) -> String {
+    public static func searchNumberKey(_ localId: String) -> String {
         String(localId.drop(while: { $0 == "0" })).uppercased()
     }
+
+    @available(*, deprecated, renamed: "searchNumberKey")
+    public static func numberKey(_ localId: String) -> String { searchNumberKey(localId) }
 
     /// The card's print key: TCGdex id and language.
     public var key: CardKey { CardKey(id: id, language: language) }
@@ -125,7 +128,8 @@ public struct OwnedCopyEntity: Sendable, Codable, Hashable {
 
     public init(
         id: Int64 = 0, uuid: String = newUUID(), cardId: String, cardLanguage: String, quantity: Int = 1,
-        finish: Finish = .normal, edition: Edition = .unlimited, condition: Condition? = .nearMint,
+        finish: Finish = CopyDefaults.finish, edition: Edition = CopyDefaults.edition,
+        condition: Condition? = CopyDefaults.condition,
         grader: Grader? = nil, grade: String? = nil, purchasePriceCents: Int64? = nil, purchaseCurrency: String? = nil,
         purchaseDate: LocalDate? = nil, createdAt: Instant, updatedAt: Instant? = nil
     ) {

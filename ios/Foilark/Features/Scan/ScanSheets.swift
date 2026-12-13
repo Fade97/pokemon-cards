@@ -97,7 +97,7 @@ struct ScanVariantSheet: View {
                     .pearlText(.bodyMedium)
                     .foregroundStyle(Pearl.onSurfaceVariant)
                 ScanVariantChoices(
-                    finishes: finishOrder(Printings.ofKeys(added.card.printings ?? [])),
+                    finishes: finishOrder(added.card.printings),
                     variant: added.variant,
                     onChoose: onChoose
                 )

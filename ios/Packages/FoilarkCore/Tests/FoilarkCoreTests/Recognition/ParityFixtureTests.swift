@@ -70,7 +70,9 @@ final class ParityFixtureTests: XCTestCase {
             for (match, golden) in zip(top, fixture.top5) {
                 XCTAssertEqual(match.similarity, golden.score, accuracy: 1e-5, fixture.file)
             }
-            let reading = fixture.number.printed.number.map { ($0, fixture.number.printed.total) }
+            let reading = fixture.number.printed.number.map {
+                NumberReading(number: $0, total: fixture.number.printed.total)
+            }
             let ranked = rerank(candidates: top, reading: reading)
             XCTAssertEqual(ranked.map(\.card.cardId), fixture.number.rerankedTop5, fixture.file)
             if fixture.number.decides {

@@ -119,19 +119,12 @@ struct ScanDecisionEvent: Sendable {
         return checkVariant
     }
 
-    var checkVariant: Bool { scanNeedsVariantCheck(setId: card.setId, printings: card.printings) }
+    var checkVariant: Bool { needsVariantCheck(setId: card.setId, printings: card.printings) }
 
     /// Why it went to review: the decider's reason, or the variant check for a confident card of such a set.
     var reviewReason: ReviewReason {
-        if case let .review(_, reason) = event { return ReviewReason(scanReason: reason) }
+        if case let .review(_, reason) = event { return reason }
         return .checkVariant
-    }
-}
-
-extension ReviewReason {
-    /// The stored reason of a decider reason; the raw values are the same Kotlin names.
-    init(scanReason: ScanReviewReason) {
-        self = ReviewReason(rawValue: scanReason.rawValue) ?? .numberNotRead
     }
 }
 
@@ -221,7 +214,7 @@ actor ScanPipeline {
                     // A card already decided skipped the OCR; the decider ignores its verdict anyway.
                     unsure: decider.isHandled(key: key)
                         ? .numberNotRead
-                        : judgeMatch(reranked: result.reranked, reading: result.reading.map { (number: $0.number, total: $0.total) },
+                        : judgeMatch(reranked: result.reranked, reading: result.reading,
                                      minSimilarity: Self.minSimilarity),
                     payload: result
                 )

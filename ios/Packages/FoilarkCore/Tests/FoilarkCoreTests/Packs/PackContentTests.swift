@@ -52,7 +52,13 @@ final class PackContentTests: XCTestCase {
             card("sv1-003", indexed: false, printings: ["galaxy"]),
             card("sv1-004", indexed: false, printings: ["galaxy", "holo", "firstEdition"]),
         ])
-        XCTAssertEqual(base.cardFile.cards.map(\.printings), [["normal", "reverse"], nil, nil, ["holo", "firstEdition"]])
+        XCTAssertEqual(base.cardFile.cards.map(\.printingVariants), [
+            Printings.of([.normal, .reverse]), nil, nil, Printings.of([.holo, .firstEdition]),
+        ])
+        let encoded = try Gzip.decode(base.cardFile.cardsJsonGz())
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let cards = try XCTUnwrap(json["cards"] as? [[String: Any]])
+        XCTAssertEqual(cards.map { $0["printings"] as? [String] }, [["normal", "reverse"], nil, nil, ["holo", "firstEdition"]])
         XCTAssertEqual(try PackCards.parse(cardsJsonGz: base.cardFile.cardsJsonGz()), base.cardFile)
     }
 
@@ -61,7 +67,7 @@ final class PackContentTests: XCTestCase {
         let target = try pack(2, cards: [card("sv1-001", name: "Renamed", printings: ["holo"]), card("sv2-001")],
                               sets: [["id": "sv1", "official": 165], ["id": "sv2"]],
                               rows: [3, 0, 0, 0, 4, 0, 0, 0])
-        let doc = try delta(upsert: target.cardFile.cards.map { card($0.id, name: $0.name, printings: $0.printings) },
+        let doc = try delta(upsert: target.cardFile.cards.map { card($0.id, name: $0.name, printings: $0.printingVariants?.keys()) },
                             remove: ["sv1-002"], upsertSets: [["id": "sv2"]])
         XCTAssertEqual(try base.applyDelta(cardsJsonGz: doc, rows: target.index), target)
     }
