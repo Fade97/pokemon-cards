@@ -382,7 +382,7 @@ struct EmptyReviewRepository: ReviewRepository {
     func discard(itemId: Int64) async throws -> Bool { false }
 }
 
-private extension AsyncStream {
+private extension AsyncStream where Element: Sendable {
     /// Emits `value` and then stays open until the consumer stops, as a database observation does.
     static func stayingOpen(_ value: Element) -> AsyncStream<Element> {
         let (stream, continuation) = AsyncStream<Element>.makeStream()

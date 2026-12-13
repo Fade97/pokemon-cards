@@ -73,8 +73,8 @@ final class ReviewViewModel {
     @ObservationIgnored private let repository: any ReviewRepository
     @ObservationIgnored private let contributions: any ReviewContributions
     @ObservationIgnored private let uptimeMs: @Sendable () -> Int64
-    /// Draft writes and picks from search run one after the other, in call order.
-    @ObservationIgnored private let draftLock = AsyncLock()
+    /// The last ordered write: draft writes and picks from search run one after the other, in call order.
+    @ObservationIgnored private var orderedTail: Task<Void, Never>?
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
 
     init(
@@ -179,14 +179,12 @@ final class ReviewViewModel {
     /// Writes `draft` to the item (#141), after earlier writes, so the last tap is the last write.
     private func persist(_ itemId: Int64, _ draft: ReviewDraft) {
         let stored = draft.stored()
-        launch { [repository, draftLock] in
+        launchOrdered { [repository] in
             do {
-                _ = try await draftLock.withLock {
-                    try await repository.saveDraft(
-                        itemId: itemId, rank: stored.rank, finish: stored.finish, edition: stored.edition,
-                        condition: stored.condition, quantity: stored.quantity
-                    )
-                }
+                _ = try await repository.saveDraft(
+                    itemId: itemId, rank: stored.rank, finish: stored.finish, edition: stored.edition,
+                    condition: stored.condition, quantity: stored.quantity
+                )
             } catch {
                 Self.log.error("saving the draft of review item \(itemId) failed: \(String(describing: error))")
             }
@@ -203,12 +201,10 @@ final class ReviewViewModel {
     /// finish, edition and condition picked so far stay.
     func useCard(itemId: Int64, cardId: String, language: String) {
         if busy.contains(itemId) || written.contains(itemId) { return }
-        launch { [repository, draftLock] in
+        // After the draft writes queued before, so none of them can put the old rank back.
+        launchOrdered { [repository] in
             do {
-                // After the draft writes queued before, so none of them can put the old rank back.
-                let picked = try await draftLock.withLock {
-                    try await repository.pickCard(itemId: itemId, cardId: cardId, language: language)
-                }
+                let picked = try await repository.pickCard(itemId: itemId, cardId: cardId, language: language)
                 // Confirmed or removed meanwhile.
                 guard let picked else { return }
                 // pickCard stored the rank; without an in-memory draft the stored one (with that rank) applies.
@@ -396,6 +392,19 @@ final class ReviewViewModel {
             await body()
             self?.tasks[key] = nil
         }
+    }
+
+    /// Like `launch`, but starts only when the earlier ordered writes are done (Kotlin `Mutex`, which is fair).
+    private func launchOrdered(_ body: @escaping @MainActor @Sendable () async -> Void) {
+        let key = UUID()
+        let previous = orderedTail
+        let task = Task { [weak self] in
+            await previous?.value
+            await body()
+            self?.tasks[key] = nil
+        }
+        orderedTail = task
+        tasks[key] = task
     }
 
     /// Returns when every started write has finished (tests).
