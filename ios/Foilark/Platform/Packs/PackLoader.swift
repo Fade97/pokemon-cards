@@ -123,9 +123,8 @@ enum PackLoader {
 
     /// `name:size:modification time in ms`, as Android's `stamp`.
     private static func stamp(_ file: URL) -> String {
-        let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-        let millis = Int64(((values?.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000).rounded())
-        return "\(file.lastPathComponent):\(values?.fileSize ?? 0):\(millis)"
+        let stamp = PackFileSystem.stamp(of: file)
+        return "\(file.lastPathComponent):\(stamp.size):\(stamp.modifiedMilliseconds)"
     }
 
     private static func lines(of marker: URL) -> [String] {

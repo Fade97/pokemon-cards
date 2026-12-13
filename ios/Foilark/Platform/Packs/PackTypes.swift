@@ -81,9 +81,19 @@ extension PackMeta {
 }
 
 enum PackFileSystem {
+    /// Bytes of a file, 0 when it isn't there. Read from the file system on every call: a `URL` caches its resource
+    /// values, which would hand back the size from before a download wrote more.
     static func size(of url: URL) -> Int64 {
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
-        return Int64(values?.fileSize ?? 0)
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    /// Size and modification time in milliseconds, fresh from the file system.
+    static func stamp(of url: URL) -> (size: Int64, modifiedMilliseconds: Int64) {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return (size, Int64((modified * 1000).rounded()))
     }
 
     static func exists(_ url: URL) -> Bool {

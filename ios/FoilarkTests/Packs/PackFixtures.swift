@@ -405,7 +405,11 @@ final class MockPackProtocol: URLProtocol, @unchecked Sendable {
             offset = end
         }
         if reply.dropAfter != nil {
-            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            // The connection breaks a moment after the first bytes, as on a phone leaving the Wi-Fi: the head and the
+            // data are processed before the error arrives.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { [self] in
+                self.client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            }
         } else {
             client?.urlProtocolDidFinishLoading(self)
         }
