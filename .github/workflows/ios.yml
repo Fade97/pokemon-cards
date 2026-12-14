@@ -272,9 +272,9 @@ jobs:
           ) &
           set -o pipefail
           xcodebuild test -project Foilark.xcodeproj -scheme Foilark -destination "id=$ipad" \
-            -only-testing:FoilarkUITests/FoilarkUIHangProbeTests/testP4AX5FlowWithoutAudit \
+            -only-testing:FoilarkUITests/FoilarkUICollectionsTimingTests \
             -only-testing:FoilarkUITests/FoilarkUIAccessibilityTests/testDemoFlowAtAX5 -clonedSourcePackagesDirPath .spm \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | grep -E "PROBE|Test Case|error|STEP NOT REACHED|Scroll element|main thread" || true
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | grep -E "TIMING|Test Case|error|STEP NOT REACHED|main thread" || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:

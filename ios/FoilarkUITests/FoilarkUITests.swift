@@ -427,11 +427,15 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
     }
 }
 
-/// Temporary probe (task d5b): how long tapping the featured set takes on Collections, at AX5 and the default size, in
-/// both orientations. CI samples the app's main thread while it runs.
-final class FoilarkUIHangProbeTests: FoilarkUIFlowCase {
+/// How long opening the featured set takes on Collections (task d5b): a tap scrolls the list to the set (taller than
+/// the screen at AX5) and opens it. On the iPad at AX5 the app's main thread used to stay busy for minutes there, after
+/// the accessibility audit had scrolled the list; the audit runs first here, as in the AX5 flow.
+final class FoilarkUICollectionsTimingTests: FoilarkUIFlowCase {
+    /// Well above a normal run on a busy CI simulator (4 to 7 s), far below the old hang.
+    private static let budget: TimeInterval = 30
+
     @MainActor
-    private func probe(_ name: String, size: String?, landscape: Bool) {
+    private func openFeaturedSet(_ name: String, size: String?, landscape: Bool) {
         app = XCUIApplication()
         var arguments = ["-FoilarkDemo", "-FoilarkAppearance", "light"]
         if let size { arguments += ["-UIPreferredContentSizeCategoryName", size] }
@@ -440,31 +444,34 @@ final class FoilarkUIHangProbeTests: FoilarkUIFlowCase {
         app.launch()
         openTab("Collections", route: "collections")
         let set = element("collections.set.sv03.5")
-        _ = set.waitForExistence(timeout: 15)
+        XCTAssertTrue(set.waitForExistence(timeout: 15), "the 151 set on Collections")
+        _ = scrollTo(set)
+        if #available(iOS 17.0, *) {
+            // The audit scrolls the list itself; the hang followed it.
+            try? app.performAccessibilityAudit(for: .all) { _ in true }
+        }
         let start = Date()
-        print("PROBE \(name) tap start")
         set.tap()
-        let reached = element("set.slot.006").waitForExistence(timeout: 20)
-        print("PROBE \(name) tap took \(Date().timeIntervalSince(start)) s, set detail reached: \(reached)")
+        let reached = element("set.slot.006").waitForExistence(timeout: Self.budget)
+        let seconds = Date().timeIntervalSince(start)
+        print("TIMING \(name): opening the featured set took \(String(format: "%.1f", seconds)) s")
+        XCTAssertTrue(reached, "the set detail after \(Int(seconds)) s")
+        XCTAssertLessThan(seconds, Self.budget)
         app.terminate()
     }
 
     @MainActor
-    func testP1AX5Landscape() { probe("ax5-landscape", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: true) }
+    func testFeaturedSetOpensQuicklyAtAX5Landscape() {
+        openFeaturedSet("ax5-landscape", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: true)
+    }
 
     @MainActor
-    func testP2AX5Portrait() { probe("ax5-portrait", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: false) }
+    func testFeaturedSetOpensQuicklyAtAX5Portrait() {
+        openFeaturedSet("ax5-portrait", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: false)
+    }
 
     @MainActor
-    func testP3DefaultLandscape() { probe("default-landscape", size: nil, landscape: true) }
-
-    /// The whole AX5 walk without the audits: does the hang need them?
-    @MainActor
-    func testP4AX5FlowWithoutAudit() {
-        prefix = "probe-ax5-"
-        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-FoilarkAppearance", "light"])
-        let start = Date()
-        runFlow()
-        print("PROBE ax5-flow-no-audit took \(Date().timeIntervalSince(start)) s")
+    func testFeaturedSetOpensQuicklyAtTheDefaultSize() {
+        openFeaturedSet("default", size: nil, landscape: true)
     }
 }
