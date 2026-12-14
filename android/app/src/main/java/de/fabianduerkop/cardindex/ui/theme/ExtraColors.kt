@@ -12,13 +12,13 @@ import androidx.compose.ui.graphics.Color
 data class LumifoilColors(
     /** A price that went up. */
     val positive: Color,
-    /** Fill of the Foilark mark next to the wordmark: sea-glass, as in the logo masters (design/logo). */
+    /** Fill of the Foilark mark next to the wordmark: coral. */
     val mark: Color,
-    /** The keyboard and D-pad focus ring around controls. Kept apart from sea-glass so focus never looks selected. */
+    /** The keyboard and D-pad focus ring around controls. Kept apart from coral so focus never looks selected. */
     val focusRing: Color,
     /** The four stops of the one foil edge (ADR 0014). Only [de.fabianduerkop.cardindex.ui.components.FoilEdge] uses them. */
     val foil: List<Color>,
-    /** An owned checklist slot: solid fill and its number (council correction in the Pearl study). */
+    /** An owned checklist slot: solid fill and its number (ADR 0014). */
     val ownedSlot: Color,
     val onOwnedSlot: Color,
     /** A missing slot: hollow outline and its number. */
@@ -31,9 +31,9 @@ data class LumifoilColors(
 /** Colours over the live camera image. The same in light and dark, since the preview is always a photo. */
 @Immutable
 data class CameraColors(
-    val background: Color = Color(0xFF101617),
-    val content: Color = Color(0xFFE8EEEF),
-    val muted: Color = Color(0xFFA7B4B8),
+    val background: Color = Color(0xFF241E28),
+    val content: Color = Color(0xFFFFF5EE),
+    val muted: Color = Color(0xFFC9BCC6),
     /** Behind hint text, so it stays readable on a bright photo. */
     // 75 % black: the muted collector-number total keeps about 4.9:1 even over a white table (#218).
     val scrim: Color = Color(0xBF000000),
@@ -48,32 +48,32 @@ data class CameraColors(
     /** The card is read and added. */
     val done: Color = Color(0xFF3DDC84),
     /** The card is being read. */
-    val reading: Color = Color(0xFF7FB2FF),
+    val reading: Color = Color(0xFFFF997E),
     /** A debug warning in the recognition lab. */
     val warning: Color = Color(0xFFFFB020),
 )
 
 internal val LightExtraColors = LumifoilColors(
-    positive = PearlLight.Good,
-    mark = PearlLight.SeaGlass,
+    positive = SunprintLight.Good,
+    mark = SunprintLight.Mark,
     focusRing = Color(0xFF3D63C4),
-    foil = listOf(Color(0xFF94CCC0), Color(0xFFBDD7E1), Color(0xFFC7B5D8), Color(0xFFE7C7B5)),
-    ownedSlot = PearlLight.SeaGlass,
+    foil = listOf(Color(0xFFFF7154), Color(0xFFFFB395), Color(0xFFEAC0BD), Color(0xFFBFABCB)),
+    ownedSlot = SunprintLight.Ink,
     onOwnedSlot = Color.White,
-    missingSlotOutline = PearlLight.Outline,
-    onMissingSlot = PearlLight.Sub,
+    missingSlotOutline = SunprintLight.Outline,
+    onMissingSlot = SunprintLight.Sub,
     camera = CameraColors(),
 )
 
 /** At night the foil is dimmed, so the edge reads as material and not as a light source. */
 internal val DarkExtraColors = LumifoilColors(
-    positive = PearlDark.Good,
-    mark = PearlDark.SeaGlass,
+    positive = SunprintDark.Good,
+    mark = SunprintDark.Mark,
     focusRing = Color(0xFFA9BFF5),
-    foil = listOf(Color(0xFF6FA99E), Color(0xFF8DAAB6), Color(0xFF9F8DB3), Color(0xFFBC9A88)),
-    ownedSlot = PearlDark.SeaGlass,
-    onOwnedSlot = PearlDark.OnSeaGlass,
-    missingSlotOutline = PearlDark.Outline,
-    onMissingSlot = PearlDark.Sub,
+    foil = listOf(Color(0xFFFF856A), Color(0xFFC88182), Color(0xFF9F8DB3), Color(0xFFBC9A88)),
+    ownedSlot = SunprintDark.Ink,
+    onOwnedSlot = SunprintDark.Paper,
+    missingSlotOutline = SunprintDark.Outline,
+    onMissingSlot = SunprintDark.Sub,
     camera = CameraColors(),
 )

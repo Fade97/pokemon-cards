@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +66,8 @@ fun CardImage(
     preferOwnPhoto: Boolean = false,
     quality: ImageQuality = ImageQuality.LOW,
     missing: Boolean = false,
+    // The detail backdrop reuses the decoded face, without a second request or a full-size bitmap.
+    onImageLoaded: ((Painter) -> Unit)? = null,
 ) {
     val model = cardImageModel(card, ownPhoto, preferOwnPhoto, quality)
     var loaded by remember(model) { mutableStateOf(false) }
@@ -85,7 +88,10 @@ fun CardImage(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = if (missing) Grayscale else null,
-                onSuccess = { loaded = true },
+                onSuccess = {
+                    loaded = true
+                    onImageLoaded?.invoke(it.painter)
+                },
                 modifier = Modifier.fillMaxSize().then(if (missing) Modifier.alpha(missingAlpha) else Modifier),
             )
         }

@@ -26,6 +26,7 @@ object CollectionsRoutes {
     const val ALL_CARDS = -1L
 
     const val HOME = "collections/home"
+    const val ORGANIZE = "collections/organize"
     const val SET = "collections/set/{$ARG_SET_ID}?$ARG_LANGUAGES={$ARG_LANGUAGES}"
     const val CARD = "collections/card/{$ARG_CARD_ID}/{$ARG_LANGUAGE}"
     const val COLLECTION = "collections/collection/{$ARG_COLLECTION_ID}"
@@ -46,7 +47,20 @@ object CollectionsRoutes {
 fun NavGraphBuilder.collectionsGraph(navController: NavController, onOpenScan: () -> Unit, onOpenSearch: () -> Unit) {
     navigation(startDestination = CollectionsRoutes.HOME, route = TopLevelDestination.COLLECTIONS.route) {
         composable(CollectionsRoutes.HOME) {
+            BrowseSource {
+                LibraryScreen(
+                    onOpenSet = { navController.navigate(CollectionsRoutes.set(it)) },
+                    onOpenCollection = { navController.navigate(CollectionsRoutes.collection(it)) },
+                    onOrganize = { navController.navigate(CollectionsRoutes.ORGANIZE) },
+                    onSearch = onOpenSearch,
+                    onScan = onOpenScan,
+                    onOpenCard = { id, language -> navController.navigate(CollectionsRoutes.card(id, language)) },
+                )
+            }
+        }
+        composable(CollectionsRoutes.ORGANIZE) {
             CollectionsScreen(
+                onBack = { navController.popBackStack() },
                 onOpenSet = { id, languages -> navController.navigate(CollectionsRoutes.set(id, languages)) },
                 onOpenCollection = { navController.navigate(CollectionsRoutes.collection(it)) },
                 onOpenScan = onOpenScan,
@@ -81,8 +95,8 @@ fun NavGraphBuilder.collectionsGraph(navController: NavController, onOpenScan: (
         composable(
             CollectionsRoutes.CARD,
             deepLinks = listOf(navDeepLink { uriPattern = PriceAlertNotifications.CARD_URI_PATTERN }),
-        ) {
-            CardDetailScreen(onBack = { navController.popBackStack() })
+        ) { entry ->
+            BrowseDetail(navController, entry, CollectionsRoutes::card)
         }
         composable(CollectionsRoutes.COLLECTION) {
             CollectionDetailScreen(

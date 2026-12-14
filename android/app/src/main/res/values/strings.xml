@@ -159,7 +159,6 @@
     <string name="collections_slot_owned_description">%1$s, owned</string>
     <string name="collections_slot_missing_description">%1$s, missing</string>
     <string name="collections_set_unknown">This set is not on this device.</string>
-    <string name="collections_print">%1$s, %2$s print</string>
     <string name="collections_your_copies">Your copies (%1$d)</string>
     <!-- The list holds copies of the card in more than one language (#250). -->
     <string name="collections_your_copies_all_languages">Your copies, all languages (%1$d)</string>
@@ -178,7 +177,6 @@
         <item quantity="one">%1$d copy in another language</item>
         <item quantity="other">%1$d copies in other languages</item>
     </plurals>
-    <string name="collections_add_copy">Add a copy</string>
     <!-- Wishlist (#134): wanted cards, not copies. -->
     <string name="wishlist_title">Wishlist</string>
     <!-- The wishlist row on an empty Collections screen (#250). -->
@@ -218,7 +216,6 @@
     <string name="collections_all_empty_scan">Scan a card</string>
     <string name="collections_card_unknown">This card is not on this device.</string>
 
-    <string name="price_title">Market price</string>
     <string name="price_no_browser">No app here opens web links.</string>
     <!-- Under a card's prices: they are for the printing, whatever the owned copy's state (#218). -->
     <string name="price_not_condition">Not adjusted for condition or grade.</string>
@@ -247,7 +244,6 @@
     <string name="price_retry">Try again</string>
     <string name="collections_quote_not_in_total">Not in the %1$s total</string>
     <!-- Pro price history (#17) -->
-    <string name="history_title">Price history</string>
     <string name="history_range_month">30 days</string>
     <string name="history_range_quarter">90 days</string>
     <string name="history_range_year">1 year</string>
@@ -599,6 +595,24 @@
     <string name="scan_tray_ready">Cards you add show up here, with Undo.</string>
     <string name="scan_tray_nothing_left">Nothing left to undo from this session. Keep scanning.</string>
     <string name="scan_undo_queued_description">Undo saving %1$s for review</string>
+    <string name="scan_session_sheet_title">This session</string>
+    <string name="scan_session_sheet_empty">Your scans will appear here, newest first.</string>
+    <string name="scan_session_sheet_limit">Showing the latest %1$d scans. Earlier scans still count toward the session totals.</string>
+    <plurals name="scan_dock_added">
+        <item quantity="one">added</item>
+        <item quantity="other">added</item>
+    </plurals>
+    <string name="scan_dock_open_session">Open session</string>
+    <string name="scan_dock_nothing_yet">This session</string>
+    <string name="scan_dock_no_price">No %1$s prices yet</string>
+    <string name="scan_dock_card_no_price">No price yet</string>
+    <string name="scan_dock_queued_open">Open Review</string>
+    <string name="scan_dock_variant_defaults">%1$s (defaults)</string>
+    <string name="scan_dock_first_run">Matches are added automatically. Unsure cards go to Review.</string>
+    <string name="scan_options">Scanner options</string>
+    <string name="scan_ready">Ready for the next card</string>
+    <string name="scan_batch">Scan your stack</string>
+    <string name="scan_automatic">Hold one card in the frame at a time. Matches go straight into your collection. Check uncertain cards later in Review.</string>
     <string name="scan_title">Scan cards</string>
     <string name="scan_live">Live · on device</string>
     <!-- Status chip while the camera reports an error (#250). -->
@@ -947,4 +961,35 @@
     <string name="alerts_notifications_off">Notifications are off for this app, so price alerts can\'t show. Turn them on in the system settings.</string>
     <string name="alerts_settings_hint">Checked on this phone once a day after the morning price update, when it is online.</string>
     <string name="alerts_settings_none">No price alerts. Add one from a card\'s screen.</string>
+    <string name="library_title">Collection</string>
+    <string name="library_no_collections">Use + to create a binder. Sets appear when you add a card.</string>
+    <string name="library_value">Collection value</string>
+    <string name="library_partial">Value of priced copies</string>
+    <string name="library_owned">Owned</string>
+    <string name="library_saved">Saved</string>
+    <string name="library_manage">Sets and binders</string>
+    <string name="library_name">Name</string>
+    <string name="library_light">Light mode</string>
+    <string name="library_dark">Dark mode</string>
+    <string name="library_empty">Your first card</string>
+    <string name="library_empty_hint">Scan a card or look it up by name or number to start your collection.</string>
+    <string name="library_price_source">Price source</string>
+    <string name="library_price_note">This comparison only changes the price shown here. Set your collection market in Settings.</string>
+    <string name="library_cardmarket">Cardmarket trend</string>
+    <string name="library_all_languages">All languages</string>
+    <string name="library_add">Add to collection</string>
+    <string name="library_another">Add another copy</string>
+    <string name="library_previous">Previous card</string>
+    <string name="library_next">Next card</string>
+    <string name="library_pro_alert">Price alerts are available with Foilark Pro.</string>
+    <string name="library_six_months">6 months</string>
+    <string name="library_enlarge">Enlarge card</string>
+    <string name="library_week">7D</string>
+    <string name="library_month">1M</string>
+    <string name="library_quarter">3M</string>
+    <string name="library_half_year">6M</string>
+    <string name="library_year">1Y</string>
+    <string name="library_no_price">No prices yet</string>
+    <string name="library_more">Price details and offers</string>
+    <string name="library_seven_days">7 days</string>
 </resources>

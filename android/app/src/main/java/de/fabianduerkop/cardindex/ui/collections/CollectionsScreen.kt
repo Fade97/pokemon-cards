@@ -3,6 +3,7 @@ package de.fabianduerkop.cardindex.ui.collections
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -56,7 +58,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.appContainer
 import de.fabianduerkop.cardindex.data.db.CardEntity
-import de.fabianduerkop.cardindex.data.db.CollectionSummary
 import de.fabianduerkop.cardindex.data.db.WantedWithCard
 import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import de.fabianduerkop.cardindex.data.prices.HistoryRange
@@ -65,24 +66,23 @@ import de.fabianduerkop.cardindex.debug.DebugTools
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.model.Region
-import de.fabianduerkop.cardindex.ui.components.JoinedText
 import de.fabianduerkop.cardindex.ui.components.CardImage
 import de.fabianduerkop.cardindex.ui.components.CompletionBar
 import de.fabianduerkop.cardindex.ui.components.FoilCover
+import de.fabianduerkop.cardindex.ui.components.JoinedText
 import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.PrimaryButton
-import de.fabianduerkop.cardindex.ui.components.ScanShortcut
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.SectionHeader
 import de.fabianduerkop.cardindex.ui.components.TextAction
-import de.fabianduerkop.cardindex.ui.components.TopLevelScaffold
+import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /**
- * Collections (Pearl, ADR 0014): the value summary, then a switch between three views (#164) that stays at the top
+ * Collections (Sunprint, ADR 0014): the value summary, then a switch between three views (#164) that stays at the top
  * while the list scrolls, so binders and the wishlist never sink below a long list of sets:
  * - Sets: one featured set on the foil cover and compact rows for every other set. The featured set is the one the
  *   user pinned in the set detail, else the most valuable set (#156); see [featuredSet].
@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionsScreen(
+    onBack: () -> Unit,
     onOpenSet: (setId: String, languages: Set<String>) -> Unit,
     onOpenCollection: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -144,13 +145,12 @@ fun CollectionsScreen(
 
     // While the view switch is pinned under the bar, the two read as one raised block; the switch draws the edge.
     val switchPinned by remember { derivedStateOf { listState.firstVisibleItemIndex >= SWITCH_INDEX } }
-    TopLevelScaffold(
-        title = stringResource(R.string.nav_collections),
+    DetailScaffold(
+        title = stringResource(R.string.library_manage),
         modifier = modifier,
-        wordmark = true,
+        onBack = onBack,
         pinnedBelow = switchPinned,
         actions = {
-            ScanShortcut(onClick = onOpenScan)
             TextAction(
                 stringResource(R.string.collections_new),
                 onClick = { creating = true },
@@ -178,11 +178,7 @@ fun CollectionsScreen(
                 // and its "Find a card" (#250).
                 item { YoursHeader(state.collections.size + 1) }
                 item { WishlistRow(wanted, onOpenWishlist) }
-                run {
-                    items(state.collections, key = { "col-" + it.id }) { collection ->
-                        CollectionRow(collection, cover = null, photos = state.photos, onClick = { onOpenCollection(collection.id) })
-                    }
-                }
+                customBinderItems(state, onOpenCollection)
             } else if (!state.loading) {
                 item {
                     Column {
@@ -273,7 +269,7 @@ private fun CollectionsSwitch(view: CollectionsView, onSelect: (CollectionsView)
             labels = labels,
             selectedIndex = view.ordinal,
             onSelect = { onSelect(CollectionsView.entries[it]) },
-            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = Spacing.sm),
+            modifier = Modifier.padding(horizontal = ScreenPadding),
         )
         HorizontalDivider(
             Modifier.padding(horizontal = if (pinned) 0.dp else ScreenPadding),
@@ -335,12 +331,11 @@ private fun LazyListScope.setItems(
  */
 private fun LazyListScope.binderItems(state: CollectionsUiState, onOpenCollection: (Long) -> Unit) {
     item {
-        CollectionRow(
-            name = stringResource(R.string.collections_all_cards),
-            description = null,
-            cards = state.totalCopies,
-            cover = state.allCardsCover,
-            photos = state.photos,
+        ListRow(
+            title = stringResource(R.string.collections_all_cards),
+            subtitle = pluralStringResource(R.plurals.collections_cards_count, state.totalCopies, state.totalCopies),
+            leading = { CoverThumb(state.allCardsCover?.copy, state.photos) },
+            onClickLabel = stringResource(R.string.collections_open_collection),
             onClick = { onOpenCollection(CollectionsRoutes.ALL_CARDS) },
         )
     }
@@ -352,8 +347,15 @@ private fun LazyListScope.binderItems(state: CollectionsUiState, onOpenCollectio
             )
         }
     }
-    items(state.collections, key = { "col-" + it.id }) { collection ->
-        CollectionRow(collection, state.covers[collection.id], state.photos, onClick = { onOpenCollection(collection.id) })
+    customBinderItems(state, onOpenCollection)
+}
+
+/** The home and manager show the same binder total, cover and price coverage. */
+internal fun LazyListScope.customBinderItems(state: CollectionsUiState, onOpenCollection: (Long) -> Unit) {
+    items(state.collections, key = { "binder/${it.id}" }, contentType = { "binder" }) { binder ->
+        LibraryBinderEntry(binder, state.covers[binder.id], state.photos, state.binderValues.getValue(binder.id)) {
+            onOpenCollection(binder.id)
+        }
     }
 }
 
@@ -376,7 +378,7 @@ private fun LazyListScope.wishlistItems(
 }
 
 /**
- * The value summary (ADR 0010, Pearl layout): every copy in the main market, labelled with its source, the newest
+ * The value summary (ADR 0010, Sunprint layout): every copy in the main market, labelled with its source, the newest
  * market date, and a link to All cards. With Pro the portfolio chart follows (#17); it also shows the change over the
  * chosen range. Without Pro the header shows no change: the free weekly direction (#186) is on the set rows.
  */
@@ -392,20 +394,33 @@ private fun ValueHeader(
         // "Value of priced copies" while some copies have no price, so the big number never reads as the whole
         // collection's worth before the coverage line under it is read (#221).
         val partial = (state.value?.unpricedCopies ?: 0) > 0
-        ValueSummary(
-            value = state.value,
-            caption = pluralStringResource(R.plurals.collections_summary, state.totalCopies, state.totalCopies),
-            label = stringResource(
-                when {
-                    state.source == PriceSource.CARDMARKET && partial -> R.string.collections_value_label_cardmarket_partial
-                    state.source == PriceSource.CARDMARKET -> R.string.collections_value_label_cardmarket
-                    partial -> R.string.collections_value_label_tcgplayer_partial
-                    else -> R.string.collections_value_label_tcgplayer
-                },
-            ),
-            priceDate = state.priceDate,
-            onCaptionClick = onOpenAll,
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val featured = state.featured
+            // Leave the entire line to the amount for large type or long totals.
+            val fan = featured != null && featured.art.isNotEmpty() &&
+                maxWidth / LocalDensity.current.fontScale >= 310.dp &&
+                state.value?.let { Money.format(it.amountMinor, it.currency).length <= 9 } == true
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ValueSummary(
+                    modifier = Modifier.weight(1f),
+                    value = state.value,
+                    caption = pluralStringResource(R.plurals.collections_summary, state.totalCopies, state.totalCopies),
+                    label = stringResource(
+                        when {
+                            state.source == PriceSource.CARDMARKET && partial -> R.string.collections_value_label_cardmarket_partial
+                            state.source == PriceSource.CARDMARKET -> R.string.collections_value_label_cardmarket
+                            partial -> R.string.collections_value_label_tcgplayer_partial
+                            else -> R.string.collections_value_label_tcgplayer
+                        },
+                    ),
+                    priceDate = state.priceDate,
+                    onCaptionClick = onOpenAll,
+                )
+                if (fan) {
+                    CardFan(featured.art, featured.completion.printedTotal)
+                }
+            }
+        }
         if (portfolio != null) {
             PriceHistoryBlock(portfolio, onRange = onPortfolioRange, modifier = Modifier.padding(top = Spacing.md))
             Text(
@@ -487,7 +502,7 @@ private fun setDescription(row: SetRowUi, pinned: Boolean = false, change: Weekl
 }
 
 /**
- * The featured set on the foil cover: its series and name, up to three owned cards fanned (CDN art, cached by Coil,
+ * The featured set on the foil cover: its series and name, one owned card (CDN art, cached by Coil,
  * or the numbered placeholder when there is none or the phone is offline), the count, value and completion bar.
  */
 @Composable
@@ -503,6 +518,7 @@ private fun FeaturedSet(
     FoilCover(onClick = onClick, modifier = modifier, onClickLabel = stringResource(R.string.collections_open_set)) {
         Column(Modifier.clearAndSetSemantics { contentDescription = description }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                SetThumb(row, Modifier.padding(end = Spacing.md).width(44.dp))
                 Column(Modifier.weight(1f)) {
                     val overline = listOfNotNull(
                         row.series,
@@ -532,7 +548,7 @@ private fun FeaturedSet(
                     modifier = Modifier.padding(start = Spacing.sm).size(22.dp),
                 )
             }
-            CardFan(row.art, set.printedTotal, Modifier.padding(vertical = Spacing.md))
+            Box(Modifier.height(Spacing.md))
             // Top-aligned: the count lines up with the value, not between it and its coverage line (#218).
             Row(verticalAlignment = Alignment.Top) {
                 // "collected" and "+N secret" under the count, not after it: the value column keeps the width to show
@@ -600,17 +616,17 @@ private fun FeaturedSet(
     }
 }
 
-/** Up to three cards, the newest in front, the others tilted behind it as in the Pearl study. */
+/** Up to three cards, the newest in front, the others tilted behind it. */
 @Composable
-private fun CardFan(cards: List<CardEntity>, printedTotal: Int, modifier: Modifier = Modifier) {
+private fun CardFan(cards: List<CardEntity>, printedTotal: Int) {
     if (cards.isEmpty()) return
     // (index into cards, x offset, rotation), back to front.
     val layout = when (cards.size) {
         1 -> listOf(Triple(0, 0, 0f))
-        2 -> listOf(Triple(1, 34, 8f), Triple(0, -34, -4f))
-        else -> listOf(Triple(1, -62, -11f), Triple(2, 62, 11f), Triple(0, 0, 0f))
+        2 -> listOf(Triple(1, 17, 12f), Triple(0, -17, -8f))
+        else -> listOf(Triple(1, -24, -15f), Triple(2, 24, 18f), Triple(0, 0, 0f))
     }
-    Box(modifier.fillMaxWidth().height(FanHeight), contentAlignment = Alignment.Center) {
+    Box(Modifier.width(136.dp).height(118.dp), contentAlignment = Alignment.Center) {
         layout.forEachIndexed { z, (index, x, angle) ->
             val card = cards[index]
             CardImage(
@@ -621,15 +637,22 @@ private fun CardFan(cards: List<CardEntity>, printedTotal: Int, modifier: Modifi
                     .zIndex(z.toFloat())
                     .offset(x = x.dp, y = if (angle == 0f) 0.dp else Spacing.xs)
                     .rotate(angle)
-                    .width(FanCardWidth)
+                    .width(68.dp)
                     .shadow(Spacing.xs, MaterialTheme.shapes.small),
             )
         }
     }
 }
 
-private val FanCardWidth = 84.dp
-private val FanHeight = 132.dp
+@Composable
+private fun SetThumb(row: SetRowUi, modifier: Modifier) {
+    row.art.firstOrNull()?.let { card ->
+        CardImage(
+            card, card.localId, row.completion.printedTotal,
+            modifier = modifier,
+        )
+    }
+}
 
 /**
  * A compact set row: name, cards and value, the weekly price change (#173; direction only without Pro, #186), and the
@@ -655,7 +678,9 @@ private fun SetRow(row: SetRowUi, change: WeeklyTrend?, onClick: () -> Unit) {
     } else {
         listOfNotNull(valueSource(row), valueCoverage(row))
     }
+    val showArt = LocalDensity.current.fontScale <= 1.15f && row.art.isNotEmpty()
     ListRow(
+        leading = if (showArt) ({ SetThumb(row, Modifier.width(40.dp)) }) else null,
         title = set.name,
         subtitle = null,
         subtitleLines = listOf(facts, basis),
@@ -684,45 +709,6 @@ private fun YoursHeader(count: Int) {
         title = stringResource(R.string.collections_yours),
         trailing = pluralStringResource(R.plurals.collections_count, count, count),
         modifier = Modifier.padding(horizontal = ScreenPadding),
-    )
-}
-
-@Composable
-private fun CollectionRow(collection: CollectionSummary, cover: BinderCover?, photos: OwnPhotos, onClick: () -> Unit) =
-    CollectionRow(collection.name, collection.description, collection.cards, cover, photos, onClick)
-
-/**
- * A binder row (#172): its cover, the name, the description as an optional one-line subtitle, and the card count.
- * The cover is decorative; TalkBack reads the texts.
- */
-@Composable
-private fun CollectionRow(
-    name: String,
-    description: String?,
-    cards: Int,
-    cover: BinderCover?,
-    photos: OwnPhotos,
-    onClick: () -> Unit,
-) {
-    val count = pluralStringResource(R.plurals.collections_cards_count, cards, cards)
-    val subtitle = description?.trim()?.takeIf { it.isNotEmpty() }
-    ListRow(
-        title = name,
-        subtitle = subtitle ?: count,
-        subtitleMaxLines = 1,
-        onClick = onClick,
-        leading = { CoverThumb(cover?.copy, photos) },
-        onClickLabel = stringResource(R.string.collections_open_collection),
-        below = subtitle?.let {
-            {
-                Text(
-                    count,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Spacing.xxs),
-                )
-            }
-        },
     )
 }
 

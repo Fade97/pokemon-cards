@@ -2,8 +2,6 @@
 package de.fabianduerkop.cardindex.ui.collections
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,18 +23,15 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.collections.SetProgress
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
@@ -63,12 +57,13 @@ import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.ui.components.ChoiceChip
 import de.fabianduerkop.cardindex.ui.components.JoinedText
 import de.fabianduerkop.cardindex.ui.components.focusRing
+import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import de.fabianduerkop.cardindex.ui.theme.TabularFigures
 import java.time.Instant
 import java.time.ZoneId
 
-/** Side padding of the collection screens: the shared Pearl gutter (ADR 0014). */
+/** Side padding of the collection screens: the shared screen gutter (ADR 0014). */
 internal val ScreenPadding = Spacing.gutter
 
 /** "All languages" plus one chip per language code; an empty selection means all. Wraps at large font sizes. */
@@ -117,7 +112,7 @@ internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The value summary of the Pearl collection screens: what the cards are worth in the main market, with its source
+ * The value summary of the collection screens: what the cards are worth in the main market, with its source
  * ([label]) above and the price date and how many copies it covers below (#161). Only real values: without any price it says "No
  * prices yet". With [onCaptionClick] the caption is a 48 dp link (e.g. to All cards).
  */
@@ -182,7 +177,7 @@ internal fun ValueSummary(
     }
 }
 
-/** A sea-glass text link with a chevron, at least 48 dp high, for "All cards, 12 copies" and similar. */
+/** A text link with a chevron, at least 48 dp high, for "All cards, 12 copies" and similar. */
 @Composable
 private fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.small
@@ -246,7 +241,7 @@ internal fun secretDescription(progress: SetProgress): String? =
     progress.secret.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.collections_secret_description, it, it) }
 
 /**
- * One row of a Pearl list (collections, binders): optional leading icon or [leading] content (a binder's cover, #172),
+ * One row of a list (collections, binders): optional leading icon or [leading] content (a binder's cover, #172),
  * a title that may wrap to two lines, a muted second line (at most [subtitleMaxLines]), an optional [below] line under
  * it (e.g. the weekly price change, #173), an optional [trailing] block and a chevron. The whole row is one button of
  * at least 56 dp.
@@ -350,11 +345,7 @@ internal fun numberStyle(base: TextStyle = MaterialTheme.typography.labelMedium)
     base.merge(TextStyle(fontFeatureSettings = TabularFigures))
 
 /**
- * A switch between a few views of one screen (#164), e.g. Sets / Binders / Wishlist on the Collections home. Looks
- * like Pearl's segmented buttons (selected: sea-glass outline and text on the selection tint, the rest a quiet
- * outline), with no animation, but is a group of tabs for TalkBack ("Selected, Binders, tab"): it changes what the
- * screen below shows rather than a setting. Each segment is at least 48 dp high; labels wrap at large font sizes,
- * and all segments then grow to the tallest.
+ * Equal-height tabs with a coral rule. Let long translations and large fonts wrap.
  */
 @Composable
 internal fun ViewSwitch(
@@ -364,39 +355,35 @@ internal fun ViewSwitch(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    // Overlapped by spacing rather than offsets, so the last segment still ends on the gutter (#221).
-    Row(
-        modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy((-1).dp),
-    ) {
+    val accent = LumifoilTheme.colors.mark
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
         labels.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            val shape = SegmentedButtonDefaults.itemShape(index, labels.size, MaterialTheme.shapes.medium)
-            var focused by remember { mutableStateOf(false) }
+            val shape = MaterialTheme.shapes.small
             Box(
                 Modifier
                     .weight(1f)
-                    // Neighbours share one outline, as in Material's segmented buttons (the row's -1 dp spacing); the
-                    // selected one draws on top, and a focused one above that, so no neighbour covers its focus ring.
-                    .zIndex(if (focused) 2f else if (selected) 1f else 0f)
-                    .onFocusChanged { focused = it.isFocused }
                     .fillMaxHeight()
                     .heightIn(min = Spacing.touchTarget)
                     .focusRing(shape)
                     .clip(shape)
-                    // Unselected segments show the surface beneath, the page or a sheet, instead of painting the page colour.
-                    .background(if (selected) colors.secondaryContainer else Color.Transparent)
-                    // A thicker outline marks the selected segment, not its colour alone (#250).
-                    .border(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outline, shape)
+                    .drawBehind {
+                        if (selected) {
+                            val y = size.height - 2.dp.toPx()
+                            val inset = size.width * 0.18f
+                            drawLine(accent, Offset(inset, y), Offset(size.width - inset, y), 3.dp.toPx(), StrokeCap.Round)
+                        }
+                    }
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     // At large font sizes a long label breaks at a syllable with a hyphen ("Wish-list"), not mid-word.
                     style = MaterialTheme.typography.labelLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
-                    color = if (selected) colors.primary else colors.onSurface,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
             }

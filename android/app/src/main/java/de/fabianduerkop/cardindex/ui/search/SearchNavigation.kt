@@ -6,14 +6,14 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
-import de.fabianduerkop.cardindex.ui.collections.CardDetailScreen
+import de.fabianduerkop.cardindex.ui.collections.BrowseSource
+import de.fabianduerkop.cardindex.ui.collections.BrowseDetail
 import de.fabianduerkop.cardindex.ui.collections.CollectionsRoutes
 import de.fabianduerkop.cardindex.ui.navigation.TopLevelDestination
 
 /**
- * Routes inside the Search tab. A found card opens its detail inside this tab, so the bottom bar stays on Search and
- * Back returns to the results. The card route uses the same argument names as the Collections one, since both show
- * [CardDetailScreen].
+ * Routes inside the Search tab. A found card opens its detail inside this tab, so
+ * Back returns to the results. The card route uses the same argument names as the Collections one, since both share one detail.
  */
 object SearchRoutes {
     const val HOME = "search/home"
@@ -26,12 +26,14 @@ object SearchRoutes {
 fun NavGraphBuilder.searchGraph(navController: NavController, onOpenLanguages: () -> Unit, onOpenScan: () -> Unit) {
     navigation(startDestination = SearchRoutes.HOME, route = TopLevelDestination.SEARCH.route) {
         composable(SearchRoutes.HOME) {
-            SearchScreen(
-                onOpenCard = { id, language -> navController.navigate(SearchRoutes.card(id, language)) },
-                onOpenLanguages = onOpenLanguages,
-                onOpenScan = onOpenScan,
-            )
+            BrowseSource {
+                SearchScreen(
+                    onOpenCard = { id, language -> navController.navigate(SearchRoutes.card(id, language)) },
+                    onOpenLanguages = onOpenLanguages,
+                    onOpenScan = onOpenScan,
+                )
+            }
         }
-        composable(SearchRoutes.CARD) { CardDetailScreen(onBack = { navController.popBackStack() }) }
+        composable(SearchRoutes.CARD) { entry -> BrowseDetail(navController, entry, SearchRoutes::card) }
     }
 }

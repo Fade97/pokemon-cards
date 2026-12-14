@@ -105,6 +105,16 @@ the label `tester feedback`. The query parameters are the form's field ids, so r
 
 ## Live scan (Scan tab)
 
+Scan opens a full-screen viewfinder for a stack of cards (#271). Tap the binder name above the
+frame to change where the next copies go. Tap the picture to refocus or use Pause below it.
+The count opens the session. **Review** opens the whole pending queue, including older sessions.
+The last result stays below the count with **Undo** and, for added copies, **Change**.
+
+The session shows its added and queued counts, price coverage, oldest quote, goals and receipt.
+The latest 50 decisions can be opened in reverse order. Older copies stay in the totals.
+Opening a sheet suspends analysis and drops incomplete recognition evidence. A card already
+confirmed in the frame stays protected against a second add. Closing a sheet preserves a manual pause.
+
 The Scan tab scans without a shutter (issue #8). Every camera frame (CameraX, latest frame only) goes through the
 pipeline below; `LiveScanDecider` turns the frames into one decision per physical card:
 
@@ -155,7 +165,7 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
 
 ## Recognition lab (debug builds)
 
-Debug builds have a **Lab** button on the Scan screen. The lab is a test bench for the recognition models from
+Debug builds expose **Lab** in the scanner’s options menu. The lab is a test bench for the recognition models from
 [`ml/`](../ml/) (issues #7, #8) that shows every intermediate result. It runs the pipeline of `ml/pipeline.py` on
 the phone (on the CPU, like the parity tests):
 
@@ -276,11 +286,22 @@ issue #14 and `backend/README.md` (PR #41).
 
 ## Collections, images and prices
 
+[Sunprint](../docs/adr/0014-ui-direction-pearl.md#amendment--sunprint-for-android-2026-12-14-264)
+opens on **Collection**. Below the total, **Collections** shows custom binders followed by the sets
+you own cards from. Tap **+** to create a binder. Each binder shows the value of its copies in the preferred
+market. Open a row to see its contents. An empty binder shows zero. If only some copies have prices, the
+row shows how many are included. A copy contributes to every binder it belongs to and counts once toward
+the overall value. **Owned** and **Saved** open the individual
+print lists. Choose a print to see its price and swipe across its art to browse in list order.
+Back returns to the list. Tap the total or binder icon for the full manager and recaps.
+Settings and appearance are in the Collection and Search headers. The center action opens Scan.
+See the [Android captures](../design/screenshots/sunprint/README.md).
+
 - **Collections** (`ui/collections/`, `data/collections/`): All Cards, one automatic set collection per owned set
   (completion counts distinct collector numbers, so EN/DE prints of one number count once; JP sets are separate
   sets), and custom collections. Card metadata comes through the `CatalogSource` seam (`data/catalog/`), which reads
-  the card rows in Room; the installed language packs fill them (see above). Debug builds have **Add sample data** on the empty
-  Collections screen (source set `src/debug/`), so the screens can be tried without scanning.
+  the card rows in Room. The installed language packs fill them. Debug builds offer **Add sample data**
+  in Settings so the screens can be tried without scanning.
 - **Card images** (`data/images/`, `ui/components/CardImage.kt`): `{imageUrl}/low.webp` in grids and
   `{imageUrl}/high.webp` on the card screen, from the TCGdex CDN. Coil keeps them in a 250 MB disk cache
   (`cacheDir/card_images`) regardless of cache headers. No art is in the APK. The user's own photo of a copy
@@ -290,7 +311,12 @@ issue #14 and `backend/README.md` (PR #41).
   `Retry-After` says), cached in `cached_prices` per card, market and printing and refreshed when older than
   12 hours. `PriceSelection` values a copy through `PriceVariant.candidates`; TCGplayer (TCGCSV's English category) prices
   English copies only, other languages get Cardmarket. The main market follows the region
-  (Cardmarket EUR, TCGplayer USD in the US, Canada and US territories) and can be switched in Settings. The API base
+  (Cardmarket EUR, TCGplayer USD in the US, Canada and US territories) and can be switched in Settings. Tap
+  the market on a card to compare its available quotes. This selection lasts only for the open detail.
+  Free users can inspect seven calendar days of the displayed card price (#270). Room v12 stores the
+  optional `week` series on each cached price row. Existing rows get it at the next price refresh. The
+  chart needs at least two actual observations from the last seven UTC dates. A missing day stays
+  unselectable. The weekly direction remains available on lists. The API base
   URL is the `API_BASE_URL` BuildConfig field, by default the deployed backend at `https://cards-api.fdu.gg`.
   Build against another backend with `./gradlew :app:assembleDebug -Pcardindex.apiBaseUrl=https://…`
   (`cardindex.priceApiBaseUrl` still works).
@@ -301,24 +327,25 @@ issue #14 and `backend/README.md` (PR #41).
   again on every Pro request (ADR 0007). Sign-in and billing (#16) don't exist yet, so release builds are never Pro.
   Debug builds have **Settings → Pro (debug build) → Pro features**, and send the tester token from the Gradle property
   `cardindex.proTestToken` (put it in `~/.gradle/gradle.properties`, never in the repo; the backend needs its SHA-256
-  in `PRO_TEST_TOKENS`, see `backend/README.md`, "Price history"). Without the token the charts say the price service
-  did not accept the device. The token is compiled into the debug APK, so a debug APK that leaves your machine
+  in `PRO_TEST_TOKENS`, see `backend/README.md`, "Price history"). Without the token, longer ranges and portfolio history can show a
+  refusal. The card opens on 7D for everyone and uses the public price response for that range. The token is compiled into the debug APK, so a debug APK that leaves your machine
   is a Pro credential: remove its digest from `PRO_TEST_TOKENS` then.
 - **History cache** (`data/prices/PriceHistory*.kt`, Room `price_history` + `price_history_fetches`, DB v2): one row
   per card, market, printing and month, with the month's days and amounts packed as text. Fetched from
-  `GET /v1/history/<month>?sets=…` (20 sets per call), only for cards the user owns or opens. A past month is fetched
+  `GET /v1/history/<month>?sets=…` (20 sets per call), for owned, saved or opened cards. A past month is fetched
   once on or after the 8th of the next month (the backend rebuilds it until the 3rd), the current month again after 12 hours.
   Months older than 13 are dropped.
 - **Charts** (`ui/collections/PriceHistoryViews.kt`): the card screen shows the daily price of the printing its price
   box shows (same `PriceVariant.candidates` rule); the collections screen shows the portfolio under the value header:
   today's copies valued with each day's prices, a copy's last price carried over gaps, copies without a price in the
-  main market left out (as in the total). Ranges 30 days, 90 days, 1 year.
+  main market left out (as in the total). Choose 7, 30, 90, 180 or 365 days. Touch the line to read the
+  nearest recorded day. Tap the last point or a range to return to the current quote.
 
 ## Pro: price alerts (issue #76)
 
 - **Rules** (`data/alerts/PriceAlerts.kt`, Room `price_alerts`, DB v3): one per card, market and printing, "rises to X
-  or more" or "falls to X or less" in the market's currency (EUR Cardmarket trend, USD TCGplayer market). Set and
-  deleted on the card screen under the price history; Settings → Price alerts lists all of them. Both only show with Pro.
+  or more" or "falls to X or less" in the market's currency (EUR Cardmarket trend, USD TCGplayer market).
+  Pro users can set and delete rules with the bell next to Add. Settings → Price alerts lists all of them.
 - **Check** (`PriceAlertChecker`, `PriceAlertWorker`): a daily periodic WorkManager job from 07:00 Europe/Berlin
   (after the 05:30 import), only when online and only with Pro. It forces a price refresh of every alerted card
   (`POST /v1/prices`, 100 cards per call) and evaluates each rule: an armed rule whose price is on its side of the

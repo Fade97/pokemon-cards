@@ -2,7 +2,14 @@
 package de.fabianduerkop.cardindex.ui
 
 import android.net.Uri
+import de.fabianduerkop.cardindex.ui.collections.StatusBarIcons
 import androidx.compose.runtime.LaunchedEffect
+import de.fabianduerkop.cardindex.ui.collections.CardDetailScreen
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.isSystemInDarkTheme
+import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
+import de.fabianduerkop.cardindex.ui.search.SearchRoutes
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -47,8 +54,11 @@ import de.fabianduerkop.cardindex.ui.search.searchGraph
 import de.fabianduerkop.cardindex.ui.settings.LicensesScreen
 import de.fabianduerkop.cardindex.ui.settings.SettingsScreen
 
+internal data class LibraryTools(val dark: Boolean, val toggle: () -> Unit, val settings: () -> Unit)
+internal val LocalLibraryTools = staticCompositionLocalOf { LibraryTools(false, {}, {}) }
+
 /**
- * App shell: bottom navigation with the four top-level destinations. Edge-to-edge: the outer scaffold pads for the
+ * App shell: collection, scan and search in the bottom bar. Settings opens from the header. Edge-to-edge: the outer scaffold pads for the
  * navigation bar and consumes those insets, each screen's own top app bar handles the status bar.
  */
 @Composable
@@ -60,6 +70,22 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
         LanguagePickerScreen(onDone = { picking = false })
         return
     }
+    val systemDark = isSystemInDarkTheme()
+    var themeOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val dark = themeOverride ?: systemDark
+    StatusBarIcons(darkIcons = !dark)
+    val tools = LibraryTools(
+        dark,
+        { themeOverride = (!dark).takeUnless { it == systemDark } },
+        { navController.navigate(TopLevelDestination.SETTINGS.route) { launchSingleTop = true } },
+    )
+    CompositionLocalProvider(LocalLibraryTools provides tools) {
+        LumifoilTheme(dark) { AppContent(navController) }
+    }
+}
+
+@Composable
+private fun AppContent(navController: NavHostController) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         containerColor = MaterialTheme.colorScheme.background,
@@ -67,7 +93,7 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.SCAN.route,
+            startDestination = TopLevelDestination.COLLECTIONS.route,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             // Each tab is a nested graph named after its tab, so the bottom bar keeps the tab selected on the screens
@@ -75,7 +101,11 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
             navigation(startDestination = SCAN_HOME_ROUTE, route = TopLevelDestination.SCAN.route) {
                 composable(SCAN_HOME_ROUTE) {
                     ScanScreen(
+                        onOpenCard = { id, language ->
+                            navController.navigate("scan/card/${Uri.encode(id)}/${Uri.encode(language)}")
+                        },
                         onOpenReview = { navController.navigate(REVIEW_ROUTE) },
+                        onOpenSearch = { navController.navigateTopLevel(TopLevelDestination.SEARCH, fresh = true) },
                         onOpenLab = { navController.navigate(LAB_ROUTE) },
                         onOpenLanguages = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
                         onOpenCollections = { navController.navigateTopLevel(TopLevelDestination.COLLECTIONS) },
@@ -84,6 +114,9 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
                             navController.navigate(CollectionsRoutes.set(setId))
                         },
                     )
+                }
+                composable(SCAN_CARD_ROUTE) {
+                    CardDetailScreen(onBack = { navController.popBackStack() })
                 }
                 composable(LAB_ROUTE) { LabScreen() }
                 composable(REVIEW_ROUTE) { entry ->
@@ -141,6 +174,7 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
             navigation(startDestination = SETTINGS_HOME_ROUTE, route = TopLevelDestination.SETTINGS.route) {
                 composable(SETTINGS_HOME_ROUTE) {
                     SettingsScreen(
+                        onBack = { navController.popBackStack() },
                         onOpenConsent = { navController.navigate(CONSENT_ROUTE) },
                         onOpenContributions = { navController.navigate(CONTRIBUTIONS_ROUTE) },
                         onOpenDesignGallery = { navController.navigate(DESIGN_ROUTE) },
@@ -157,6 +191,7 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
 }
 
 /** The start screens of the Scan and Settings tabs, inside the tab graphs. */
+private const val SCAN_CARD_ROUTE = "scan/card/{${CollectionsRoutes.ARG_CARD_ID}}/{${CollectionsRoutes.ARG_LANGUAGE}}"
 private const val SCAN_HOME_ROUTE = "scan/home"
 private const val SETTINGS_HOME_ROUTE = "settings/home"
 
@@ -191,9 +226,25 @@ private const val LICENSES_ROUTE = "settings/licenses"
 private fun BottomBar(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
+    when (current?.route) {
+        null, CollectionsRoutes.CARD, SearchRoutes.CARD, SCAN_CARD_ROUTE, SCAN_HOME_ROUTE -> return
+    }
     AppNavigationBar(
-        isSelected = { destination -> current?.hierarchy?.any { it.route == destination.route } == true },
-        onSelect = { navController.navigateTopLevel(it) },
+        isSelected = { destination -> current.hierarchy.any { it.route == destination.route } },
+        onSelect = { destination ->
+            val selected = current.hierarchy.any { it.route == destination.route }
+            if (selected) {
+                val home = when (destination) {
+                    TopLevelDestination.COLLECTIONS -> CollectionsRoutes.HOME
+                    TopLevelDestination.SCAN -> SCAN_HOME_ROUTE
+                    TopLevelDestination.SEARCH -> SearchRoutes.HOME
+                    TopLevelDestination.SETTINGS -> SETTINGS_HOME_ROUTE
+                }
+                if (current.route != home) navController.popBackStack(home, inclusive = false)
+            } else {
+                navController.navigateTopLevel(destination)
+            }
+        },
     )
 }
 

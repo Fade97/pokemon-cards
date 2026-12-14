@@ -138,6 +138,7 @@ fun CollectionDetailScreen(
                         item = item,
                         memberships = emptyList(),
                         showCard = true,
+                        shownLanguage = item.card.language, // QuoteColumn labels the print language even without a price.
                         onClick = { onOpenCard(item.card.id, item.card.language) },
                         trailing = { stacked ->
                             QuoteColumn(

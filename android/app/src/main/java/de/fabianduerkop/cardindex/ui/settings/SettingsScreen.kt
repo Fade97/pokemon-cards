@@ -51,7 +51,7 @@ import de.fabianduerkop.cardindex.ui.components.NoticeTone
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
-import de.fabianduerkop.cardindex.ui.components.TopLevelScaffold
+import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.packs.LanguagesSection
 import de.fabianduerkop.cardindex.ui.theme.Spacing
@@ -68,6 +68,7 @@ import de.fabianduerkop.cardindex.ui.components.TextActionInset
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenConsent: () -> Unit = {},
     onOpenContributions: () -> Unit = {},
@@ -86,7 +87,7 @@ fun SettingsScreen(
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.import(resolver, it) }
     }
-    TopLevelScaffold(title = stringResource(R.string.nav_settings), modifier = modifier) { padding ->
+    DetailScaffold(title = stringResource(R.string.nav_settings), onBack = onBack, modifier = modifier) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
