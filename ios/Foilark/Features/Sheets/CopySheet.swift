@@ -18,8 +18,8 @@ struct CopySheet: View {
     private let photo: CopyPhotoActions?
     private let onCreateCollection: ((_ name: String, _ description: String?) -> Void)?
     private let onDismiss: () -> Void
-    private let onSave: (OwnedCopyEntity, Set<Int64>) -> Void
-    private let onDelete: (() -> Void)?
+    private let onSave: @MainActor (OwnedCopyEntity, Set<Int64>) async throws -> Void
+    private let onDelete: (@MainActor () async throws -> Void)?
 
     @State private var model: CopySheetModel
     @State private var pickingDate = false
@@ -30,16 +30,18 @@ struct CopySheet: View {
     @State private var liveCollections: [CollectionSummary]?
     /// The name typed in "New collection", chosen once the store has the collection.
     @State private var pendingNewName: String?
+    /// A save or delete is running: the buttons wait for it.
+    @State private var writing = false
+    /// The last save or delete failed: the sheet stays open and says so (review d5b).
+    @State private var writeFailed = false
     @Environment(AppContainer.self) private var container: AppContainer?
     @Environment(\.sheetSnapshot) private var snapshot
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The sheet for what the card detail asks for (`CopySheetRequest`). `onDismiss` closes it after Cancel, Save and
-    /// Delete; the request's own closures do the storing.
+    /// The sheet for what the card detail asks for (`CopySheetRequest`). `onDismiss` closes it after Cancel, and after
+    /// Save and Delete once the request's closures have stored the change; a write that fails keeps the sheet open.
     @MainActor
     init(request: CopySheetRequest, onDismiss: @escaping () -> Void) {
-        let onSave = request.onSave
-        let onDelete = request.onDelete
         let onCreate = request.onCreateCollection
         self.init(
             model: CopySheetModel(copy: request.copy, initialCollections: request.initialCollectionIds),
@@ -48,16 +50,8 @@ struct CopySheet: View {
             collections: request.collections,
             photo: request.photo,
             onDismiss: onDismiss,
-            onSave: { copy, ids in
-                MainActor.assumeIsolated { onSave(copy, ids) }
-                onDismiss()
-            },
-            onDelete: onDelete.map { delete in
-                {
-                    MainActor.assumeIsolated { delete() }
-                    onDismiss()
-                }
-            },
+            onSave: request.onSave,
+            onDelete: request.onDelete,
             onCreateCollection: { name, description in MainActor.assumeIsolated { onCreate(name, description) } }
         )
     }
@@ -71,8 +65,8 @@ struct CopySheet: View {
         collections: [CollectionSummary] = [],
         photo: CopyPhotoActions? = nil,
         onDismiss: @escaping () -> Void = {},
-        onSave: @escaping (OwnedCopyEntity, Set<Int64>) -> Void = { _, _ in },
-        onDelete: (() -> Void)? = nil,
+        onSave: @escaping @MainActor (OwnedCopyEntity, Set<Int64>) async throws -> Void = { _, _ in },
+        onDelete: (@MainActor () async throws -> Void)? = nil,
         onCreateCollection: ((_ name: String, _ description: String?) -> Void)? = nil
     ) {
         self.title = title
@@ -118,7 +112,7 @@ struct CopySheet: View {
         .confirmationDialog(
             Text("copy_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible
         ) {
-            Button("copy_delete", role: .destructive) { onDelete?() }
+            Button("copy_delete", role: .destructive) { delete() }
         } message: {
             Text("copy_delete_confirm_message")
         }
@@ -342,7 +336,14 @@ struct CopySheet: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Pearl.outlineVariant).frame(height: 1).padding(.top, Spacing.sm)
-            if model.changed {
+            if writeFailed {
+                Text("copy_save_failed")
+                    .pearlText(.labelMedium)
+                    .foregroundStyle(Pearl.error)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Spacing.gutter)
+                    .padding(.top, Spacing.md)
+            } else if model.changed {
                 Text("copy_unsaved")
                     .pearlText(.labelMedium)
                     .foregroundStyle(Pearl.primary)
@@ -352,10 +353,10 @@ struct CopySheet: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.sm) {
                     SecondaryButton(String(localized: "cancel"), action: onDismiss)
-                    PrimaryButton(saveTitle, enabled: model.canSave, fillWidth: true, action: save)
+                    PrimaryButton(saveTitle, enabled: model.canSave && !writing, fillWidth: true, action: save)
                 }
                 VStack(spacing: Spacing.sm) {
-                    PrimaryButton(saveTitle, enabled: model.canSave, fillWidth: true, action: save)
+                    PrimaryButton(saveTitle, enabled: model.canSave && !writing, fillWidth: true, action: save)
                     SecondaryButton(String(localized: "cancel"), fillWidth: true, action: onDismiss)
                 }
             }
@@ -365,7 +366,31 @@ struct CopySheet: View {
     }
 
     private func save() {
-        onSave(model.savedCopy(), model.chosenCollections)
+        let copy = model.savedCopy()
+        let collections = model.chosenCollections
+        write { try await onSave(copy, collections) }
+    }
+
+    private func delete() {
+        guard let onDelete else { return }
+        write { try await onDelete() }
+    }
+
+    /// Runs a save or delete, closes the sheet once it is stored, and keeps it open with the error when it failed.
+    private func write(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !writing else { return }
+        writing = true
+        writeFailed = false
+        Task { @MainActor in
+            defer { writing = false }
+            do {
+                try await work()
+                onDismiss()
+            } catch {
+                writeFailed = true
+                AccessibilityNotification.Announcement(String(localized: "copy_save_failed")).post()
+            }
+        }
     }
 }
 

@@ -336,8 +336,13 @@ struct LanguagesSectionContent: View {
                 LanguageHint(String(format: String(localized: "packs_model_storage"), LanguageLabels.size(state.modelStorage)))
             }
             // When the catalog itself is unreachable that notice already says why; the sync error would repeat it.
-            if let error = state.syncError, !state.syncing, state.catalog == .ready {
+            if let error = state.shownSyncError {
                 StatusNotice(String(format: String(localized: "packs_sync_failed"), error), tone: .error)
+            }
+            if !state.shownCatalogPending.isEmpty {
+                // Installed but not imported: the cards are missing from search and the collection until it works.
+                let names = state.shownCatalogPending.map { PackLanguageNames.languageName($0) }.joined(separator: ", ")
+                StatusNotice(String(format: String(localized: "packs_catalog_pending"), names), tone: .warning)
             }
             if state.catalog == .ready, !state.addable.contains(where: \.available) {
                 // Nothing left to add: said in words, not as a disabled button next to the mobile-data switch, which made

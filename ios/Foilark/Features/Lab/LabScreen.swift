@@ -274,9 +274,12 @@ struct LabHost: View {
     @State private var pickerItem: PhotosPickerItem?
     @Environment(\.scenePhase) private var scenePhase
     private let onBack: () -> Void
+    /// The installed packs' snapshot (`PackManager.installedKey`); a change loads the engine again.
+    private let packsKey: String?
 
-    init(loader: @escaping LabEngineLoader, onBack: @escaping () -> Void) {
+    init(loader: @escaping LabEngineLoader, packsKey: String? = nil, onBack: @escaping () -> Void) {
         _model = State(initialValue: LabViewModel(loader: loader))
+        self.packsKey = packsKey
         self.onBack = onBack
     }
 
@@ -289,7 +292,7 @@ struct LabHost: View {
             onFocus: { controller?.focusOnGuide() },
             onCameraAccess: requestCamera
         )
-        .task { await model.start() }
+        .task(id: packsKey) { await model.start(packsKey: packsKey) }
         .onAppear(perform: startSource)
         .onDisappear { source?.stop() }
         .onChange(of: scenePhase) { _, phase in source?.setSceneActive(phase == .active) }

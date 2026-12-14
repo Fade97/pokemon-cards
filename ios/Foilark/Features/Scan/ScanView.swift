@@ -14,6 +14,8 @@ struct ScanView: View {
     @Environment(AppRouter.self) private var router: AppRouter?
     @Environment(AppSettingsStore.self) private var environmentSettings: AppSettingsStore?
     @Environment(\.scanServices) private var environmentServices
+    /// Without a container (previews): the session lives as long as this view.
+    @State private var localKeeper = ScanSessionKeeper()
 
     var body: some View {
         let settings = container?.settings ?? environmentSettings ?? AppSettingsStore(defaults: .standard)
@@ -22,14 +24,50 @@ struct ScanView: View {
         let makeSource: @MainActor () -> any FrameSource = { [container] in
             container?.makeFrameSource(.live, []) ?? FrameSourceFactory.make(mode: .live)
         }
-        ScanHost(services: services, settings: settings, packs: packs, makeSource: makeSource, actions: ScanActions(router: router))
+        let identity = ScanHostIdentity(services: services, packs: packs)
+        // The session outlives this view (review d5b): the iPad's split view rebuilds its detail on every destination
+        // change, and the scan session, its tray and its engine must still be there when Scan comes back, as they are
+        // in the iPhone's tab view.
+        let session = (container?.scanSessionKeeper ?? localKeeper).session(for: identity) {
+            ScanSession(model: ScanViewModel(services: services, settings: settings, packs: packs))
+        }
+        ScanHost(session: session, makeSource: makeSource, actions: ScanActions(router: router))
             // The services arrive after the first frame: a screen built for the old ones starts over.
-            .id(ScanHostIdentity(services: services, packs: packs))
+            .id(identity)
+    }
+}
+
+/// The Scan screen's state that lives as long as the app's scan session, not as long as the view: the view model
+/// (tray, session id, engine) and the frame source (a camera session is too heavy to build on every appearance).
+@MainActor
+final class ScanSession {
+    let model: ScanViewModel
+    var source: (any FrameSource)?
+
+    init(model: ScanViewModel) {
+        self.model = model
+    }
+}
+
+/// Keeps the one `ScanSession` of the app (`AppContainer.scanSessionKeeper`), rebuilt only when the services change.
+@MainActor
+final class ScanSessionKeeper {
+    private var identity: AnyHashable?
+    private var current: ScanSession?
+
+    func session(for identity: some Hashable, make: () -> ScanSession) -> ScanSession {
+        let key = AnyHashable(identity)
+        if let current, self.identity == key { return current }
+        current?.model.detach()
+        let made = make()
+        self.identity = key
+        current = made
+        return made
     }
 }
 
 /// Which services a `ScanHost` was built for: the slots are filled once at start, so their presence is enough.
-private struct ScanHostIdentity: Hashable {
+struct ScanHostIdentity: Hashable {
     let slots: [Bool]
     let packs: ObjectIdentifier?
 
@@ -77,30 +115,49 @@ struct ScanCameraStatus: Equatable {
     var requesting = false
 }
 
-/// Owns the view model and the frame source for as long as the Scan tab lives.
+/// Shows the session's view model and runs its frame source while the camera picture is on screen.
 private struct ScanHost: View {
-    @State private var model: ScanViewModel
-    /// Made once, on first appearance: a camera session is too heavy to build on every `init` of this view.
+    private let session: ScanSession
+    /// Mirrors `session.source`, so the view updates once the source is made.
     @State private var source: (any FrameSource)?
+    /// Between `onAppear` and `onDisappear`: Scan is the screen on top of its stack and its tab or destination is shown.
+    @State private var onScreen = false
     @Environment(\.scenePhase) private var scenePhase
     private let actions: ScanActions
     private let makeSource: @MainActor () -> any FrameSource
 
-    init(
-        services: ScanServices, settings: AppSettingsStore, packs: (any ScanPackSource)?,
-        makeSource: @escaping @MainActor () -> any FrameSource, actions: ScanActions
-    ) {
-        _model = State(initialValue: ScanViewModel(services: services, settings: settings, packs: packs))
+    init(session: ScanSession, makeSource: @escaping @MainActor () -> any FrameSource, actions: ScanActions) {
+        self.session = session
+        _source = State(initialValue: session.source)
         self.makeSource = makeSource
         self.actions = actions
     }
 
+    private var model: ScanViewModel { session.model }
     private var camera: CameraController? { source as? CameraController }
 
-    private func attach() {
-        let current = source ?? makeSource()
-        source = current
-        model.attach(current)
+    /// The frame source, made on first need and kept with the session (the camera also reports the permission).
+    private func ensureSource() -> any FrameSource {
+        if let current = session.source { return current }
+        let made = makeSource()
+        session.source = made
+        source = made
+        return made
+    }
+
+    /// Capture runs only while the picture shows and recognition can use it (review d5b): not behind the pack wait,
+    /// the no-languages or engine-failed message, the permission message, another tab or a screen pushed over Scan.
+    private func wantsCapture(_ status: ScanCameraStatus) -> Bool {
+        ScanCaptureGate.wantsCapture(onScreen: onScreen, engine: model.engineState, permission: status.permission)
+    }
+
+    private func updateCapture(_ wants: Bool) {
+        if wants {
+            let current = ensureSource()
+            if !model.isAttached { model.attach(current) }
+        } else if model.isAttached {
+            model.detach()
+        }
     }
 
     private var cameraStatus: ScanCameraStatus {
@@ -137,16 +194,36 @@ private struct ScanHost: View {
         .toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(live)
         .task { await model.run() }
-        .task(id: model.packs?.installedKey) { await model.loadEngine() }
-        .onAppear { attach() }
-        .onDisappear { model.detach() }
-        .onChange(of: scenePhase, initial: true) { _, phase in source?.setSceneActive(phase == .active) }
-        .onChange(of: status.permission) { _, permission in
-            // Coming back from Settings (or a revoked permission) must show the right state without a restart.
-            if permission == .authorized { attach() }
+        .task(id: model.packs?.installedKey) { await model.loadEngineIfNeeded() }
+        .onAppear {
+            // The camera reports the permission, so it exists before capture may start.
+            _ = ensureSource()
+            onScreen = true
+        }
+        .onDisappear { onScreen = false }
+        // Coming back from Settings (or a revoked permission), the engine settling or failing, the screen showing or
+        // leaving: capture follows without a restart.
+        .onChange(of: wantsCapture(status), initial: true) { _, wants in updateCapture(wants) }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            let active = phase == .active
+            if !active { model.invalidateFrames() }
+            source?.setSceneActive(active)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             camera?.permission.refresh()
+        }
+    }
+}
+
+/// When the Scan screen's frame source runs (review d5b).
+enum ScanCaptureGate {
+    /// The camera picture is on screen (`ScanLive` shows for a loading or ready engine with the permission) and the
+    /// screen is the one the user sees.
+    static func wantsCapture(onScreen: Bool, engine: ScanEngineState, permission: CameraPermissionState) -> Bool {
+        guard onScreen, permission == .authorized else { return false }
+        switch engine {
+        case .loading, .ready: return true
+        case .failed, .noLanguages: return false
         }
     }
 }

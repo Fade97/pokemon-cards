@@ -144,8 +144,9 @@ final class CardDetailViewModel {
 
     // MARK: Alerts
 
-    /// Adds an alert on `quote`'s market and printing; true when it is the user's first alert, the moment to ask for
-    /// notifications (`PriceAlertRepository.create`).
+    /// Adds an alert on `quote`'s market and printing; true when the screen should ask for notifications: the user's
+    /// first alert (`PriceAlertRepository.create`), or a further one while the system still hasn't asked, as after a
+    /// restore brought armed alerts in without a prompt (review d5b).
     @discardableResult
     func createAlert(_ quote: PriceQuote, direction: AlertDirection, thresholdMinor: Int64) async -> Bool {
         guard let store = services.alerts,
@@ -160,7 +161,8 @@ final class CardDetailViewModel {
         } catch {
             return false
         }
-        return first
+        if first { return true }
+        return await services.notificationsUndetermined()
     }
 
     func deleteAlert(_ uuid: String) {
@@ -175,14 +177,15 @@ final class CardDetailViewModel {
         return Set(state.collectionCopyIds.compactMap { $0.value.contains(copyId) ? $0.key : nil })
     }
 
-    func save(_ copy: OwnedCopyEntity, collectionIds: Set<Int64>) {
-        guard let store = services.store else { return }
-        Task { _ = try? await store.saveCopy(copy, collectionIds: collectionIds) }
+    /// Saves the copy and its collections; throws what the store threw, so the sheet can stay open and say so.
+    func save(_ copy: OwnedCopyEntity, collectionIds: Set<Int64>) async throws {
+        guard let store = services.store else { throw CopyStoreMissing() }
+        _ = try await store.saveCopy(copy, collectionIds: collectionIds)
     }
 
-    func delete(copyId: Int64) {
-        guard let store = services.store else { return }
-        Task { try? await store.deleteCopy(id: copyId) }
+    func delete(copyId: Int64) async throws {
+        guard let store = services.store else { throw CopyStoreMissing() }
+        try await store.deleteCopy(id: copyId)
     }
 
     func createCollection(name: String, description: String?) {
@@ -221,7 +224,7 @@ final class CardDetailViewModel {
         let uuid = copy.uuid
         let copyId = copy.id
         var photo: CopyPhotoActions?
-        var onDelete: (@MainActor () -> Void)?
+        var onDelete: (@MainActor () async throws -> Void)?
         // Photos and deleting belong to saved copies only, so a cancelled new copy leaves nothing behind.
         if copyId != 0 {
             photo = CopyPhotoActions(
@@ -232,7 +235,7 @@ final class CardDetailViewModel {
                 onPick: { [weak self] jpeg in self?.setPhoto(copyUuid: uuid, jpeg: jpeg) },
                 onRemove: { [weak self] in self?.removePhoto(copyUuid: uuid) }
             )
-            onDelete = { [weak self] in self?.delete(copyId: copyId) }
+            onDelete = { [weak self] in try await self?.delete(copyId: copyId) }
         }
         return CopySheetRequest(
             title: detail.title,
@@ -240,7 +243,7 @@ final class CardDetailViewModel {
             prints: detail.prints,
             collections: state.collections,
             initialCollectionIds: collectionIds(of: copyId),
-            onSave: { [weak self] saved, ids in self?.save(saved, collectionIds: ids) },
+            onSave: { [weak self] saved, ids in try await self?.save(saved, collectionIds: ids) },
             onDelete: onDelete,
             onCreateCollection: { [weak self] name, description in self?.createCollection(name: name, description: description) },
             photo: photo
@@ -345,3 +348,6 @@ final class CardDetailViewModel {
         }
     }
 }
+
+/// The copy sheet's write had no store to go to (no database in this build).
+struct CopyStoreMissing: Error {}

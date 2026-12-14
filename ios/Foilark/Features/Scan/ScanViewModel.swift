@@ -63,6 +63,16 @@ final class ScanViewModel {
     @ObservationIgnored private var targetTask: Task<Void, Never>?
     @ObservationIgnored private var engineTask: Task<Void, Never>?
     @ObservationIgnored private var engineGeneration = 0
+    /// The packs the engine was loaded from (`ScanPackSource.installedKey`); a screen that comes back with the same
+    /// packs keeps its engine instead of loading it again.
+    @ObservationIgnored private var loadedEngineKey: String?
+    /// Bumped on pause, detach and an inactive scene (review d5b): a frame admitted before that may still be in the
+    /// pipeline, and its result must not save a card after the user paused or left. Read off the main actor by the frame
+    /// handler, so it lives behind a lock.
+    nonisolated private let frameGeneration = OSAllocatedUnfairLock(initialState: 0)
+    /// The receipt's inputs (session, prices, main market) as they arrive, and the build running for them.
+    @ObservationIgnored private var receiptInputs = ReceiptInputs()
+    @ObservationIgnored private var receiptBuild: Task<Void, Never>?
     /// Background work started by decisions (saves, price fetches); tests wait for it with `settle()`.
     @ObservationIgnored private var pending: [Task<Void, Never>] = []
 
@@ -145,6 +155,7 @@ final class ScanViewModel {
     /// Loads recognition over the installed packs (again when they change). Without a GPU every frame costs several
     /// times more; fewer frames keep the phone cool and the preview smooth (`CPU_FRAME_INTERVAL_MS`).
     func loadEngine() async {
+        loadedEngineKey = nil
         engineGeneration += 1
         let generation = engineGeneration
         engineTask?.cancel()
@@ -165,6 +176,7 @@ final class ScanViewModel {
         case let .loaded(engine):
             await pipeline.setEngine(engine)
             guard generation == engineGeneration else { return }
+            loadedEngineKey = packs.installedKey
             engineState = .ready(cards: engine.cardCount, backend: .cpu)
             frameSource?.setAnalysisMode(.cpu)
             // Metal compiles in the background (Android tries the GPU delegate at load); the CPU runs meanwhile.
@@ -178,8 +190,17 @@ final class ScanViewModel {
         }
     }
 
+    /// `loadEngine` unless the engine is loaded from the packs installed now: the screen's `.task` runs again every time
+    /// the Scan screen comes back (another tab or iPad destination, a screen pushed over it), and a loaded engine
+    /// survives that with the session.
+    func loadEngineIfNeeded() async {
+        if let packs, loadedEngineKey == packs.installedKey, case .ready = engineState { return }
+        await loadEngine()
+    }
+
     /// Starts delivering `source`'s frames to the pipeline.
     func attach(_ source: any FrameSource) {
+        if let current = frameSource, current !== source { current.stop() }
         frameSource = source
         if case let .ready(_, backend) = engineState { source.setAnalysisMode(backend == .gpu ? .gpu : .cpu) }
         source.setPaused(paused)
@@ -187,33 +208,61 @@ final class ScanViewModel {
     }
 
     func detach() {
+        invalidateFrames()
         frameSource?.stop()
         frameSource = nil
     }
 
+    /// Whether a frame source is delivering to this model.
+    var isAttached: Bool { frameSource != nil }
+
+    /// Frames admitted until now no longer count: their results are dropped instead of deciding (pause, leaving the
+    /// screen, the app going to the background).
+    func invalidateFrames() {
+        frameGeneration.withLock { $0 += 1 }
+    }
+
+    /// The generation a frame admitted now belongs to.
+    nonisolated var currentFrameGeneration: Int { frameGeneration.withLock { $0 } }
+
     /// The frame source's handler: the frame is copied by the engine (`ScanFrameMaker`) and analysed off the main actor.
+    /// The frame's generation is taken when it is admitted, before the copy and the analysis.
     nonisolated func frameHandler(maker: @escaping @Sendable (ScanPixelBuffer) -> ScanFrame? = ScanFrameMaker.make) -> ScanFrameHandler {
         let pipeline = pipeline
+        let generations = frameGeneration
         return { [weak self] buffer, area in
+            let generation = generations.withLock { $0 }
             guard let frame = maker(ScanPixelBuffer(value: buffer)) else { return }
             guard let output = await pipeline.analyze(frame, area: area) else { return }
-            await self?.apply(output)
+            await self?.apply(output, generation: generation)
         }
     }
 
     /// Analyses one prepared frame (tests and the still-image source use this directly).
     func analyze(_ frame: ScanFrame, area: PixelRect? = nil) async {
+        let generation = currentFrameGeneration
         let area = area ?? ScanGuide.forFrame(width: frame.width, height: frame.height).searchArea
         guard let output = await pipeline.analyze(frame, area: area) else { return }
-        apply(output)
+        apply(output, generation: generation)
     }
 
-    func apply(_ output: ScanFrameOutput) {
+    /// Shows a frame's result and acts on its decision. A result from a frame admitted before the last pause, detach or
+    /// inactive scene (`generation` older than now) is dropped whole; the decider forgets its card, so holding the card
+    /// again after resuming decides anew.
+    func apply(_ output: ScanFrameOutput, generation: Int? = nil) {
+        if let generation, generation != currentFrameGeneration || paused {
+            if let decision = output.decision {
+                let key = decision.card.key
+                Task { [pipeline] in await pipeline.forget(key) }
+            }
+            return
+        }
         viewfinder = output.viewfinder
         if let decision = output.decision { onDecision(decision) }
     }
 
     func setPaused(_ value: Bool) {
+        if value { invalidateFrames() }
         paused = value
         frameSource?.setPaused(value)
         // After a pause the card in view is a new situation; don't let an old track decide it.
@@ -395,17 +444,63 @@ final class ScanViewModel {
     // MARK: Session receipt (#163)
 
     /// The receipt of this session, from the ledger as the collection is now, priced in the main market. Runs while the
-    /// receipt is on screen.
+    /// receipt is on screen. Like Android's `combine(observeSession, prices.observeAll(), priceSource)`: a price that
+    /// arrives after the card (a first-time card's fetch) or a change of the main market rebuilds it too (review d5b).
     func observeReceipt() async {
         guard let scans = services.scans else {
             receipt = SessionReceipt.build(session: [], before: [], pricesByCard: [:], source: priceSource)
             return
         }
+        receiptInputs = ReceiptInputs(copies: nil, prices: services.prices == nil ? [:] : nil, source: priceSource)
+        async let session: Void = observeReceiptSession(scans)
+        async let prices: Void = observeReceiptPrices()
+        async let market: Void = observeReceiptMarket(scans)
+        _ = await (session, prices, market)
+        receiptBuild?.cancel()
+        receiptBuild = nil
+    }
+
+    private func observeReceiptSession(_ scans: any ScanSessionStore) async {
         for await copies in scans.observeSession(sessionId) {
+            receiptInputs.copies = copies
+            rebuildReceipt(scans)
+        }
+    }
+
+    private func observeReceiptPrices() async {
+        guard let prices = services.prices, let scans = services.scans else { return }
+        for await all in prices.observeAll() {
+            receiptInputs.prices = all
+            rebuildReceipt(scans)
+        }
+    }
+
+    private func observeReceiptMarket(_ scans: any ScanSessionStore) async {
+        let settings = settings
+        for await source in ObservedValue.stream({ ScanLabels.priceSource(settings.priceSource) }) {
+            guard source != receiptInputs.source else { continue }
+            receiptInputs.source = source
+            rebuildReceipt(scans)
+        }
+    }
+
+    /// Android's `mapLatest`: a newer input cancels the build still reading the other numbers of the sets.
+    private func rebuildReceipt(_ scans: any ScanSessionStore) {
+        guard let copies = receiptInputs.copies, let prices = receiptInputs.prices else { return }
+        let source = receiptInputs.source
+        let sessionId = sessionId
+        receiptBuild?.cancel()
+        receiptBuild = Task { [weak self] in
             let setIds = Array(Set(copies.map(\.card.setId))).sorted()
             let before = setIds.isEmpty ? [] : ((try? await scans.otherNumbersInSets(sessionId: sessionId, setIds: setIds)) ?? [])
-            receipt = SessionReceipt.build(session: copies, before: before, pricesByCard: await cachedPrices(), source: priceSource)
+            guard let self, !Task.isCancelled else { return }
+            self.receipt = SessionReceipt.build(session: copies, before: before, pricesByCard: prices, source: source)
         }
+    }
+
+    /// Waits for the receipt build in flight (tests).
+    func settleReceipt() async {
+        await receiptBuild?.value
     }
 
     // MARK: Helpers
@@ -434,6 +529,13 @@ final class ScanViewModel {
         for await value in stream { return value }
         return nil
     }
+}
+
+/// What the receipt is built from; nil until its stream has sent a first value.
+private struct ReceiptInputs {
+    var copies: [CopyWithCard]? = nil
+    var prices: [String: [CachedPriceEntity]]? = nil
+    var source: PriceSource = .cardmarket
 }
 
 /// A decision could not be saved because its store is missing (no database in this build).

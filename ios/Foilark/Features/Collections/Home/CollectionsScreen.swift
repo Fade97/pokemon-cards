@@ -27,8 +27,9 @@ struct CollectionsScreen: View {
 
     @State private var creating = false
     @State private var recapShown = false
-    /// The view switch is pinned under the bar: the two read as one raised block (#221).
-    @State private var switchPinned = false
+    /// The view switch is pinned under the bar: the two read as one raised block (#221). An observable box the body
+    /// never reads, so a flip redraws the switch and the bar, not the whole list (review d5b).
+    @State private var pin = CollectionsSwitchPin()
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let switchId = "view-switch"
@@ -37,7 +38,6 @@ struct CollectionsScreen: View {
         TopLevelScaffold(
             title: CollectionsHome.text("nav_collections"),
             wordmark: true,
-            pinnedBelow: switchPinned,
             actions: {
                 ScanShortcut(action: onOpenScan)
                 // The word's end on the 20 pt gutter (#218).
@@ -78,16 +78,26 @@ struct CollectionsScreen: View {
     private var content: some View {
         if scrollable {
             ScrollViewReader { proxy in
+                let show: (CollectionsViewKind) -> Void = { chosen in
+                    let pastSwitch = pin.pinned
+                    model.showView(chosen)
+                    // Scrolled into a view, the new view starts right under the switch, without animation.
+                    if pastSwitch { proxy.scrollTo(Self.switchId, anchor: .top) }
+                }
                 PearlScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        rows { chosen in
-                            let pastSwitch = switchPinned
-                            model.showView(chosen)
-                            // Scrolled into a view, the new view starts right under the switch, without animation.
-                            if pastSwitch { proxy.scrollTo(Self.switchId, anchor: .top) }
-                        }
+                    // A plain stack, not a lazy one (review d5b): at the accessibility sizes the featured set is many
+                    // times taller than a set row, and a lazy stack's height estimates kept changing with the rows it
+                    // realised, so the scroll view re-anchored its offset on every pass and the main thread never went
+                    // idle once a scroll (the accessibility audit, VoiceOver, XCUITest) left it next to that card.
+                    // A collection has tens of sets, not thousands; the rows are light.
+                    VStack(alignment: .leading, spacing: 0) {
+                        rows(show: show)
                     }
                     .readableWidth(sizeClass)
+                }
+                // The switch pinned under the bar once its place in the list has scrolled away (#164, #221).
+                .overlay(alignment: .top) {
+                    PinnedCollectionsSwitch(view: model.view, pin: pin, sizeClass: sizeClass, onSelect: show)
                 }
             }
         } else {
@@ -125,22 +135,15 @@ struct CollectionsScreen: View {
                     CollectionsHome.RecapRow(entry: entry) { model.showRecap(entry.period) }
                 }
             }
-            .onGeometryChange(for: Bool.self) { [scrollable] proxy in
-                scrollable && proxy.frame(in: .scrollView).maxY <= 0
-            } action: { pinned in
-                switchPinned = pinned
+            .modifier(SwitchPinTracker(pin: pin, enabled: scrollable))
+            HomeCollectionsSwitch(view: model.view, pin: pin, inList: true, onSelect: show)
+                .id(Self.switchId)
+            switch model.view {
+            case .sets: setItems(state)
+            case .binders: binderItems(state)
+            case .wishlist: wishlistItems(model.wishlist)
             }
-            Section {
-                switch model.view {
-                case .sets: setItems(state)
-                case .binders: binderItems(state)
-                case .wishlist: wishlistItems(model.wishlist)
-                }
-                Color.clear.frame(height: Spacing.xl)
-            } header: {
-                HomeCollectionsSwitch(view: model.view, pinned: switchPinned, onSelect: show)
-                    .id(Self.switchId)
-            }
+            Color.clear.frame(height: Spacing.xl)
         }
     }
 
@@ -244,10 +247,13 @@ extension View {
 /// hairline (#221).
 private struct HomeCollectionsSwitch: View {
     let view: CollectionsViewKind
-    let pinned: Bool
+    let pin: CollectionsSwitchPin
+    /// The switch's place in the list; the pinned copy is `PinnedCollectionsSwitch`.
+    var inList = false
     let onSelect: (CollectionsViewKind) -> Void
 
     var body: some View {
+        let pinned = !inList && pin.pinned
         VStack(spacing: 0) {
             CollectionsHome.ViewSwitch(
                 labels: CollectionsViewKind.allCases.map { kind in
@@ -267,6 +273,58 @@ private struct HomeCollectionsSwitch: View {
         }
         .frame(maxWidth: .infinity)
         .background(pinned ? Pearl.surfaceContainer : Pearl.background)
+        // While the pinned copy shows, the one scrolled under it is not a second switch for VoiceOver.
+        .accessibilityHidden(inList && pin.pinned)
+    }
+}
+
+/// The switch over the top of the list while its place in the list is scrolled away: the bar's raised tint and a
+/// full-width hairline, the list's reading width (#221).
+private struct PinnedCollectionsSwitch: View {
+    let view: CollectionsViewKind
+    let pin: CollectionsSwitchPin
+    let sizeClass: UserInterfaceSizeClass?
+    let onSelect: (CollectionsViewKind) -> Void
+
+    var body: some View {
+        if pin.pinned {
+            HomeCollectionsSwitch(view: view, pin: pin, onSelect: onSelect)
+                .readableWidth(sizeClass)
+                .background(Pearl.surfaceContainer)
+        }
+    }
+}
+
+/// Whether the Collections view switch is pinned under the bar.
+@MainActor
+@Observable
+final class CollectionsSwitchPin {
+    var pinned = false
+
+    /// Pinned once the block above the switch has scrolled away (`maxY` at or above the scroll view's top), unpinned
+    /// once it is back by more than `hysteresis`: a list that settles with the edge right at the top (a scroll to an
+    /// element, the accessibility audit) does not flip it back and forth.
+    static let hysteresis: CGFloat = 8
+
+    static func next(pinned: Bool, blockMaxY maxY: CGFloat) -> Bool {
+        pinned ? maxY <= hysteresis : maxY <= 0
+    }
+}
+
+/// Follows the block above the switch and reports pinning to the switch and to the bar (`PearlBarState.pinnedBelow`).
+private struct SwitchPinTracker: ViewModifier {
+    let pin: CollectionsSwitchPin
+    let enabled: Bool
+    @Environment(PearlBarState.self) private var barState: PearlBarState?
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .scrollView).maxY
+        } action: { maxY in
+            let next = enabled && CollectionsSwitchPin.next(pinned: pin.pinned, blockMaxY: maxY)
+            if next != pin.pinned { pin.pinned = next }
+            if barState?.pinnedBelow != next { barState?.pinnedBelow = next }
+        }
     }
 }
 

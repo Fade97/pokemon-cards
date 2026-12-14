@@ -137,6 +137,8 @@ final class LabViewModel {
     @ObservationIgnored private let clock: @MainActor @Sendable () -> Int64
     @ObservationIgnored private var engine: (any LabEngine)?
     @ObservationIgnored private var started = false
+    /// The packs the engine was loaded from (`ScanPackSource.installedKey`), to load again when they change.
+    @ObservationIgnored private var loadedPacksKey: String?
     @ObservationIgnored private var stability = MatchStability()
     @ObservationIgnored private var lastFrameAt: Int64 = 0
     @ObservationIgnored private var previousDetection: Detection?
@@ -172,6 +174,15 @@ final class LabViewModel {
     func start() async {
         guard !started else { return }
         started = true
+        await load()
+    }
+
+    /// `start` for the installed packs `packsKey`, and a fresh load whenever they change while the Lab is open (a
+    /// language added, updated or removed), as the Scan screen does with `installedKey` (review d5b).
+    func start(packsKey: String?) async {
+        if started, packsKey == loadedPacksKey { return }
+        started = true
+        loadedPacksKey = packsKey
         await load()
     }
 

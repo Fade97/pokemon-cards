@@ -189,7 +189,15 @@ class FoilarkUIFlowCase: XCTestCase {
         for identifier in ["tab.\(route)", "sidebar.\(route)"] {
             let candidate = element(identifier)
             if candidate.waitForExistence(timeout: 3) {
-                tap(candidate)
+                // A tap on a busy CI simulator is sometimes lost (the destination never changed, twice in 14 runs):
+                // the row says it is selected once the destination is shown, so tap again until it does.
+                for attempt in 0..<3 {
+                    tap(candidate)
+                    let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: candidate)
+                    if XCTWaiter.wait(for: [selected], timeout: 4) == .completed { return }
+                    print("TAB \(route): not selected after tap \(attempt + 1)")
+                }
+                XCTFail("the \(label) tab did not open")
                 return
             }
         }
@@ -348,7 +356,6 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
     func testDemoFlowAtAX5() {
         prefix = "ax5-"
         lenientChain = true
-        skipSetChain = isPad
         launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-FoilarkAppearance", "light"])
         runFlow()
         writeSummary()
@@ -425,5 +432,57 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? text.write(to: folder.appendingPathComponent("audit-\(device)-\(prefix)summary.txt"), atomically: true, encoding: .utf8)
         }
+    }
+}
+
+/// How long opening the featured set takes on Collections (task d5b): a tap scrolls the list to the set (taller than
+/// the screen at AX5) and opens it. On the iPad at AX5 the app's main thread used to stay busy for minutes there, after
+/// the accessibility audit had scrolled the list (a lazy stack re-anchoring its offset on every pass, see
+/// docs/ios/ACCESSIBILITY.md); the audit runs first here, as in the AX5 flow.
+final class FoilarkUICollectionsTimingTests: FoilarkUIFlowCase {
+    /// Well above a normal run on a busy CI simulator (4 to 7 s), far below the old hang.
+    private static let budget: TimeInterval = 30
+
+    @MainActor
+    private func openFeaturedSet(_ name: String, size: String?, landscape: Bool) {
+        app = XCUIApplication()
+        var arguments = ["-FoilarkDemo", "-FoilarkAppearance", "light"]
+        if let size { arguments += ["-UIPreferredContentSizeCategoryName", size] }
+        app.launchArguments = arguments
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        app.launch()
+        openTab("Collections", route: "collections")
+        let set = element("collections.set.sv03.5")
+        XCTAssertTrue(set.waitForExistence(timeout: 15), "the 151 set on Collections")
+        _ = scrollTo(set)
+        if #available(iOS 17.0, *) {
+            // The audit scrolls the list itself; the hang followed it.
+            try? app.performAccessibilityAudit(for: .all) { _ in true }
+        }
+        let start = Date()
+        set.tap()
+        // Any slot of the set screen: on an iPhone at AX5 the grid's first page ends before 006.
+        let slot = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'set.slot.'")).firstMatch
+        let reached = slot.waitForExistence(timeout: Self.budget)
+        let seconds = Date().timeIntervalSince(start)
+        print("TIMING \(name): opening the featured set took \(String(format: "%.1f", seconds)) s")
+        XCTAssertTrue(reached, "the set detail after \(Int(seconds)) s")
+        XCTAssertLessThan(seconds, Self.budget)
+        app.terminate()
+    }
+
+    @MainActor
+    func testFeaturedSetOpensQuicklyAtAX5Landscape() {
+        openFeaturedSet("ax5-landscape", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: true)
+    }
+
+    @MainActor
+    func testFeaturedSetOpensQuicklyAtAX5Portrait() {
+        openFeaturedSet("ax5-portrait", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: false)
+    }
+
+    @MainActor
+    func testFeaturedSetOpensQuicklyAtTheDefaultSize() {
+        openFeaturedSet("default", size: nil, landscape: true)
     }
 }

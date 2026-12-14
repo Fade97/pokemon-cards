@@ -8,6 +8,14 @@ import SwiftUI
 ///
 /// Measures follow Material 3's `NavigationBar`, which Android uses: 80 pt tall, a 64 × 32 pill 12 pt from the top,
 /// the label 4 pt under it.
+///
+/// At the accessibility text sizes the items stop growing at the largest regular size, as the system tab bar does, and
+/// a long press shows the icon and the whole label in the large content viewer (review d5b); up to that size the bar
+/// scales as Android's does.
+enum NavigationLabelSizing {
+    /// The largest text size the bar and the sidebar rows grow to; beyond it the large content viewer takes over.
+    static let cap: DynamicTypeSize = .xxxLarge
+}
 struct AppNavigationBar: View {
     let selected: TopLevelDestination
     let onSelect: (TopLevelDestination) -> Void
@@ -64,10 +72,15 @@ private struct AppNavigationBarItem: View {
             .padding(.bottom, 16)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
+            .dynamicTypeSize(...NavigationLabelSizing.cap)
         }
         .buttonStyle(.plain)
         .focusRing(RoundedRectangle(cornerRadius: 16), gap: -4)
         .animation(.easeOut(duration: 0.2), value: isSelected)
+        .accessibilityShowsLargeContentViewer {
+            PearlIconView(destination.icon)
+            Text(LocalizedStringKey(destination.labelKey))
+        }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("tab.\(destination.route)")
     }
@@ -89,6 +102,8 @@ struct AppSidebarRow: View {
                     .pearlText(PearlTypography.labelLarge.withWeight(isSelected ? PearlFonts.headingWeight : 500))
                     .foregroundStyle(isSelected ? Pearl.onSurface : Pearl.onSurfaceVariant)
                     .lineLimit(1)
+                    // Whole, never "Collecti…": shrinks a little in a narrow sidebar instead.
+                    .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
@@ -99,9 +114,16 @@ struct AppSidebarRow: View {
                     .opacity(isSelected ? 1 : 0)
             }
             .contentShape(Capsule())
+            // Like the bottom bar: the row stops growing at the largest regular size; the large content viewer shows
+            // the label at the accessibility sizes.
+            .dynamicTypeSize(...NavigationLabelSizing.cap)
         }
         .buttonStyle(.plain)
         .focusRing(Capsule(), gap: 2)
+        .accessibilityShowsLargeContentViewer {
+            PearlIconView(destination.icon)
+            Text(LocalizedStringKey(destination.labelKey))
+        }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.\(destination.route)")
     }

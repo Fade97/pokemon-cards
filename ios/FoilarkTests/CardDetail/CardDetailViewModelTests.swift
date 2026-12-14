@@ -192,6 +192,18 @@ final class CardDetailViewModelTests: XCTestCase {
         await waitUntil("deleted") { model.alerts?.count == 1 }
     }
 
+    func testAFurtherAlertAsksWhileTheSystemHasNotAskedYet() async throws {
+        // Restored alerts are there already, armed; the system never showed the permission question.
+        let services = PreviewCardDetail.services(
+            alerts: PreviewPrices.alerts(cardId: PreviewCardDetail.cardId, language: "en"), notificationsUndetermined: true
+        )
+        let model = started(services, isPro: true)
+        await waitUntil("prices") { model.alerts != nil && !model.alertQuotes.isEmpty }
+        let quote = try XCTUnwrap(model.alertQuotes.first)
+        let asks = await model.createAlert(quote, direction: .above, thresholdMinor: 150)
+        XCTAssertTrue(asks)
+    }
+
     // MARK: What the screen opens
 
     func testTheCopySheetGetsTheCopyItsCollectionsAndItsWrites() async throws {
@@ -208,7 +220,8 @@ final class CardDetailViewModelTests: XCTestCase {
 
         var edited = copy
         edited.quantity = 3
-        request.onSave(edited, [8])
+        // The sheet awaits the write: once it returns, the copy is stored.
+        try await request.onSave(edited, [8])
         await waitUntil("saved") { model.state.detail?.copies.first { $0.copy.id == 2 }?.copy.quantity == 3 }
         await waitUntil("moved") { model.collectionIds(of: 2) == [8] }
 
@@ -216,11 +229,25 @@ final class CardDetailViewModelTests: XCTestCase {
         XCTAssertNil(new.onDelete)
         XCTAssertNil(new.photo)
         XCTAssertEqual(new.initialCollectionIds, [])
-        new.onSave(new.copy, [])
+        try await new.onSave(new.copy, [])
         await waitUntil("added") { model.state.detail?.copies.count == 4 }
 
-        request.onDelete?()
+        try await request.onDelete?()
         await waitUntil("deleted") { model.state.detail?.copies.count == 3 }
+    }
+
+    func testAFailedCopyWriteReachesTheSheet() async throws {
+        // No store: the write can't happen, and the sheet must hear so instead of closing as if it had.
+        let model = CardDetailViewModel(services: CardDetailServices(), cardId: PreviewCardDetail.cardId, language: "en")
+        let copy = OwnedCopyEntity(cardId: PreviewCardDetail.cardId, cardLanguage: "en", createdAt: .epoch)
+        do {
+            try await model.save(copy, collectionIds: [])
+            XCTFail("expected the save to throw")
+        } catch is CopyStoreMissing {}
+        do {
+            try await model.delete(copyId: 2)
+            XCTFail("expected the delete to throw")
+        } catch is CopyStoreMissing {}
     }
 
     func testTheViewerOpensOnTheRequestedPageWithinRange() async {

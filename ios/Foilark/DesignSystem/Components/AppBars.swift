@@ -7,13 +7,10 @@ import SwiftUI
 @Observable
 final class PearlBarState {
     var scrolled = false
-}
-
-private struct PearlScrollOffsetKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
+    /// Set by content whose pinned block (a view switch) knows best whether it is pinned under the bar; overrides the
+    /// scaffold's `pinnedBelow`. Kept here, not in the screen's state, so a change redraws the bar only and never the
+    /// list under it (review d5b: a list rebuilt on every flip of this flag kept the main thread busy).
+    var pinnedBelow: Bool?
 }
 
 /// A vertical `ScrollView` that tells the surrounding scaffold's bar when content runs under it.
@@ -29,22 +26,15 @@ struct PearlScrollView<Content: View>: View {
     var body: some View {
         ScrollView {
             content
-                .background(
-                    GeometryReader { proxy in
-                        Color.clear.preference(
-                            key: PearlScrollOffsetKey.self,
-                            value: -proxy.frame(in: .named(Self.space)).minY
-                        )
-                    }
-                )
+                // Only the flag crosses into state, once per change, not the offset on every layout pass: a preference
+                // carrying the offset fed every pass of a lazy list back into an update (review d5b).
+                .onGeometryChange(for: Bool.self) { proxy in
+                    -proxy.frame(in: .named(Self.space)).minY > 1
+                } action: { [barState] scrolled in
+                    if barState?.scrolled != scrolled { barState?.scrolled = scrolled }
+                }
         }
         .coordinateSpace(name: Self.space)
-        .onPreferenceChange(PearlScrollOffsetKey.self) { [barState] offset in
-            MainActor.assumeIsolated {
-                let scrolled = offset > 1
-                if barState?.scrolled != scrolled { barState?.scrolled = scrolled }
-            }
-        }
     }
 }
 
@@ -160,7 +150,7 @@ struct TopLevelScaffold<Actions: View, Content: View>: View {
         VStack(spacing: 0) {
             LumifoilTopAppBar(
                 scrolled: barState.scrolled,
-                pinnedBelow: pinnedBelow,
+                pinnedBelow: barState.pinnedBelow ?? pinnedBelow,
                 hasNavigation: false,
                 title: {
                     // Material starts a bar title 16 pt in; the screen's content starts at the gutter. The extra inset

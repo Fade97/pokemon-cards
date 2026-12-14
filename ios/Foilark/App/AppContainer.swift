@@ -83,6 +83,9 @@ final class AppContainer {
         FrameSourceFactory.make(mode: $0, stillImageURLs: $1)
     }
 
+    /// The Scan screen's session (view model, frame source), kept while the user moves between destinations.
+    let scanSessionKeeper = ScanSessionKeeper()
+
     /// Overrides the language packs the Scan screen loads recognition from (demo mode's scripted engine); nil uses
     /// the pack manager.
     @ObservationIgnored var scanPacks: (any ScanPackSource)? = nil

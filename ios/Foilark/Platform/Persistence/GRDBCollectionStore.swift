@@ -65,7 +65,9 @@ final class GRDBCollectionStore: CollectionStore {
                 id = saved.id
             }
             try collections.removeCopyFromAll(id)
-            for collectionId in collectionIds.sorted() {
+            // The sheet's choice against the database as it is now (review d5b): a collection deleted while the sheet
+            // was open is left out instead of failing the whole save on its foreign key.
+            for collectionId in collectionIds.sorted() where try collections.byId(collectionId) != nil {
                 try collections.addCopy(CollectionCopyCrossRef(collectionId: collectionId, copyId: id))
             }
             return id

@@ -70,11 +70,11 @@ struct CollectionStoreBackupService: BackupService {
     func importBackup(_ contents: Data) async throws -> ImportResult {
         let text = try BackupFile.text(contents)
         let parsed = try BackupFile.parse(text, now: now())
-        let state = try await store.importState(for: parsed.data)
-        let plan = BackupImportPlanner.plan(
-            parsed.data, collectionNamesByCopy: parsed.collectionNamesByCopy, state: state, now: now()
+        // Read, plan and write in one transaction (review d5a): an edit between reading the state and applying the plan
+        // can't be overwritten by a plan made from older rows.
+        let plan = try await store.importBackup(
+            parsed.data, collectionNamesByCopy: parsed.collectionNamesByCopy, now: now()
         )
-        try await store.apply(plan)
         if plan.schedulesAlertCheck { await onAlertsImported() }
         return plan.result
     }

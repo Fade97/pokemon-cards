@@ -521,10 +521,12 @@ private struct ReviewSetAndLanguageLine: View {
     let strongSet: Bool
     let strongLanguage: Bool
     @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = PearlTypography.bodySmall.size
+    /// Bold Text: the strong runs get the same step heavier as the rest of the line (`pearlText`, review d5b).
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
         let line = String(format: String(localized: "review_set_language"), setName, language)
-        let strongFont = PearlTypography.bodySmall.withWeight(600).font(scaledSize: size)
+        let strongFont = PearlTypography.bodySmall.withWeight(600).font(scaledSize: size, bold: legibilityWeight == .bold)
         let marks = Self.strongMarks(line, setName: strongSet ? setName : nil, language: strongLanguage ? language : nil)
         runs(of: line, marks: marks)
             .reduce(Text("")) { text, run in
@@ -758,7 +760,9 @@ private struct ReviewFooter: View {
                 action: onConfirm
             )
         }
-        let failedNotice = saveFailed ? StatusNotice(String(localized: "review_confirm_failed"), tone: .error) : nil
+        let failedNotice = saveFailed
+            ? StatusNotice(String(localized: "review_confirm_failed"), tone: .error).accessibilitySortPriority(1)
+            : nil
         // Little top padding: the button's 48 pt touch height already spaces the summary line (#218).
         VStack(alignment: .leading, spacing: Spacing.sm) {
             // The buttons come first at the accessibility sizes, so that the part of the footer that scrolls is the summary.
@@ -780,17 +784,23 @@ private struct ReviewFooter: View {
                 )
                 .offset(x: stacked ? 0 : TextActionInset)
             }
+            // VoiceOver reads the footer in the default layout's order at every size (review d5b): what Confirm saves,
+            // "Edit copy", the target, then the failure and the buttons, even where the buttons are drawn first.
+            .accessibilityElement(children: .contain)
+            .accessibilitySortPriority(3)
             // The scan target chosen on the Scan screen (#139); only said when it is more than All Cards.
             if let target {
                 Text(String(format: String(localized: "review_adds_to"), target))
                     .pearlText(.bodySmall)
                     .foregroundStyle(Pearl.onSurfaceVariant)
+                    .accessibilitySortPriority(2)
             }
             if !stacked {
                 failedNotice
                 buttonRow
             }
         }
+        .accessibilityElement(children: .contain)
         .padding(.leading, Spacing.gutter)
         .padding(.trailing, Spacing.gutter)
         .padding(.top, Spacing.xs)

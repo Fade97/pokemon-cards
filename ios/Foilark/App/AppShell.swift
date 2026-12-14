@@ -11,7 +11,10 @@ struct AppShell: View {
 
     var body: some View {
         Group {
-            if container.isPickingLanguages {
+            if container.startupError != nil {
+                // The collection could not be read: say so rather than show it empty (review d5b).
+                StartupErrorScreen { container.retryOpeningDatabase() }
+            } else if container.isPickingLanguages {
                 // First run (#39): pick the card languages before anything else.
                 NavigationStack {
                     RouteView(route: .languagePicker)

@@ -106,10 +106,26 @@ struct LanguagesUiState: Equatable, Sendable {
     var catalog: CatalogStatus = .loading
     var syncing = false
     var syncError: String?
+    /// Installed languages whose cards aren't in the card catalog yet (`InstalledPacks.catalogPending`): a failed
+    /// import, so search and the collection don't know them (review d5b).
+    var catalogPending: [String] = []
     /// Packs may download over mobile data (#137); off means they wait for Wi-Fi.
     var mobileData = false
 
     var installed: [LanguageRow] { rows.filter { $0.wanted || $0.installedVersion != nil } }
+
+    /// The last sync's failure as the list shows it (Android `packs_sync_failed`): not while a sync runs, and not when
+    /// the catalog notice already says why (unreachable), except for a failed card import, which that notice doesn't
+    /// explain.
+    var shownSyncError: String? {
+        guard let syncError, !syncing else { return nil }
+        if catalog == .ready || PackSyncEngine.isCatalogImportReason(syncError) { return syncError }
+        return nil
+    }
+
+    /// The languages to name in the "not in search yet" notice: only once no sync is running (a fresh install imports
+    /// right after its download).
+    var shownCatalogPending: [String] { syncing ? [] : catalogPending }
     var addable: [LanguageRow] { rows.filter { !$0.wanted && $0.installedVersion == nil } }
 
     /// What picking `languages` costs to download, model included.
@@ -181,7 +197,8 @@ struct LanguagesUiState: Equatable, Sendable {
             modelBroken: installed.modelBroken,
             catalog: shown,
             syncing: sync.running,
-            syncError: sync.error
+            syncError: sync.error,
+            catalogPending: installed.catalogPending.sorted()
         )
     }
 }

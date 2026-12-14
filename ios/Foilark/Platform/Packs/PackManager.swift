@@ -257,7 +257,7 @@ final class PackManager: PacksService {
         try await lock.withLock {
             do {
                 try await engine.fillCatalog(report: PackSyncReporter { _ in })
-                if state.error?.hasPrefix("Card catalog import failed") == true { state.error = nil }
+                if state.error.map(PackSyncEngine.isCatalogImportReason) == true { state.error = nil }
             } catch {
                 if PackSyncEngine.isCancellation(error) { throw CancellationError() }
                 Self.log.error("filling the card catalog failed: \(String(describing: error), privacy: .public)")

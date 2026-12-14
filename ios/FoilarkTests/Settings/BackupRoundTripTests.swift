@@ -177,6 +177,14 @@ final class BackupRoundTripTests: XCTestCase {
         XCTAssertTrue(scheduled.value)
     }
 
+    func testTheRestoreReadsAndWritesInOneTransaction() async throws {
+        let export = try await service(SettingsFixtures.populatedStore()).export(.json, on: date)
+        let target = SettingsFixtures.emptyStore()
+        _ = try await service(target).importBackup(export.contents)
+        XCTAssertEqual(target.transactionalImports, 1)
+        XCTAssertEqual(target.piecewiseApplies, 0, "state read and plan applied in separate steps")
+    }
+
     // MARK: File names
 
     func testFileNamesAreTheBackupPrefixAndTheLocalDate() {

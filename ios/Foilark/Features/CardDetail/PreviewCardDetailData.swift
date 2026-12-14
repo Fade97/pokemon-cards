@@ -172,14 +172,16 @@ enum PreviewCardDetail {
     /// Everything a card detail reads, in memory; `prices: false` leaves the price cache empty and failing.
     static func services(
         owned: Bool = true, wanted: Bool = false, prices: Bool = true, refresh: RefreshResult = .updated(cards: 1),
-        refreshDelay: Duration = .zero, alerts: [PriceAlert]? = nil
+        refreshDelay: Duration = .zero, alerts: [PriceAlert]? = nil,
+        notificationsUndetermined: Bool = false
     ) -> CardDetailServices {
         CardDetailServices(
             store: store(owned: owned, wanted: wanted),
             prices: PreviewPriceRepository(prices: prices ? PreviewPrices.prices(cardId: cardId) : [], refreshResult: refresh,
                                            refreshDelay: refreshDelay),
             history: PreviewPriceHistoryRepository(rows: PreviewPrices.history(cardId: cardId), today: PreviewPrices.today),
-            alerts: PreviewPriceAlertStore(alerts: alerts ?? PreviewPrices.alerts(cardId: cardId, language: "en"))
+            alerts: PreviewPriceAlertStore(alerts: alerts ?? PreviewPrices.alerts(cardId: cardId, language: "en")),
+            notificationsUndetermined: { notificationsUndetermined }
         )
     }
 }

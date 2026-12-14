@@ -8,9 +8,44 @@ import XCTest
 import os
 @testable import Foilark
 
+/// Frames the handler received, awaitable one by one (in the order they arrived).
+private final class FrameInbox: @unchecked Sendable {
+    typealias Frame = (width: Int, height: Int)
+    private let lock = NSLock()
+    private var buffered: [Frame] = []
+    private var waiter: CheckedContinuation<Frame, Never>?
+
+    func receive(_ buffer: CVPixelBuffer) {
+        let frame: Frame = (CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer))
+        let waiting: CheckedContinuation<Frame, Never>? = lock.withLock {
+            if let waiter {
+                self.waiter = nil
+                return waiter
+            }
+            buffered.append(frame)
+            return nil
+        }
+        waiting?.resume(returning: frame)
+    }
+
+    /// The next frame; waits for it when none has arrived yet.
+    func next() async -> Frame {
+        await withCheckedContinuation { continuation in
+            let ready: Frame? = lock.withLock {
+                if !buffered.isEmpty { return buffered.removeFirst() }
+                waiter = continuation
+                return nil
+            }
+            if let ready { continuation.resume(returning: ready) }
+        }
+    }
+}
+
+/// The still-image source driven by hand (`StillImageTicking.manual`): what the timer does on each tick, without the
+/// timer, so the tests don't depend on how busy the CI simulator is (they flaked with 5 s and 20 s timeouts).
 @MainActor
 final class StillImageFrameSourceTests: XCTestCase {
-    func testCyclesFixturesOnTimerAndDeliversBGRAGuideCrops() throws {
+    func testCyclesFixturesAndDeliversBGRAGuideCrops() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -20,86 +55,81 @@ final class StillImageFrameSourceTests: XCTestCase {
         try writeImage(to: landscape, width: 160, height: 120)
 
         let source = StillImageFrameSource(imageURLs: [portrait, directory.appending(path: "missing.png"), landscape],
-                                           intervalMilliseconds: 30)
+                                           ticking: .manual)
         defer { source.stop() }
-        let received = OSAllocatedUnfairLock(initialState: [Int]())
-        let looped = expectation(description: "The images cycle on the timer")
+        let inbox = FrameInbox()
         source.start { buffer, area in
             let width = CVPixelBufferGetWidth(buffer)
             let height = CVPixelBufferGetHeight(buffer)
             XCTAssertEqual(CVPixelBufferGetPixelFormatType(buffer), kCVPixelFormatType_32BGRA)
             XCTAssertEqual(area, ScanGuide.forFrame(width: width, height: height).searchArea)
-            let count = received.withLock { frames in
-                frames.append(width)
-                return frames.count
-            }
-            if count == 3 { looped.fulfill() }
+            inbox.receive(buffer)
         }
-        wait(for: [looped], timeout: 20) // CI simulators share the runner; 5 s timed out once on iPad
-        XCTAssertEqual(received.withLock { Array($0.prefix(3)) }, [120, 160, 120])
+        var received: [Int] = []
+        for _ in 0..<3 {
+            try await source.tickUntilOffered()
+            let frame = await inbox.next()
+            received.append(frame.width)
+        }
+        // The missing file is left out; the two images take turns.
+        XCTAssertEqual(received, [120, 160, 120])
     }
 
-    func testFactoryUsesBundledStillAndWaitsForActiveScene() {
+    func testFactoryUsesBundledStill() throws {
         let source = FrameSourceFactory.make(mode: .screenshots)
-        XCTAssertTrue(source is StillImageFrameSource)
         defer { source.stop() }
-        source.setSceneActive(false)
-        let active = OSAllocatedUnfairLock(initialState: false)
-        let first = OSAllocatedUnfairLock(initialState: true)
-        let early = expectation(description: "No frame while the scene is inactive")
-        early.isInverted = true
-        let resumed = expectation(description: "The bundled frame arrives when the scene becomes active")
-        source.start { buffer, _ in
-            if !active.withLock({ $0 }) {
-                early.fulfill()
-            } else if first.withLock({ value in
-                let wasFirst = value
-                value = false
-                return wasFirst
-            }) {
-                XCTAssertEqual(CVPixelBufferGetWidth(buffer), 480)
-                XCTAssertEqual(CVPixelBufferGetHeight(buffer), 640)
-                resumed.fulfill()
-            }
-        }
-        wait(for: [early], timeout: 0.1)
-        active.withLock { $0 = true }
-        source.setSceneActive(true)
-        wait(for: [resumed], timeout: 5)
+        XCTAssertTrue(source is StillImageFrameSource)
+        XCTAssertNotNil(Bundle.main.url(forResource: "CameraDemoFrame", withExtension: "png"))
     }
 
-    func testTimerDropsFramesUntilAsyncAnalysisReturns() {
-        let source = FrameSourceFactory.make(mode: .demo)
-        let (gate, continuation) = AsyncStream<Void>.makeStream()
+    func testNoFrameWhileTheSceneIsInactiveOrPaused() async throws {
+        let bundled = try XCTUnwrap(Bundle.main.url(forResource: "CameraDemoFrame", withExtension: "png"))
+        let source = StillImageFrameSource(imageURLs: [bundled], ticking: .manual)
+        defer { source.stop() }
+        let inbox = FrameInbox()
+        XCTAssertFalse(source.tick(), "a frame before start")
+        source.setSceneActive(false)
+        source.start { buffer, _ in inbox.receive(buffer) }
+        XCTAssertFalse(source.tick(), "a frame while the scene is inactive")
+        source.setSceneActive(true)
+        source.setPaused(true)
+        XCTAssertFalse(source.tick(), "a frame while paused")
+        source.setPaused(false)
+        XCTAssertTrue(source.tick())
+        let frame = await inbox.next()
+        XCTAssertEqual(frame.width, 480)
+        XCTAssertEqual(frame.height, 640)
+        source.stop()
+        XCTAssertFalse(source.tick(), "a frame after stop")
+    }
+
+    func testTicksAreDroppedUntilAsyncAnalysisReturns() async throws {
+        let bundled = try XCTUnwrap(Bundle.main.url(forResource: "CameraDemoFrame", withExtension: "png"))
+        let source = StillImageFrameSource(imageURLs: [bundled], ticking: .manual)
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let inbox = FrameInbox()
         defer {
-            continuation.finish()
+            release.finish()
             source.stop()
         }
-        let frames = OSAllocatedUnfairLock(initialState: 0)
-        let analyzing = expectation(description: "First frame begins analysis")
-        let unexpected = expectation(description: "No further frames while analysis is suspended")
-        unexpected.isInverted = true
-        let resumed = expectation(description: "Next frame begins once analysis returns")
-        let released = OSAllocatedUnfairLock(initialState: false)
-        source.start { _, _ in
-            let count = frames.withLock { value in
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        source.start { buffer, _ in
+            let number = count.withLock { value in
                 value += 1
                 return value
             }
-            if count == 1 {
-                analyzing.fulfill()
-                for await _ in gate { break }
-            } else if !released.withLock({ $0 }) {
-                unexpected.fulfill()
-            } else if count == 2 {
-                resumed.fulfill()
-            }
+            inbox.receive(buffer)
+            if number == 1 { for await _ in gate { break } }
         }
-        wait(for: [analyzing], timeout: 5)
-        wait(for: [unexpected], timeout: 0.6)
-        released.withLock { $0 = true }
-        continuation.yield(())
-        wait(for: [resumed], timeout: 5)
+        XCTAssertTrue(source.tick())
+        _ = await inbox.next()
+        // The first frame's analysis is suspended: every tick now is refused, however many come.
+        for _ in 0..<20 { XCTAssertFalse(source.tick()) }
+        XCTAssertEqual(count.withLock { $0 }, 1)
+        release.yield(())
+        try await source.tickUntilOffered()
+        _ = await inbox.next()
+        XCTAssertEqual(count.withLock { $0 }, 2)
     }
 
     #if targetEnvironment(simulator)

@@ -2284,6 +2284,17 @@
         }
       }
     },
+    "copy_save_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This copy could not be saved. Try again."
+          }
+        }
+      }
+    },
     "copy_unsaved": {
       "extractionState": "manual",
       "localizations": {
@@ -3024,6 +3035,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checking the available languages…"
+          }
+        }
+      }
+    },
+    "packs_catalog_pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in search yet: %1$@. The app adds these cards again at the next update."
           }
         }
       }
@@ -7804,6 +7826,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan"
+          }
+        }
+      }
+    },
+    "startup_error_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again. If it keeps failing, restart the app."
+          }
+        }
+      }
+    },
+    "startup_error_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The collection on this device could not be read. Nothing was deleted."
+          }
+        }
+      }
+    },
+    "startup_error_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "startup_error_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your collection could not be opened"
           }
         }
       }
