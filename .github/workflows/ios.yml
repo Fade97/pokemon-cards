@@ -233,6 +233,53 @@ jobs:
           path: ios/build/ui-*.xcresult
           retention-days: 7
 
+  ui-hang-probe:
+    # Temporary (task d5b): the iPad Collections hang, with the app's main thread sampled while it is busy.
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          sudo xcode-select -s "$newest/Contents/Developer"
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios/.spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+      - run: brew install xcodegen && xcodegen generate --spec project.yml
+      - name: Probe (iPad simulator)
+        run: |
+          ipad="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPad"))] | last | .udid')"
+          xcrun simctl list devices available | grep "$ipad"
+          out="$RUNNER_TEMP/ui-hang"; mkdir -p "$out"
+          (
+            n=0
+            for i in $(seq 1 400); do
+              sleep 5
+              pid="$(pgrep -x Foilark | head -1)" || continue
+              cpu="$(ps -o %cpu= -p "$pid" | tr -d ' ')"
+              echo "probe $(date +%T) pid=$pid cpu=$cpu" >> "$out/cpu.txt"
+              if [ "${cpu%.*}" -ge 85 ] && [ "$n" -lt 6 ]; then
+                n=$((n+1)); sample "$pid" 4 -file "$out/sample-$n.txt" > /dev/null 2>&1 || true
+              fi
+            done
+          ) &
+          set -o pipefail
+          xcodebuild test -project Foilark.xcodeproj -scheme Foilark -destination "id=$ipad" \
+            -only-testing:FoilarkUITests/FoilarkUIHangProbeTests -clonedSourcePackagesDirPath .spm \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | grep -E "PROBE|Test Case|error" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-hang-probe
+          path: ${{ runner.temp }}/ui-hang
+
   vision:
     # FoilarkVision (recognition engine: OpenCV detection, LiteRT embedder + corner model, Vision OCR) on an iPhone
     # simulator. The synthetic tests download the current pack models from the public catalog (network, no secrets);

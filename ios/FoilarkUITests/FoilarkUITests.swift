@@ -427,3 +427,35 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
         }
     }
 }
+
+/// Temporary probe (task d5b): how long tapping the featured set takes on Collections, at AX5 and the default size, in
+/// both orientations. CI samples the app's main thread while it runs.
+final class FoilarkUIHangProbeTests: FoilarkUIFlowCase {
+    @MainActor
+    private func probe(_ name: String, size: String?, landscape: Bool) {
+        app = XCUIApplication()
+        var arguments = ["-FoilarkDemo", "-FoilarkAppearance", "light"]
+        if let size { arguments += ["-UIPreferredContentSizeCategoryName", size] }
+        app.launchArguments = arguments
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        app.launch()
+        openTab("Collections", route: "collections")
+        let set = element("collections.set.sv03.5")
+        _ = set.waitForExistence(timeout: 15)
+        let start = Date()
+        print("PROBE \(name) tap start")
+        set.tap()
+        let reached = element("set.slot.006").waitForExistence(timeout: 20)
+        print("PROBE \(name) tap took \(Date().timeIntervalSince(start)) s, set detail reached: \(reached)")
+        app.terminate()
+    }
+
+    @MainActor
+    func testP1AX5Landscape() { probe("ax5-landscape", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: true) }
+
+    @MainActor
+    func testP2AX5Portrait() { probe("ax5-portrait", size: "UICTContentSizeCategoryAccessibilityXXXL", landscape: false) }
+
+    @MainActor
+    func testP3DefaultLandscape() { probe("default-landscape", size: nil, landscape: true) }
+}
