@@ -393,7 +393,12 @@ final class ReviewViewModelTests: XCTestCase {
         await h.idle()
         h.model.useCard(itemId: 1, cardId: "sv03.5-025", language: "en")
         await h.idle()
-        await waitFor("the picked card is chosen") { h.model.state.draft.rank == PreviewReviewRepository.pickedRank }
+        // The draft and the item's candidates arrive through separate observations: wait for both (it flaked on CI
+        // when only the draft was there yet, review d5b).
+        await waitFor("the picked card is chosen and listed") {
+            h.model.state.draft.rank == PreviewReviewRepository.pickedRank
+                && h.model.state.current?.candidates.contains { $0.rank == PreviewReviewRepository.pickedRank } == true
+        }
         let state = h.model.state
         let picked = state.current?.candidates.first { $0.rank == PreviewReviewRepository.pickedRank }
         XCTAssertEqual(picked?.card.id, "sv03.5-025")
@@ -416,7 +421,10 @@ final class ReviewViewModelTests: XCTestCase {
         let h = await start()
         h.model.useCard(itemId: 1, cardId: "base1-58", language: "en")
         await h.idle()
-        await waitFor("the picked card is chosen") { h.model.state.draft.rank == PreviewReviewRepository.pickedRank }
+        await waitFor("the picked card is chosen and listed") {
+            h.model.state.draft.rank == PreviewReviewRepository.pickedRank
+                && h.model.state.current?.candidates.contains { $0.rank == PreviewReviewRepository.pickedRank } == true
+        }
         // #219: the check follows the chosen card, not the item.
         XCTAssertNil(h.model.state.draft.finish)
         XCTAssertNil(h.model.state.draft.edition)
