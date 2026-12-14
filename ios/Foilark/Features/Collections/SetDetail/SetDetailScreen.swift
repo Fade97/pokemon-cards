@@ -21,9 +21,14 @@ struct SetDetailScreen: View {
     var languageSheetShown = false
 
     @State private var languageSheet = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = model.state
+        // The bar's two words go under each other at the accessibility sizes: side by side, "Share" broke to "Shar / e".
+        let barActions = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
         DetailScaffold(
             title: state.detail?.set.name ?? "",
             onBack: {
@@ -32,6 +37,7 @@ struct SetDetailScreen: View {
             },
             actions: {
                 if state.detail != nil {
+                    barActions {
                     if let onShare {
                         TextAction(
                             String(localized: "set_share_action"),
@@ -49,6 +55,7 @@ struct SetDetailScreen: View {
                     )
                     // The bar pads its actions by 4 pt; this puts the word's end on the 20 pt gutter (#218).
                     .padding(.trailing, Spacing.xs)
+                    }
                 }
             },
             bottomBar: {
