@@ -99,14 +99,7 @@ internal fun CardDetail.pricedPrinting(): Pair<Finish, Edition> =
 internal fun CardDetailUiState.publicWeek(language: String, today: LocalDate): HistoryUiState {
     val (finish, edition) = detail?.pricedPrinting() ?: (CopyDefaults.finish to CopyDefaults.edition)
     val (main, other) = PriceSelection.pair(prices, source, finish, edition, language)
-    val quote = main ?: other
-    val market = quote?.source ?: source.forLanguage(language)
-    val status = when (priceLoad) {
-        PriceLoad.LOADING -> HistoryStatus.LOADING
-        PriceLoad.FAILED -> HistoryStatus.FAILED
-        PriceLoad.DONE -> HistoryStatus.READY
-    }
-    return HistoryUiState(HistoryRange.WEEK, quote?.let { cardWeek(prices, it, today) }.orEmpty(), market.currency, status, market)
+    return publicWeek(prices, main ?: other, source.forLanguage(language), finish, edition, today, priceLoad)
 }
 
 /**

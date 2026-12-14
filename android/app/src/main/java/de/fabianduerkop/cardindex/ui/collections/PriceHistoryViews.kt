@@ -256,11 +256,10 @@ private fun HistoryNote(text: String) {
 }
 
 /**
- * The portfolio chart of the collections screen in the card detail's form: the change pill (or the scrubbed day),
- * the plot, the range control under it.
+ * The portfolio or a card without a current quote. A public week has no range picker or Pro monetary delta.
  */
 @Composable
-internal fun PriceHistoryBlock(state: HistoryUiState, onRange: (HistoryRange) -> Unit, modifier: Modifier = Modifier) {
+internal fun PriceHistoryBlock(state: HistoryUiState, onRange: ((HistoryRange) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier) {
         val points = state.points
         var selected by remember(points, state.currency, state.range) { mutableStateOf<Int?>(null) }
@@ -269,7 +268,7 @@ internal fun PriceHistoryBlock(state: HistoryUiState, onRange: (HistoryRange) ->
                 val pick = selected?.let(points::getOrNull)
                 if (pick == null) {
                     RangeBadge(points, state.currency)
-                    Box(Modifier.padding(start = Spacing.sm)) {
+                    if (onRange != null) Box(Modifier.padding(start = Spacing.sm)) {
                         HistoryAmount(points.first().amountMinor, points.last().amountMinor, state.currency)
                     }
                 } else {
@@ -286,7 +285,7 @@ internal fun PriceHistoryBlock(state: HistoryUiState, onRange: (HistoryRange) ->
         } else {
             PlotPlaceholder(stringResource(state.status.note()))
         }
-        RangeSelector(state.range, { selected = null; onRange(it) }, Modifier.padding(top = Spacing.xs))
+        if (onRange != null) RangeSelector(state.range, { selected = null; onRange(it) }, Modifier.padding(top = Spacing.xs))
     }
 }
 

@@ -34,6 +34,23 @@ class SunprintPricePanelTest {
     }
 
     @Test
+    fun missingCurrentQuoteKeepsTheEligiblePublicWeekWithoutMixingPrintingsOrMarkets() {
+        val eur = CachedPriceEntity(
+            "card", PriceSource.CARDMARKET, PriceVariant.NORMAL, "EUR", null, null, null, null, Instant.EPOCH,
+            weekStart = day, weekMinor = "100,,125,,,,",
+        )
+        val reverse = eur.copy(variant = PriceVariant.REVERSE_HOLO, weekMinor = "900,950,,,,,")
+        val usd = eur.copy(source = PriceSource.TCGPLAYER, currency = "USD", weekMinor = "200,225,,,,,")
+        val state = CardDetailUiState(prices = listOf(usd, reverse, eur), source = usd.source, priceLoad = PriceLoad.DONE)
+        val today = day.plusDays(6)
+        val de = state.publicWeek("de", today)
+        assertEquals(PriceSource.CARDMARKET, de.source)
+        assertEquals(listOf(PricePoint(day, 100), PricePoint(day.plusDays(2), 125)), de.points)
+        assertEquals(listOf(200L, 225L), state.publicWeek("en", today).points.map { it.amountMinor })
+        assertEquals(emptyList<PricePoint>(), state.copy(prices = listOf(usd, reverse)).publicWeek("de", today).points)
+    }
+
+    @Test
     fun sevenDayTabUsesPublicQuotesWhenProMonthsAreUnavailable() {
         val start = LocalDate.of(2026, 12, 8)
         val price = CachedPriceEntity(

@@ -64,6 +64,8 @@ import de.fabianduerkop.cardindex.data.prices.PriceSelection
 import de.fabianduerkop.cardindex.data.prices.RefreshResult
 import de.fabianduerkop.cardindex.data.prices.WeeklyPriceChange
 import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
+import de.fabianduerkop.cardindex.data.prices.currency
+import de.fabianduerkop.cardindex.data.prices.forLanguage
 import de.fabianduerkop.cardindex.data.prices.weekPoints
 import de.fabianduerkop.cardindex.model.Edition
 import de.fabianduerkop.cardindex.model.Finish
@@ -217,6 +219,33 @@ internal fun cardWeek(prices: List<CachedPriceEntity>, quote: PriceQuote, today:
     prices.firstOrNull { it.source == quote.source && it.variant == quote.variant && it.currency == quote.currency }
         ?.weekPoints(today).orEmpty()
 
+/** Free and Pro use the same seven days. Only when no current quote exists can history choose the printing. */
+internal fun publicWeek(
+    prices: List<CachedPriceEntity>,
+    quote: PriceQuote?,
+    primary: PriceSource,
+    finish: Finish,
+    edition: Edition,
+    today: LocalDate,
+    load: PriceLoad,
+): HistoryUiState {
+    val market = quote?.source ?: primary
+    val points = if (quote != null) {
+        cardWeek(prices, quote, today)
+    } else {
+        PriceVariant.candidates(market, finish, edition).firstNotNullOfOrNull { variant ->
+            prices.firstOrNull { it.source == market && it.currency == market.currency && it.variant == variant }
+                ?.weekPoints(today)?.takeIf { it.isNotEmpty() }
+        }.orEmpty()
+    }
+    val status = when (load) {
+        PriceLoad.LOADING -> HistoryStatus.LOADING
+        PriceLoad.FAILED -> HistoryStatus.FAILED
+        PriceLoad.DONE -> HistoryStatus.READY
+    }
+    return HistoryUiState(HistoryRange.WEEK, points, market.currency, status, market)
+}
+
 /**
  * The Sunprint price panel of the card detail screen (design/mockups/sunprint): the market as a concise source button
  * on the left with what its price covers on the right, the big price with its change pill, and with Pro the soft area
@@ -247,18 +276,20 @@ internal fun PriceBox(
 ) {
     val (main, secondary) = PriceSelection.pair(prices, primary, finish, edition, cardLanguage)
     val first = main ?: secondary
+    val today = now.atZone(ZoneOffset.UTC).toLocalDate()
     if (first == null) {
         Column(modifier.fillMaxWidth()) {
             NoPriceNotice(noPrice(prices, load), onRetry)
-            if (history != null) {
-                history.source?.let { market ->
-                    Text(
-                        stringResource(market.label()) + " · " + history.currency,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(vertical = Spacing.sm),
-                    )
-                }
-                PriceHistoryBlock(history, onRange)
+            val market = history?.source ?: primary.forLanguage(cardLanguage)
+            val chart = history ?: publicWeek(prices, null, market, finish, edition, today, load)
+                .takeIf { it.points.size >= 2 }
+            if (chart != null) {
+                Text(
+                    stringResource(market.label()) + " · " + chart.currency,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(vertical = Spacing.sm),
+                )
+                PriceHistoryBlock(chart, if (history != null) onRange else null)
             }
             OfferLinks(prices, primary, cardLanguage, Modifier.padding(top = Spacing.xs))
         }
@@ -269,7 +300,6 @@ internal fun PriceBox(
         var choosing by rememberSaveable { mutableStateOf(false) }
         // Only a chart of the big price's market and currency goes under it.
         val chart = history?.takeIf { (it.source == null || it.source == first.source) && it.currency == first.currency }
-        val today = now.atZone(ZoneOffset.UTC).toLocalDate()
         val points = remember(history, prices, first, today) {
             val series = if (history == null) cardWeek(prices, first, today) else chart?.points
             series?.takeIf { it.size >= 2 }
