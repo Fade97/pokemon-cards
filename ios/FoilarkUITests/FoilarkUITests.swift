@@ -348,7 +348,6 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
     func testDemoFlowAtAX5() {
         prefix = "ax5-"
         lenientChain = true
-        skipSetChain = isPad
         launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-FoilarkAppearance", "light"])
         runFlow()
         writeSummary()
@@ -458,4 +457,14 @@ final class FoilarkUIHangProbeTests: FoilarkUIFlowCase {
 
     @MainActor
     func testP3DefaultLandscape() { probe("default-landscape", size: nil, landscape: true) }
+
+    /// The whole AX5 walk without the audits: does the hang need them?
+    @MainActor
+    func testP4AX5FlowWithoutAudit() {
+        prefix = "probe-ax5-"
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-FoilarkAppearance", "light"])
+        let start = Date()
+        runFlow()
+        print("PROBE ax5-flow-no-audit took \(Date().timeIntervalSince(start)) s")
+    }
 }
