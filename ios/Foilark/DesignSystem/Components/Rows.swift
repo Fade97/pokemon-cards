@@ -156,8 +156,17 @@ struct CompletionBar: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 3)
-        .accessibilityElement()
-        .accessibilityValue(Text(Double(fraction), format: .percent.precision(.fractionLength(0))))
+        // The value in percent on an element of touch height (review d5b): the 3 pt bar itself was an element too
+        // small to find by touch, and the accessibility audit flagged its hit area. The overlay grows past the bar
+        // without moving anything around it.
+        .accessibilityHidden(true)
+        .overlay {
+            Color.clear
+                .frame(height: Spacing.touchTarget)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityValue(Text(Double(fraction), format: .percent.precision(.fractionLength(0))))
+        }
     }
 }
 
