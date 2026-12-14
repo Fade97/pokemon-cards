@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Review opens on the scan the user picked, and the Scan screen marks resolved scans (#275). -->
-<resources>
+<!-- Only the contribution consent has a German translation (#253). These screens use English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- Above the scan in Review: which scan this is. -->
     <string name="review_source_picked">The scan you picked</string>
     <string name="review_source_oldest">Oldest scan first</string>
