@@ -79,6 +79,21 @@ class LiveScanDeciderTest {
     }
 
     @Test
+    fun openingTheSessionKeepsTheConfirmedCardButDropsAnUnfinishedReading() {
+        assertEquals(1, frames(2) { sure("a") }.size)
+        decider.interruptReading()
+        now += 10_000
+        assertTrue(frames(5) { sure("a") }.isEmpty())
+        frames(10) { FrameSignal.Empty }
+        assertTrue(frames(3) { unsure("b") }.isEmpty())
+        decider.interruptReading()
+        now += 10_000
+        assertNull(frame(FrameSignal.Empty))
+        assertNull(frame(sure("b")))
+        assertTrue(frame(sure("b")) is ScanEvent.Add)
+    }
+
+    @Test
     fun aForgottenCardIsDecidedAgainWhileStillInView() {
         frame(unsure("a"))
         assertTrue(frame(sure("a")) is ScanEvent.Add)

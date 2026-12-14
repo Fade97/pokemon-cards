@@ -199,6 +199,21 @@ describe("POST /v1/prices", () => {
     expect("weekAgo" in body.prices["sv03.5-025"].cardmarket).toBe(false);
   });
 
+  it("serves the same fixed week for a single card and a batch, regardless of requested dates", async () => {
+    const week = { start: "2026-11-10", cardmarket: { normal: [100, 105, null, 110, 108, 115, 120] } };
+    const card = { ...cardmarketOnly("base1-4", 273699, 1.2), week };
+    await putJson("current/base1.json", {
+      version: 1,
+      generatedAt: "2026-11-16T05:30:00Z",
+      cards: { "base1-4": card },
+    });
+    const single = await call("/v1/prices/base1-4?start=2025-01-01&days=365");
+    expect(await single.json()).toEqual(card);
+    const body = (await (await postIds(["base1-4", "sv03.5-025"])).json()) as any;
+    expect(body.prices["base1-4"]).toEqual(card);
+    expect(body.prices["sv03.5-025"]).not.toHaveProperty("week");
+  });
+
   it("accepts 100 ids and rejects 101", async () => {
     const ids = Array.from({ length: 101 }, (_, i) => `sv03.5-${String(i).padStart(3, "0")}`);
     expect((await postIds(ids.slice(0, 100))).status).toBe(200);

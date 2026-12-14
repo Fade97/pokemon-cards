@@ -113,10 +113,15 @@ class LiveScanDecider<T>(private val config: DeciderConfig = DeciderConfig()) {
      */
     fun isHandled(key: String): Boolean = handled?.let { it.inView && key == it.key } == true
 
-    fun reset() {
+    /** Drop incomplete evidence across a sheet, keeping a card still in frame protected from a second add. */
+    fun interruptReading() {
         track = null
-        handled = null
         resetSwitch()
+    }
+
+    fun reset() {
+        interruptReading()
+        handled = null
     }
 
     /**

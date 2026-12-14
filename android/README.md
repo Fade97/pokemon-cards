@@ -25,6 +25,18 @@ Run everything from this folder (`android/`):
 CI (`.github/workflows/android.yml`) runs all four on every push and pull request that touches `android/`; the
 release build checks the R8 keep rules.
 
+## Separate Sunprint test installation
+
+Build the **Foilark Dev** APK with `./gradlew :app:assembleDevelop`. Install it with
+`adb install -r app/build/outputs/apk/develop/app-develop.apk`. Its package
+`de.fabianduerkop.foilark.develop` keeps its own database, packs, preferences and scanner permissions.
+It uses the debug signing key, the coral adaptive icon and the standard API. It ships without the
+local Pro test credential. Run the shared test suite with `./gradlew :app:testDebugUnitTest`.
+
+For a quick test, choose **Settings → Developer tools → Add sample data**. To try your own
+collection, export JSON from the other installation and go to **Settings → Backup → Import**.
+Check the merge preview before confirming. Photos and language packs are separate from this backup.
+
 ## Run on a device or emulator
 
 ```sh
@@ -95,7 +107,7 @@ pack download, the Scan tab (`adb logcat -s ScanViewModel` shows `engine ready: 
 collection, prices on the card screen, Settings → About. The emulator camera shows no card; to get cards
 into the collection there, push a small JSON backup (format below) to `/sdcard/Download`, run
 `adb shell content call --uri content://media --method scan_volume --arg external_primary` so the file picker
-lists it, and use Settings → Import.
+lists it, and use Settings → Backup → Import.
 
 ### Tester feedback
 
@@ -104,6 +116,17 @@ with the app version, phone and Android version filled in (`ui/settings/TesterFe
 the label `tester feedback`. The query parameters are the form's field ids, so rename them only together.
 
 ## Live scan (Scan tab)
+
+Scan opens a full-screen viewfinder for a stack of cards (#271). Tap the binder name above the
+frame to change where the next copies go. Tap the picture to refocus or use Pause below it.
+The count opens the session. **Review** opens the whole pending queue, including older sessions.
+The last result stays below the count with **Undo** and, for added copies, **Change**.
+
+The session shows its added and queued counts, price coverage, oldest quote, goals and receipt.
+The latest 50 decisions appear newest first. Tap a queued item to review that specific scan.
+The pending count on Collection opens the full queue even without camera access. Older copies stay in the totals.
+Opening a sheet suspends analysis and drops incomplete recognition evidence. A card already
+confirmed in the frame stays protected against a second add. Closing a sheet preserves a manual pause.
 
 The Scan tab scans without a shutter (issue #8). Every camera frame (CameraX, latest frame only) goes through the
 pipeline below; `LiveScanDecider` turns the frames into one decision per physical card:
@@ -155,7 +178,7 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
 
 ## Recognition lab (debug builds)
 
-Debug builds have a **Lab** button on the Scan screen. The lab is a test bench for the recognition models from
+Debug builds expose **Lab** under **Settings → Developer tools**. The lab is a test bench for the recognition models from
 [`ml/`](../ml/) (issues #7, #8) that shows every intermediate result. It runs the pipeline of `ml/pipeline.py` on
 the phone (on the CPU, like the parity tests):
 
@@ -254,7 +277,7 @@ Not measured on a phone yet (#78, #83).
 Opt-in uploads that train and test the recognition and are never published (ADR 0016); the API contract is in
 issue #14 and `backend/README.md` (PR #41).
 
-- **Settings → Improve recognition → Contribute my scans** is off by default. Turning it on opens the consent screen
+- **Settings → Privacy → Contribute my scans** is off by default. Turning it on opens the consent screen
   (training only, version `train-1`, sent with every upload). "I agree" stays disabled until the user confirms they
   are 16 or older or a parent agreed. It also says that models trained before a withdrawal keep what they learned.
   Turning it off deletes scans that haven't been sent.
@@ -276,21 +299,39 @@ issue #14 and `backend/README.md` (PR #41).
 
 ## Collections, images and prices
 
+[Sunprint](../docs/adr/0014-ui-direction-pearl.md#amendment--sunprint-for-android-2026-12-14-264)
+opens on **Collection**. Below the total, **Collections** shows custom binders followed by the sets
+you own cards from. Tap **+** to create a binder. Each binder shows the value of its copies in the preferred
+market. Open a row to see its contents. An empty binder shows zero. If only some copies have prices, the
+row shows how many are included. A copy contributes to every binder it belongs to and counts once toward
+the overall value. Tap the total for price coverage, history and recaps. **Owned** switches between
+prints and individual copies. **Saved** is the wishlist. Choose a print to see its price and swipe
+across its art to browse in list order. Back returns to the list. The header theme switch shares
+its preference with **Settings → Appearance**. Closing Scan returns to the screen that opened it.
+
 - **Collections** (`ui/collections/`, `data/collections/`): All Cards, one automatic set collection per owned set
   (completion counts distinct collector numbers, so EN/DE prints of one number count once; JP sets are separate
   sets), and custom collections. Card metadata comes through the `CatalogSource` seam (`data/catalog/`), which reads
-  the card rows in Room; the installed language packs fill them (see above). Debug builds have **Add sample data** on the empty
-  Collections screen (source set `src/debug/`), so the screens can be tried without scanning.
+  the card rows in Room. The installed language packs fill them. Debug builds offer **Add sample data**
+  in Settings so the screens can be tried without scanning.
 - **Card images** (`data/images/`, `ui/components/CardImage.kt`): `{imageUrl}/low.webp` in grids and
   `{imageUrl}/high.webp` on the card screen, from the TCGdex CDN. Coil keeps them in a 250 MB disk cache
   (`cacheDir/card_images`) regardless of cache headers. No art is in the APK. The user's own photo of a copy
   (`filesDir/scans/<copy uuid>.jpg`, set in the copy sheet) replaces the CDN image when the card has none or when
-  **Settings → Prefer my own photos** is on.
+  **Settings → Appearance → Prefer my own photos** is on.
 - **Prices** (`data/prices/`): the backend's `POST /v1/prices` (≤ 100 ids per call; a `429` is waited out as its
   `Retry-After` says), cached in `cached_prices` per card, market and printing and refreshed when older than
   12 hours. `PriceSelection` values a copy through `PriceVariant.candidates`; TCGplayer (TCGCSV's English category) prices
   English copies only, other languages get Cardmarket. The main market follows the region
-  (Cardmarket EUR, TCGplayer USD in the US, Canada and US territories) and can be switched in Settings. The API base
+  (Cardmarket EUR, TCGplayer USD in the US, Canada and US territories) and can be switched in Settings. Tap
+  the market on a card to compare its available quotes. This selection lasts only for the open detail.
+  Free users can inspect seven calendar days of the displayed card price (#270). Room v12 stores the
+  optional `week` series on each cached price row. Existing rows get it at the next price refresh. The
+  chart needs at least two actual observations from the last seven UTC dates. A missing day stays
+  unselectable. Weekly percentage badges compare the current quote with the matching `weekAgo` price.
+  If that quote is missing, a card chart can still show the change between its first and last observations.
+  Collection and set badges compare totals for the same copies at both dates, weighted by quantity.
+  They require coverage of at least half the currently priced value. The API base
   URL is the `API_BASE_URL` BuildConfig field, by default the deployed backend at `https://cards-api.fdu.gg`.
   Build against another backend with `./gradlew :app:assembleDebug -Pcardindex.apiBaseUrl=https://…`
   (`cardindex.priceApiBaseUrl` still works).
@@ -301,24 +342,25 @@ issue #14 and `backend/README.md` (PR #41).
   again on every Pro request (ADR 0007). Sign-in and billing (#16) don't exist yet, so release builds are never Pro.
   Debug builds have **Settings → Pro (debug build) → Pro features**, and send the tester token from the Gradle property
   `cardindex.proTestToken` (put it in `~/.gradle/gradle.properties`, never in the repo; the backend needs its SHA-256
-  in `PRO_TEST_TOKENS`, see `backend/README.md`, "Price history"). Without the token the charts say the price service
-  did not accept the device. The token is compiled into the debug APK, so a debug APK that leaves your machine
+  in `PRO_TEST_TOKENS`, see `backend/README.md`, "Price history"). Without the token, longer ranges and portfolio history can show a
+  refusal. The card opens on 7D for everyone and uses the public price response for that range. The token is compiled into the debug APK, so a debug APK that leaves your machine
   is a Pro credential: remove its digest from `PRO_TEST_TOKENS` then.
 - **History cache** (`data/prices/PriceHistory*.kt`, Room `price_history` + `price_history_fetches`, DB v2): one row
   per card, market, printing and month, with the month's days and amounts packed as text. Fetched from
-  `GET /v1/history/<month>?sets=…` (20 sets per call), only for cards the user owns or opens. A past month is fetched
+  `GET /v1/history/<month>?sets=…` (20 sets per call), for owned, saved or opened cards. A past month is fetched
   once on or after the 8th of the next month (the backend rebuilds it until the 3rd), the current month again after 12 hours.
   Months older than 13 are dropped.
 - **Charts** (`ui/collections/PriceHistoryViews.kt`): the card screen shows the daily price of the printing its price
   box shows (same `PriceVariant.candidates` rule); the collections screen shows the portfolio under the value header:
   today's copies valued with each day's prices, a copy's last price carried over gaps, copies without a price in the
-  main market left out (as in the total). Ranges 30 days, 90 days, 1 year.
+  main market left out (as in the total). Choose 7, 30, 90, 180 or 365 days. Touch the line to read the
+  nearest recorded day, including the last point. Tap the selected date to return to the current quote.
 
 ## Pro: price alerts (issue #76)
 
 - **Rules** (`data/alerts/PriceAlerts.kt`, Room `price_alerts`, DB v3): one per card, market and printing, "rises to X
-  or more" or "falls to X or less" in the market's currency (EUR Cardmarket trend, USD TCGplayer market). Set and
-  deleted on the card screen under the price history; Settings → Price alerts lists all of them. Both only show with Pro.
+  or more" or "falls to X or less" in the market's currency (EUR Cardmarket trend, USD TCGplayer market).
+  Pro users can set and delete rules with the bell next to Add. Settings → Price alerts lists all of them.
 - **Check** (`PriceAlertChecker`, `PriceAlertWorker`): a daily periodic WorkManager job from 07:00 Europe/Berlin
   (after the 05:30 import), only when online and only with Pro. It forces a price refresh of every alerted card
   (`POST /v1/prices`, 100 cards per call) and evaluates each rule: an armed rule whose price is on its side of the

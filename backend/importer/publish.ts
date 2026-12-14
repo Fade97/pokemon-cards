@@ -19,6 +19,7 @@ import {
 } from "../src/price-data";
 import type { Db } from "./db";
 import { mapLimit } from "./jobs/context";
+import type { Week } from "./week";
 import type { WeekAgo } from "./week-ago";
 
 export interface Sink {
@@ -75,19 +76,27 @@ const UPLOAD_CONCURRENCY = 8;
 /**
  * Writes the current price files, the day's snapshot and meta.json last. With `weekAgo` (week-ago.ts), each market of
  * a card that had prices a week ago carries them for the free weekly direction (#186); without it the files are as
- * before.
+ * before. With `week` (week.ts), each card with a price on any of the last seven days carries them (#270).
  */
-export async function publish(db: Db, sinks: Sink[], now: Date, weekAgo?: WeekAgo | null): Promise<string> {
+export async function publish(
+  db: Db,
+  sinks: Sink[],
+  now: Date,
+  weekAgo?: WeekAgo | null,
+  week?: Week | null,
+): Promise<string> {
   const generatedAt = now.toISOString();
   const prices = await readAllPrices(db);
 
   const shards = new Map<string, Record<string, CardPrice>>();
   for (const price of prices) {
     if (weekAgo) {
-      const week = weekAgo.of(price.id);
-      if (price.cardmarket && week.cardmarket) price.cardmarket.weekAgo = week.cardmarket;
-      if (price.tcgplayer && week.tcgplayer) price.tcgplayer.weekAgo = week.tcgplayer;
+      const ago = weekAgo.of(price.id);
+      if (price.cardmarket && ago.cardmarket) price.cardmarket.weekAgo = ago.cardmarket;
+      if (price.tcgplayer && ago.tcgplayer) price.tcgplayer.weekAgo = ago.tcgplayer;
     }
+    const days = week?.of(price);
+    if (days) price.week = days;
     const shard = shardOf(price.id);
     if (!shards.has(shard)) shards.set(shard, {});
     shards.get(shard)![price.id] = price;

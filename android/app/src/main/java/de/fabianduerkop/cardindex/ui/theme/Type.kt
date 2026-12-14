@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.fabianduerkop.cardindex.R
 
-/** Pearl's heading weight: between semibold and bold, as in the study (`font-weight: 650`). */
-val HeadingWeight = FontWeight(650)
+/** Sunprint's heading weight: slightly heavier than bold. */
+val HeadingWeight = FontWeight(730)
 
 /** Schibsted Grotesk, one variable font file (wght 400–900); each weight is a variation of it. */
 @OptIn(ExperimentalTextApi::class)
@@ -36,19 +36,19 @@ const val TabularFigures = "tnum"
 private val base = TextStyle(fontFamily = SchibstedGrotesk)
 
 /**
- * Pearl type scale (ADR 0014). All sizes are `sp`, so they follow the system font size. The study's 360 px phone and
+ * Sunprint type scale (ADR 0014). All sizes are `sp`, so they follow the system font size. The study's 360 px phone and
  * its 12 px captions are reference geometry: production text is never smaller than 12 sp, and body text is 15 sp.
  *
- * The display styles carry the numbers. displayLarge is the collector number on the scan and detail screens, the
+ * The display styles carry the numbers. displayLarge is the collector number on the scan and review screens, the
  * strongest type in the app (ADR 0010 keeps this from Index); displayMedium is a collection value or a number over
  * the camera. Headings use [HeadingWeight] with tight tracking; body and labels stay at normal tracking.
  */
-val PearlTypography = Typography(
+val SunprintTypography = Typography(
     displayLarge = base.copy(fontWeight = FontWeight.Bold, fontSize = 64.sp, lineHeight = 64.sp, letterSpacing = (-0.04).em),
-    displayMedium = base.copy(fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 42.sp, letterSpacing = (-0.035).em),
+    displayMedium = base.copy(fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.035).em),
     displaySmall = base.copy(fontWeight = HeadingWeight, fontSize = 34.sp, lineHeight = 36.sp, letterSpacing = (-0.04).em),
     headlineLarge = base.copy(fontWeight = HeadingWeight, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.035).em),
-    headlineMedium = base.copy(fontWeight = HeadingWeight, fontSize = 26.sp, lineHeight = 31.sp, letterSpacing = (-0.03).em),
+    headlineMedium = base.copy(fontWeight = HeadingWeight, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.03).em),
     headlineSmall = base.copy(fontWeight = HeadingWeight, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.02).em),
     titleLarge = base.copy(fontWeight = HeadingWeight, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.02).em),
     titleMedium = base.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.01).em),
@@ -61,5 +61,5 @@ val PearlTypography = Typography(
     labelSmall = base.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
 )
 
-/** The wordmark: lower-case "lumifoil" in the heading weight, tightly tracked, as in the study. */
+/** The wordmark: lower-case "foilark" in the heading weight, tightly tracked, as in the study. */
 val WordmarkStyle = base.copy(fontWeight = HeadingWeight, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.04).em)

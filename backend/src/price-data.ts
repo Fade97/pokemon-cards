@@ -2,7 +2,8 @@
 //
 //   current/meta.json         PriceMeta: when the files were written and the source dates
 //   current/<shard>.json      PriceShard: the prices of every card whose ID maps to that shard (one TCGdex set), with
-//                             each printing's price of a week ago for the free weekly direction (WeekAgoPrices)
+//                             each printing's price of a week ago for the free weekly direction (WeekAgoPrices) and
+//                             its last seven daily prices (WeekPrices)
 //   snapshots/YYYY/MM/DD.json.gz   the day's full mapping and prices, kept from day one for Pro history
 //   history/<shard>/YYYY-MM.json   PriceHistoryFile: one month of daily prices per set, derived from the snapshots
 //
@@ -93,10 +94,25 @@ export interface TcgplayerPrice {
   weekAgo?: WeekAgoPrices;
 }
 
+/**
+ * The free week (#270): the headline price per printing (Cardmarket trend, TCGplayer market) on each of the last seven
+ * days, keyed and in integer cents like the history files (CardHistory). Every series has exactly seven slots, the
+ * first for `start` (6 days before the day the file was written, UTC), the last for that day itself, taken from the
+ * current prices; null means no price or no snapshot that day. Series without any price are left out.
+ *
+ * Optional and additive: files from before #270 lack it, and older apps ignore it. Longer ranges stay Pro (ADR 0012).
+ */
+export interface WeekPrices extends CardHistory {
+  /** The day of the first slot, `YYYY-MM-DD`. */
+  start: string;
+}
+
 export interface CardPrice {
   id: string;
   cardmarket: CardmarketPrice | null;
   tcgplayer: TcgplayerPrice | null;
+  /** Missing when the card has no price on any of the seven days. */
+  week?: WeekPrices;
 }
 
 export interface PriceShard {

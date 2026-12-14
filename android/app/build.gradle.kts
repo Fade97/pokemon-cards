@@ -91,6 +91,15 @@ android {
             // OpenCV ships ~180 MB of native code for four ABIs; debug builds need only phones and the emulator.
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
+        create("develop") {
+            // Installable alongside both stable and debug. Do not copy debug's local Pro token.
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".develop"
+            versionNameSuffix = "-develop"
+            matchingFallbacks += "debug"
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -114,7 +123,14 @@ android {
 
     // MigrationTestHelper reads the exported schemas as assets. Robolectric unit tests only see the app's merged
     // assets (test source-set assets are ignored), so the schemas go into debug builds. Release builds stay clean.
-    sourceSets { getByName("debug").assets.directories.add("$projectDir/schemas") }
+    sourceSets {
+        getByName("debug").assets.directories.add("$projectDir/schemas")
+        getByName("develop") {
+            kotlin.directories.add("$projectDir/src/debug/java")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
+            assets.directories.add("$projectDir/schemas")
+        }
+    }
 }
 
 room { schemaDirectory("$projectDir/schemas") }

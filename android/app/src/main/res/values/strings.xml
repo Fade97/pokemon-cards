@@ -159,7 +159,6 @@
     <string name="collections_slot_owned_description">%1$s, owned</string>
     <string name="collections_slot_missing_description">%1$s, missing</string>
     <string name="collections_set_unknown">This set is not on this device.</string>
-    <string name="collections_print">%1$s, %2$s print</string>
     <string name="collections_your_copies">Your copies (%1$d)</string>
     <!-- The list holds copies of the card in more than one language (#250). -->
     <string name="collections_your_copies_all_languages">Your copies, all languages (%1$d)</string>
@@ -178,7 +177,6 @@
         <item quantity="one">%1$d copy in another language</item>
         <item quantity="other">%1$d copies in other languages</item>
     </plurals>
-    <string name="collections_add_copy">Add a copy</string>
     <!-- Wishlist (#134): wanted cards, not copies. -->
     <string name="wishlist_title">Wishlist</string>
     <!-- The wishlist row on an empty Collections screen (#250). -->
@@ -218,7 +216,6 @@
     <string name="collections_all_empty_scan">Scan a card</string>
     <string name="collections_card_unknown">This card is not on this device.</string>
 
-    <string name="price_title">Market price</string>
     <string name="price_no_browser">No app here opens web links.</string>
     <!-- Under a card's prices: they are for the printing, whatever the owned copy's state (#218). -->
     <string name="price_not_condition">Not adjusted for condition or grade.</string>
@@ -247,12 +244,12 @@
     <string name="price_retry">Try again</string>
     <string name="collections_quote_not_in_total">Not in the %1$s total</string>
     <!-- Pro price history (#17) -->
-    <string name="history_title">Price history</string>
     <string name="history_range_month">30 days</string>
     <string name="history_range_quarter">90 days</string>
     <string name="history_range_year">1 year</string>
     <!-- %1$s: "+1,20 € (+12 %)", %2$s: the first date of the range -->
     <string name="history_change">%1$s since %2$s</string>
+    <string name="history_clear_selection">%1$s. Clear selected day</string>
     <!-- Screen-reader text for a price chart -->
     <string name="history_chart_description">Price chart from %1$s to %2$s: %3$s to %4$s, lowest %5$s, highest %6$s</string>
     <string name="history_loading">Loading price history…</string>
@@ -264,9 +261,6 @@
     <!-- Pro weekly price change on set rows and copy lists (#173). %1$s: "+1,20 € (+12 %)" -->
     <string name="weekly_change">7-day price trend %1$s</string>
     <string name="weekly_change_flat">7-day price trend: no change</string>
-    <!-- Short form for a narrow price column, e.g. "+12 % · 7 days" -->
-    <string name="weekly_change_short">%1$s · 7 days</string>
-    <string name="weekly_change_short_flat">No change · 7 days</string>
     <!-- Which copies the change covers, when some have no week of price history -->
     <plurals name="weekly_change_covered">
         <item quantity="one">%1$d of %2$d priced copy</item>
@@ -280,12 +274,6 @@
         <item quantity="one">for %1$d of %2$d priced copy</item>
         <item quantity="other">for %1$d of %2$d priced copies</item>
     </plurals>
-    <!-- Free weekly direction (#186): only which way, no amount. "No change" uses weekly_change_flat. -->
-    <string name="weekly_direction_up">7-day price trend is up</string>
-    <string name="weekly_direction_down">7-day price trend is down</string>
-    <string name="weekly_direction_up_description">7-day price trend is up</string>
-    <string name="weekly_direction_down_description">7-day price trend is down</string>
-
     <string name="collection_new_title">New collection</string>
     <string name="collection_edit_title">Edit collection</string>
     <string name="collection_new_hint">For binders, trade piles or anything you want to keep together.</string>
@@ -551,7 +539,7 @@
     <string name="contribute_state_withdrawing">being withdrawn</string>
 
     <!-- Live scan (Scan tab) -->
-    <string name="scan_camera_rationale_live">Scanning needs the camera. Pictures stay on this device.</string>
+    <string name="scan_camera_rationale_live">Scanning uses your camera. Recognition runs on this device. Cropped images are shared only if you enable scan contributions.</string>
     <string name="scan_engine_failed">Card recognition can\'t start: %1$s</string>
     <string name="scan_open_lab">Lab</string>
     <string name="scan_loading">Loading card recognition…</string>
@@ -599,6 +587,24 @@
     <string name="scan_tray_ready">Cards you add show up here, with Undo.</string>
     <string name="scan_tray_nothing_left">Nothing left to undo from this session. Keep scanning.</string>
     <string name="scan_undo_queued_description">Undo saving %1$s for review</string>
+    <string name="scan_session_sheet_title">This session</string>
+    <string name="scan_session_sheet_empty">Your scans will appear here, newest first.</string>
+    <string name="scan_session_sheet_limit">Showing the latest %1$d scans. Earlier scans still count toward the session totals.</string>
+    <plurals name="scan_dock_added">
+        <item quantity="one">added</item>
+        <item quantity="other">added</item>
+    </plurals>
+    <string name="scan_dock_open_session">Open session</string>
+    <string name="scan_dock_nothing_yet">This session</string>
+    <string name="scan_dock_no_price">No %1$s prices yet</string>
+    <string name="scan_dock_card_no_price">No price yet</string>
+    <string name="scan_dock_queued_open">Open Review</string>
+    <string name="scan_dock_variant_defaults">%1$s (defaults)</string>
+    <string name="scan_dock_first_run">Matches are added automatically. Unsure cards go to Review.</string>
+    <string name="scan_options">Scanner options</string>
+    <string name="scan_ready">Ready for the next card</string>
+    <string name="scan_batch">Scan your stack</string>
+    <string name="scan_automatic">Hold one card in the frame at a time. Matches go straight into your collection. Check uncertain cards later in Review.</string>
     <string name="scan_title">Scan cards</string>
     <string name="scan_live">Live · on device</string>
     <!-- Status chip while the camera reports an error (#250). -->
@@ -618,7 +624,7 @@
     <string name="scan_price_tcgplayer">%1$s · TCGplayer market</string>
     <string name="scan_hint_queued">Not sure, saved for review. Take the next card.</string>
     <string name="scan_paused_notice">Scanning is paused. Cards in the frame are not added.</string>
-    <string name="scan_camera_denied">Camera access is off, so cards can\'t be scanned. Pictures would stay on this device.</string>
+    <string name="scan_camera_denied">Camera access is off, so cards can\'t be scanned. Recognition runs on this device. Cropped images are shared only if you enable scan contributions.</string>
     <string name="scan_camera_ask_again">Ask again</string>
     <string name="scan_camera_settings">Open app settings</string>
     <string name="scan_camera_none">This device has no back camera to scan with.</string>
@@ -855,7 +861,7 @@
     <string name="review_done_summary">%1$s, %2$s.</string>
     <string name="review_skipped_wait">Skipped cards wait in Review, so you can sort them out later.</string>
     <string name="review_again">Go through skipped cards</string>
-    <string name="review_back_to_scanning">Back to scanning</string>
+    <string name="review_back_to_scanning">Close review</string>
     <string name="review_finish_normal">Normal</string>
     <string name="review_finish_holo">Holo</string>
     <string name="review_finish_reverse_holo">Reverse holo</string>
@@ -947,4 +953,35 @@
     <string name="alerts_notifications_off">Notifications are off for this app, so price alerts can\'t show. Turn them on in the system settings.</string>
     <string name="alerts_settings_hint">Checked on this phone once a day after the morning price update, when it is online.</string>
     <string name="alerts_settings_none">No price alerts. Add one from a card\'s screen.</string>
+    <string name="library_title">Collection</string>
+    <string name="library_no_collections">Use + to create a binder. Sets appear when you add a card.</string>
+    <string name="library_value">Collection value</string>
+    <string name="library_partial">Value of priced copies</string>
+    <string name="library_owned">Owned</string>
+    <string name="library_saved">Saved</string>
+    <string name="library_manage">Sets and binders</string>
+    <string name="library_name">Name</string>
+    <string name="library_light">Light mode</string>
+    <string name="library_dark">Dark mode</string>
+    <string name="library_empty">Your first card</string>
+    <string name="library_empty_hint">Scan a card or look it up by name or number to start your collection.</string>
+    <string name="library_price_source">Price source</string>
+    <string name="library_price_note">This comparison only changes the price shown here. Set your collection market in Settings.</string>
+    <string name="library_cardmarket">Cardmarket trend</string>
+    <string name="library_all_languages">All languages</string>
+    <string name="library_add">Add to collection</string>
+    <string name="library_another">Add another copy</string>
+    <string name="library_previous">Previous card</string>
+    <string name="library_next">Next card</string>
+    <string name="library_pro_alert">Price alerts are available with Foilark Pro.</string>
+    <string name="library_six_months">6 months</string>
+    <string name="library_enlarge">Enlarge card</string>
+    <string name="library_week">7D</string>
+    <string name="library_month">1M</string>
+    <string name="library_quarter">3M</string>
+    <string name="library_half_year">6M</string>
+    <string name="library_year">1Y</string>
+    <string name="library_no_price">No prices yet</string>
+    <string name="library_more">Price details and offers</string>
+    <string name="library_seven_days">7 days</string>
 </resources>

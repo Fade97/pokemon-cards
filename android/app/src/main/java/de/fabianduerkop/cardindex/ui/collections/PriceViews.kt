@@ -3,33 +3,70 @@ package de.fabianduerkop.cardindex.ui.collections
 
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.db.CachedPriceEntity
+import de.fabianduerkop.cardindex.data.prices.HistoryRange
 import de.fabianduerkop.cardindex.data.prices.MarketLinks
 import de.fabianduerkop.cardindex.data.prices.PriceFreshness
+import de.fabianduerkop.cardindex.data.prices.PricePoint
 import de.fabianduerkop.cardindex.data.prices.PriceQuote
 import de.fabianduerkop.cardindex.data.prices.PriceSelection
 import de.fabianduerkop.cardindex.data.prices.RefreshResult
+import de.fabianduerkop.cardindex.data.prices.WeeklyPriceChange
 import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
+import de.fabianduerkop.cardindex.data.prices.currency
+import de.fabianduerkop.cardindex.data.prices.forLanguage
+import de.fabianduerkop.cardindex.data.prices.weekPoints
 import de.fabianduerkop.cardindex.model.Edition
 import de.fabianduerkop.cardindex.model.Finish
 import de.fabianduerkop.cardindex.model.Money
@@ -41,9 +78,13 @@ import de.fabianduerkop.cardindex.ui.components.NoticeTone
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.TextActionInset
+import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
+import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 @StringRes
 internal fun PriceSource.label(): Int =
@@ -98,7 +139,7 @@ private fun Instant.toLocalDate() = atZone(ZoneId.systemDefault()).toLocalDate()
  * price in another currency says that it is not in the list's total: TCGplayer has no price for a German copy, so a
  * dollar total leaves out its euro price instead of converting it. [stacked] lays it out start-aligned for a row that
  * puts it under the details. [change] adds the weekly change of that price under it: amounts with Pro (#173), the
- * direction only without (#186).
+ * weekly percentage without (#186).
  */
 @Composable
 internal fun QuoteColumn(
@@ -173,15 +214,51 @@ internal fun noPrice(prices: List<CachedPriceEntity>, load: PriceLoad): NoPrice 
     else -> NoPrice.NONE
 }
 
+/** Free history is confined to the exact quote on screen. Never consult a previously unlocked Pro series. */
+internal fun cardWeek(prices: List<CachedPriceEntity>, quote: PriceQuote, today: LocalDate): List<PricePoint> =
+    prices.firstOrNull { it.source == quote.source && it.variant == quote.variant && it.currency == quote.currency }
+        ?.weekPoints(today).orEmpty()
+
+/** Free and Pro use the same seven days. Only when no current quote exists can history choose the printing. */
+internal fun publicWeek(
+    prices: List<CachedPriceEntity>,
+    quote: PriceQuote?,
+    primary: PriceSource,
+    finish: Finish,
+    edition: Edition,
+    today: LocalDate,
+    load: PriceLoad,
+): HistoryUiState {
+    val market = quote?.source ?: primary
+    val points = if (quote != null) {
+        cardWeek(prices, quote, today)
+    } else {
+        PriceVariant.candidates(market, finish, edition).firstNotNullOfOrNull { variant ->
+            prices.firstOrNull { it.source == market && it.currency == market.currency && it.variant == variant }
+                ?.weekPoints(today)?.takeIf { it.isNotEmpty() }
+        }.orEmpty()
+    }
+    val status = when (load) {
+        PriceLoad.LOADING -> HistoryStatus.LOADING
+        PriceLoad.FAILED -> HistoryStatus.FAILED
+        PriceLoad.DONE -> HistoryStatus.READY
+    }
+    return HistoryUiState(HistoryRange.WEEK, points, market.currency, status, market)
+}
+
 /**
- * The price block of the card detail screen (Pearl study "Card details"): the main market's price big, the other
- * market's on a data row below it (DESIGN.md), each labelled with what it is. Then the printing it prices, each
- * market's own price date, a note when the two are in different currencies (never converted) or a market's price is
- * old (judged on that market's date, #133), and links to the offers. Cardmarket's link filters the offers by the
- * card's language because the free price mixes languages. Without any price it says why: still loading, the refresh
- * failed (with [onRetry]), or no market prices it. It never shows a zero.
+ * The Sunprint price panel of the card detail screen (design/mockups/sunprint): the market as a concise source button
+ * on the left with what its price covers on the right, the big price with its change pill, and with Pro the soft area
+ * plot of [history] right under it with the 7D–1Y range control below. The source button opens a sheet with both
+ * markets' prices and what each covers; picking one calls [onMarket], which changes this card's price and chart only.
+ * Everything explanatory waits below the plot in "Price details and offers": the other market's price, each market's
+ * price date, the notes (condition, currencies never converted, an old price) and the offer links. An old main price
+ * is called out right under the big price (judged on that market's date, #133).
+ *
+ * Free users can inspect seven calendar days of the shown price (#270). Pro adds the range selector.
+ * The chart is drawn only when [history] is of the big price's market and currency. Without any price the panel says
+ * why: still loading, the refresh failed (with [onRetry]), or no market prices it. It never shows a zero.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PriceBox(
     prices: List<CachedPriceEntity>,
@@ -189,122 +266,397 @@ internal fun PriceBox(
     finish: Finish,
     edition: Edition,
     cardLanguage: String,
+    onMarket: (PriceSource) -> Unit,
     modifier: Modifier = Modifier,
     load: PriceLoad = PriceLoad.DONE,
     onRetry: () -> Unit = {},
     now: Instant = Instant.now(),
+    history: HistoryUiState? = null,
+    onRange: (HistoryRange) -> Unit = {},
 ) {
     val (main, secondary) = PriceSelection.pair(prices, primary, finish, edition, cardLanguage)
-    val uriHandler = LocalUriHandler.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val first = main ?: secondary
+    val today = now.atZone(ZoneOffset.UTC).toLocalDate()
+    if (first == null) {
+        Column(modifier.fillMaxWidth()) {
+            NoPriceNotice(noPrice(prices, load), onRetry)
+            val market = history?.source ?: primary.forLanguage(cardLanguage)
+            val chart = history ?: publicWeek(prices, null, market, finish, edition, today, load)
+                .takeIf { it.points.size >= 2 }
+            if (chart != null) {
+                Text(
+                    stringResource(market.label()) + " · " + chart.currency,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(vertical = Spacing.sm),
+                )
+                PriceHistoryBlock(chart, if (history != null) onRange else null)
+            }
+            OfferLinks(prices, primary, cardLanguage, Modifier.padding(top = Spacing.xs))
+        }
+        return
+    }
     Column(modifier.fillMaxWidth()) {
-        val first = main ?: secondary
-        if (first == null) {
-            when (noPrice(prices, load)) {
-                NoPrice.LOADING -> Text(
-                    stringResource(R.string.price_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = muted,
+        val second = secondary.takeIf { main != null }
+        var choosing by rememberSaveable { mutableStateOf(false) }
+        // Only a chart of the big price's market and currency goes under it.
+        val chart = history?.takeIf { (it.source == null || it.source == first.source) && it.currency == first.currency }
+        val points = remember(history, prices, first, today) {
+            val series = if (history == null) cardWeek(prices, first, today) else chart?.points
+            series?.takeIf { it.size >= 2 }
+        }
+        // Seven plotted dates span only six intervals. Use the same week-ago quote as the lists when available.
+        val weekly = if (history == null || history.range == HistoryRange.WEEK) {
+            WeeklyPriceChange.publicQuote(prices, first, today)
+        } else null
+        var scrub by remember(points, chart?.range, first.source) { mutableStateOf<Int?>(null) }
+        val picked = scrub?.let { points?.getOrNull(it) }
+
+        SourceRow(first, onOpen = { choosing = true })
+        Row(
+            Modifier.fillMaxWidth().padding(top = Spacing.xxs).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Text(
+                Money.format(picked?.amountMinor ?: first.amountMinor, first.currency),
+                style = MaterialTheme.typography.displayMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (picked != null) {
+                val date = formatDate(picked.date)
+                TextAction(
+                    "$date ×",
+                    onClick = { scrub = null },
+                    contentDescription = stringResource(R.string.history_clear_selection, date),
                 )
-                NoPrice.FAILED -> StatusNotice(
-                    stringResource(R.string.price_failed),
-                    tone = NoticeTone.ERROR,
-                    actionLabel = stringResource(R.string.price_retry),
-                    onAction = onRetry,
-                )
-                NoPrice.NONE -> {
-                    Text(stringResource(R.string.price_none), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(R.string.price_none_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                        modifier = Modifier.padding(top = Spacing.xs),
-                    )
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    when {
+                        weekly != null -> {
+                            TrendBadge(weeklyChangeShortText(weekly), weekly.direction, weeklyChangeDescription(weekly))
+                            if (history != null) HistoryAmount(weekly.startMinor, weekly.endMinor, first.currency)
+                        }
+                        points != null -> {
+                            RangeBadge(points, first.currency)
+                            if (history != null) HistoryAmount(points.first().amountMinor, points.last().amountMinor, first.currency)
+                        }
+                    }
                 }
             }
-        } else {
-            val second = secondary.takeIf { main != null }
-            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-                // The printing it prices goes with the label, not in a note under the other market's row (#218).
-                JoinedText(
-                    quoteLabel(first),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
+        }
+        val firstDate = PriceFreshness.of(first, now)
+        if (firstDate.stale) {
+            StatusNotice(
+                stringResource(R.string.price_stale, stringResource(first.source.marketName()), formatDate(firstDate.date.toLocalDate())),
+                tone = NoticeTone.WARNING,
+                announce = false,
+                modifier = Modifier.padding(top = Spacing.sm),
+            )
+        }
+        if (points != null) {
+            HistoryPlot(points, first.currency, scrub, { scrub = it }, Modifier.padding(top = Spacing.sm))
+            if (chart?.status == HistoryStatus.FAILED || (history == null && load == PriceLoad.FAILED)) {
                 Text(
-                    Money.format(first.amountMinor, first.currency),
-                    style = MaterialTheme.typography.displayMedium,
-                    modifier = Modifier.padding(top = Spacing.xxs),
+                    stringResource(R.string.history_offline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.xs),
                 )
             }
-            HorizontalDivider(Modifier.padding(top = Spacing.md), color = MaterialTheme.colorScheme.outlineVariant)
-            second?.let { DataRow(quoteLabel(it), Money.format(it.amountMinor, it.currency)) }
-            // One date per market shown (#133): with two on different days, each names its market; on the same day, one.
-            val dates = listOfNotNull(first, second).map { PriceFreshness.of(it, now) }
-            val datesText = if (dates.map { it.date.toLocalDate() }.distinct().size == 1) {
-                stringResource(R.string.price_as_of, formatDate(dates.first().date.toLocalDate()))
-            } else {
-                // One line per market, the date unbreakable: no "·" stranded at a line end, no date split (#221).
-                dates.map {
-                    val date = formatDate(it.date.toLocalDate()).replace(' ', '\u00A0')
-                    stringResource(R.string.price_market_as_of, stringResource(it.source.marketName()), date)
-                }.joinToString("\n")
+        } else if (history != null) {
+            PlotPlaceholder(stringResource((chart?.status ?: HistoryStatus.LOADING).note()))
+        }
+        if (history != null) {
+            RangeSelector(history.range, { scrub = null; onRange(it) }, Modifier.padding(top = Spacing.xs))
+        }
+        PriceDetails(first, second, prices, cardLanguage, now)
+        if (choosing) {
+            SourceSheet(first, second, now, onPick = onMarket, onDismiss = { choosing = false })
+        }
+    }
+}
+
+/** What the panel says without a price (#133). */
+@Composable
+private fun NoPriceNotice(state: NoPrice, onRetry: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    when (state) {
+        NoPrice.LOADING -> Text(stringResource(R.string.price_loading), style = MaterialTheme.typography.bodyMedium, color = muted)
+        NoPrice.FAILED -> StatusNotice(
+            stringResource(R.string.price_failed),
+            tone = NoticeTone.ERROR,
+            actionLabel = stringResource(R.string.price_retry),
+            onAction = onRetry,
+        )
+        NoPrice.NONE -> {
+            Text(stringResource(R.string.price_none), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.price_none_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+        }
+    }
+}
+
+/** "Cardmarket trend" or "TCGplayer market": the source button's concise label. */
+@StringRes
+private fun PriceSource.sourceButtonLabel(): Int =
+    if (this == PriceSource.CARDMARKET) R.string.library_cardmarket else R.string.price_label_tcgplayer
+
+/**
+ * What a price covers, for the right of the source row: "All languages" for Cardmarket's trend (plus its printing when
+ * it is not the plain trend, #218), the printing for TCGplayer. The full label with "All printings" (#221) is in the
+ * button's spoken label and the sheet.
+ */
+@Composable
+private fun basisParts(quote: PriceQuote): List<String> = buildList {
+    if (quote.source == PriceSource.CARDMARKET) {
+        add(stringResource(R.string.library_all_languages))
+        if (quote.variant != PriceVariant.NORMAL) add(stringResource(quote.variant.label()))
+    } else {
+        add(stringResource(quote.variant.label()))
+    }
+}
+
+/** The mockup's quote row: the source button with its chevron on the left, the basis on the right. */
+@Composable
+private fun SourceRow(quote: PriceQuote, onOpen: () -> Unit) {
+    val spoken = quoteLabel(quote).joinToString(", ")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .focusRing(MaterialTheme.shapes.small)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.library_price_source), onClick = onOpen)
+                .heightIn(min = Spacing.touchTarget)
+                .semantics { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Text(
+                stringResource(quote.source.sourceButtonLabel()),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.weight(1f).widthIn(min = Spacing.sm))
+        // Part of the button's spoken label already.
+        JoinedText(
+            basisParts(quote),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
+
+/**
+ * One date per market shown (#133): with two on different days, each names its market on its own line, the date
+ * unbreakable (#221); on the same day, one.
+ */
+@Composable
+private fun pricesDateText(quotes: List<PriceQuote>, now: Instant): String {
+    val dates = quotes.map { PriceFreshness.of(it, now) }
+    return if (dates.map { it.date.toLocalDate() }.distinct().size == 1) {
+        stringResource(R.string.price_as_of, formatDate(dates.first().date.toLocalDate()))
+    } else {
+        dates.map {
+            val date = formatDate(it.date.toLocalDate()).replace(' ', ' ')
+            stringResource(R.string.price_market_as_of, stringResource(it.source.marketName()), date)
+        }.joinToString("\n")
+    }
+}
+
+/**
+ * "Price details and offers", below the plot and closed at first: the other market's price, the price dates, the notes
+ * and the offer links. The heading shows the other market's price, so it is worth opening without reading notes.
+ */
+@Composable
+private fun PriceDetails(
+    first: PriceQuote,
+    second: PriceQuote?,
+    prices: List<CachedPriceEntity>,
+    cardLanguage: String,
+    now: Instant,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    HorizontalDivider(Modifier.padding(top = Spacing.md), color = MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button) { open = !open }
+            .heightIn(min = Spacing.touchTarget)
+            .semantics {
+                if (open) collapse { open = false; true } else expand { open = true; true }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Text(
+            stringResource(R.string.library_more),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+        )
+        if (!open && second != null) {
+            Text(
+                stringResource(second.source.marketName()) + " " + Money.format(second.amountMinor, second.currency),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+            )
+        }
+        Icon(
+            painterResource(R.drawable.ic_expand_more),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp).rotate(if (open) 180f else 0f),
+        )
+    }
+    if (!open) return
+    Column(Modifier.fillMaxWidth().padding(bottom = Spacing.sm)) {
+        second?.let { DataRow(quoteLabel(it), Money.format(it.amountMinor, it.currency)) }
+        val quotes = listOfNotNull(first, second)
+        val notes = buildList {
+            add(pricesDateText(quotes, now))
+            add(stringResource(R.string.price_not_condition))
+            if (second != null && second.currency != first.currency) add(stringResource(R.string.price_currencies))
+            // The main price's age is called out under it; the other market's here.
+            second?.let { PriceFreshness.of(it, now) }?.takeIf { it.stale }?.let {
+                add(stringResource(R.string.price_stale, stringResource(it.source.marketName()), formatDate(it.date.toLocalDate())))
+            }
+        }
+        notes.forEach {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = Spacing.sm))
+        }
+        OfferLinks(prices, first.source, cardLanguage, Modifier.padding(top = Spacing.xs))
+    }
+}
+
+/**
+ * Links to the markets' offers, the leading market's first (#218). Cardmarket's filters the offers by the card's
+ * language because the free price mixes languages. With no app for web links, openUri throws instead of opening
+ * nothing; it says so instead of crashing (#218).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OfferLinks(prices: List<CachedPriceEntity>, leading: PriceSource, cardLanguage: String, modifier: Modifier = Modifier) {
+    val cardmarketId = prices.firstNotNullOfOrNull { it.productId.takeIf { _ -> it.source == PriceSource.CARDMARKET } }
+    val tcgplayerId = prices.firstNotNullOfOrNull { it.productId.takeIf { _ -> it.source == PriceSource.TCGPLAYER } }
+    if (cardmarketId == null && tcgplayerId == null) return
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val noBrowser = stringResource(R.string.price_no_browser)
+    val open: (String) -> Unit = { url ->
+        if (runCatching { uriHandler.openUri(url) }.isFailure) Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
+    }
+    val cardmarketLink: @Composable () -> Unit = {
+        if (cardmarketId != null) {
+            TextAction(
+                if (MarketLinks.filtersLanguage(cardLanguage)) {
+                    stringResource(R.string.price_open_cardmarket_language, languageName(cardLanguage))
+                } else {
+                    stringResource(R.string.price_open_cardmarket)
+                },
+                onClick = { open(MarketLinks.cardmarket(cardmarketId, cardLanguage)) },
+                external = true,
+            )
+        }
+    }
+    val tcgplayerLink: @Composable () -> Unit = {
+        if (tcgplayerId != null) {
+            TextAction(
+                stringResource(R.string.price_open_tcgplayer),
+                onClick = { open(MarketLinks.tcgplayer(tcgplayerId)) },
+                external = true,
+            )
+        }
+    }
+    // Moved back by the buttons' inner padding, so the first link starts on the text column above.
+    FlowRow(modifier.offset(x = -TextActionInset)) {
+        if (leading == PriceSource.TCGPLAYER) {
+            tcgplayerLink()
+            cardmarketLink()
+        } else {
+            cardmarketLink()
+            tcgplayerLink()
+        }
+    }
+}
+
+/**
+ * The mockup's "Price source" sheet: each priced market with its amount and what it covers, the shown one checked,
+ * then the scope of the choice (this card only, never the collection market) and the notes. Picking the other market
+ * calls [onPick]; the panel's price and chart follow it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SourceSheet(
+    first: PriceQuote,
+    second: PriceQuote?,
+    now: Instant,
+    onPick: (PriceSource) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val quotes = listOfNotNull(first, second)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg),
+        ) {
+            Text(
+                stringResource(R.string.library_price_source),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                pricesDateText(quotes, now),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.sm),
+            )
+            Column(Modifier.selectableGroup()) {
+                quotes.forEach { quote ->
+                    val chosen = quote == first
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRing(MaterialTheme.shapes.small)
+                            .clip(MaterialTheme.shapes.small)
+                            .selectable(selected = chosen, role = Role.RadioButton) {
+                                if (!chosen) onPick(quote.source)
+                                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                            }
+                            .heightIn(min = 64.dp)
+                            .padding(vertical = Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(quote.source.marketName()) + " · " + Money.format(quote.amountMinor, quote.currency),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            JoinedText(quoteLabel(quote), style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
+                        if (chosen) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+                    }
+                }
             }
             val notes = buildList {
-                add(datesText)
+                add(stringResource(R.string.library_price_note))
                 add(stringResource(R.string.price_not_condition))
                 if (second != null && second.currency != first.currency) add(stringResource(R.string.price_currencies))
-                dates.filter { it.stale }.forEach {
-                    add(stringResource(R.string.price_stale, stringResource(it.source.marketName()), formatDate(it.date.toLocalDate())))
-                }
             }
             notes.forEach {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = Spacing.sm))
-            }
-        }
-        val cardmarketId = prices.firstNotNullOfOrNull { it.productId.takeIf { _ -> it.source == PriceSource.CARDMARKET } }
-        val tcgplayerId = prices.firstNotNullOfOrNull { it.productId.takeIf { _ -> it.source == PriceSource.TCGPLAYER } }
-        if (cardmarketId != null || tcgplayerId != null) {
-            // Moved back by the buttons' inner padding, so the first link starts on the text column above.
-            // With no app for web links, openUri throws instead of opening nothing; say so instead of crashing (#218).
-            val context = LocalContext.current
-            val noBrowser = stringResource(R.string.price_no_browser)
-            val open: (String) -> Unit = { url ->
-                if (runCatching { uriHandler.openUri(url) }.isFailure) Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
-            }
-            // In the order the prices show above: the leading market's link first (#218).
-            val tcgplayerFirst = ((main ?: secondary)?.source ?: primary) == PriceSource.TCGPLAYER
-            val cardmarketLink: @Composable () -> Unit = {
-                if (cardmarketId != null) {
-                    TextAction(
-                        if (MarketLinks.filtersLanguage(cardLanguage)) {
-                            stringResource(R.string.price_open_cardmarket_language, languageName(cardLanguage))
-                        } else {
-                            stringResource(R.string.price_open_cardmarket)
-                        },
-                        onClick = { open(MarketLinks.cardmarket(cardmarketId, cardLanguage)) },
-                        external = true,
-                    )
-                }
-            }
-            val tcgplayerLink: @Composable () -> Unit = {
-                if (tcgplayerId != null) {
-                    TextAction(
-                        stringResource(R.string.price_open_tcgplayer),
-                        onClick = { open(MarketLinks.tcgplayer(tcgplayerId)) },
-                        external = true,
-                    )
-                }
-            }
-            // Moved back by the buttons' inner padding, so the first link starts on the text column above.
-            FlowRow(Modifier.padding(top = Spacing.xs).offset(x = -TextActionInset)) {
-                if (tcgplayerFirst) {
-                    tcgplayerLink()
-                    cardmarketLink()
-                } else {
-                    cardmarketLink()
-                    tcgplayerLink()
-                }
             }
         }
     }

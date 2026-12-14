@@ -4,10 +4,8 @@
 //
 // Read from the local copy of the published files on Vulcan, like the history (history.ts), so it needs no R2 reads.
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { snapshotKey, type WeekAgoPrices } from "../src/price-data";
-import { columns, parseSnapshot, type Snapshot } from "./history";
+import type { WeekAgoPrices } from "../src/price-data";
+import { eachSnapshotCard, readSnapshot, type Snapshot } from "./history";
 
 /** How far back the comparison price is. */
 export const WEEK_DAYS = 7;
@@ -38,20 +36,6 @@ export class WeekAgo {
 
   /** Adds one day's snapshot. Days must come in ascending order, so a later day's price replaces an earlier one. */
   add(day: Snapshot): void {
-    const m = columns(day.mapping, ["tcgdexId", "cardmarketId", "tcgplayerId"] as const);
-    const cm = columns(day.cardmarket, ["idProduct", "trend", "holoTrend"] as const);
-    const tp = columns(day.tcgplayer, ["productId", "subType", "market"] as const);
-
-    const cardmarket = new Map<number, unknown[]>();
-    for (const row of day.cardmarket.rows) cardmarket.set(row[cm.idProduct] as number, row);
-    const tcgplayer = new Map<number, unknown[][]>();
-    for (const row of day.tcgplayer.rows) {
-      const id = row[tp.productId] as number;
-      const rows = tcgplayer.get(id);
-      if (rows) rows.push(row);
-      else tcgplayer.set(id, [row]);
-    }
-
     const set = (id: string, market: keyof CardWeekAgo, printing: string, value: number | null) => {
       if (value === null) return;
       let card = this.cards.get(id);
@@ -60,19 +44,13 @@ export class WeekAgo {
       (card[market] ??= Object.create(null) as Record<string, number>)[printing] = value;
     };
 
-    for (const row of day.mapping.rows) {
-      const id = row[m.tcgdexId] as string;
-      const cardmarketId = row[m.cardmarketId] as number | null;
-      const guide = cardmarketId === null ? undefined : cardmarket.get(cardmarketId);
-      if (guide) {
-        set(id, "cardmarket", "normal", price(guide[cm.trend]));
-        set(id, "cardmarket", "holo", price(guide[cm.holoTrend]));
+    eachSnapshotCard(day, ({ id, cardmarket, tcgplayer }) => {
+      if (cardmarket) {
+        set(id, "cardmarket", "normal", price(cardmarket.normal));
+        set(id, "cardmarket", "holo", price(cardmarket.holo));
       }
-      const tcgplayerId = row[m.tcgplayerId] as number | null;
-      for (const variant of (tcgplayerId === null ? undefined : tcgplayer.get(tcgplayerId)) ?? []) {
-        set(id, "tcgplayer", variant[tp.subType] as string, price(variant[tp.market]));
-      }
-    }
+      for (const variant of tcgplayer) set(id, "tcgplayer", variant.printing, price(variant.market));
+    });
   }
 
   /** The card's week-ago prices per market; a market without any is missing. */
@@ -90,7 +68,7 @@ export class WeekAgo {
 }
 
 /** The day `days` before `now` (UTC), as a Date at midnight. */
-function daysBefore(now: Date, days: number): Date {
+export function daysBefore(now: Date, days: number): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days));
 }
 
@@ -114,14 +92,9 @@ export async function readWeekAgo(filesDir: string, now: Date): Promise<WeekAgo 
   const result = new WeekAgo(daysBefore(now, WEEK_DAYS).toISOString().slice(0, 10));
   let found = 0;
   for (let back = WEEK_DAYS + MAX_GAP_DAYS; back >= WEEK_DAYS; back--) {
-    let gzipped: Buffer;
-    try {
-      gzipped = await readFile(join(filesDir, snapshotKey(daysBefore(now, back))));
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw e;
-    }
-    result.add(parseSnapshot(gzipped));
+    const day = await readSnapshot(filesDir, daysBefore(now, back));
+    if (!day) continue;
+    result.add(day);
     found++;
   }
   return found ? result : null;

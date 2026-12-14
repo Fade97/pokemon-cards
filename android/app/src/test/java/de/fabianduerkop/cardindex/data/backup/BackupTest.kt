@@ -136,6 +136,22 @@ class BackupTest {
     private suspend fun copiesOf(db: CardIndexDatabase) = db.copyDao().all().map { it.copy(id = 0) }.sortedBy { it.uuid }
 
     @Test
+    fun previewRollsBackIncludingAlertsAndAppliesOnlyAfterConfirmation() = runTest {
+        seedSource()
+        seedAlerts()
+        val repo = repository(target)
+        val before = repo.snapshot()
+        val preview = repo.preview(export(source, BackupFileType.JSON).byteInputStream())
+        assertEquals(2, preview.result.copiesAdded)
+        assertEquals(2, preview.result.alertsAdded)
+        assertEquals(before, repo.snapshot())
+        assertEquals(0, alertSchedules)
+        assertEquals(preview.result, repo.applyImport(preview.file))
+        assertEquals(1, alertSchedules)
+        assertEquals(copiesOf(source), copiesOf(target))
+    }
+
+    @Test
     fun json_roundTripsIntoAnEmptyDatabase_includingTheCatalogItNeeds() = runTest {
         seedSource()
         val json = export(source, BackupFileType.JSON)

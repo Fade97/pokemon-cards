@@ -114,12 +114,12 @@ fun CompletionBar(
 ) {
     val fraction = if (total > 0) (owned.toFloat() / total).coerceIn(0f, 1f) else 0f
     val track = trackColor
-    val fill = MaterialTheme.colorScheme.primary
+    val fill = MaterialTheme.colorScheme.secondary
     val gap = MaterialTheme.colorScheme.background
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(3.dp)
+            .height(5.dp)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) },
     ) {
         val radius = CornerRadius(size.height / 2)

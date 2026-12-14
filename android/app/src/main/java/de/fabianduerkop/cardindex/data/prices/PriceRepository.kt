@@ -76,6 +76,13 @@ class PriceRepository(
     /** The cached prices of one card, as they are now (no network). */
     suspend fun cached(cardId: String): List<CachedPriceEntity> = dao.prices(cardId)
 
+    /** Refresh pre-week cached quotes on first detail view without forcing a bulk collection refresh. */
+    suspend fun refreshDetail(cardId: String): RefreshResult {
+        val rows = cached(cardId)
+        val missingWeek = rows.any { it.trend != null && it.weekAgoMinor != null } && rows.none { it.weekStart != null }
+        return refresh(listOf(cardId), force = missingWeek)
+    }
+
     suspend fun refresh(cardIds: Collection<String>, force: Boolean = false): RefreshResult = mutex.withLock {
         // The backend rejects a whole batch with 400 if one id breaks its pattern, which would stop every later chunk
         // too. Such cards can't have prices there anyway, so they are treated as unknown.
