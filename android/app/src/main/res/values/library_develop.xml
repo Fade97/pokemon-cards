@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The single Collection home (screen audit, 14 December 2026). -->
-<resources>
+<!-- Only the contribution consent has a German translation (#253). These screens use English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="library_value_breakdown">Value breakdown</string>
     <string name="library_value_open">Show value breakdown</string>
     <!-- %1$s is the sum of the binder values, %2$d the copies counted in more than one binder. -->

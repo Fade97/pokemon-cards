@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Binder, set and copy sheet rework (docs/research/android-screen-audit.md). -->
-<resources>
+<!-- Only the contribution consent has a German translation (#253). These screens use English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- Binder detail -->
     <string name="binder_add_owned">Add owned copies</string>
     <string name="binder_empty">This binder is empty. Scan cards into it, or add copies you already own.</string>
