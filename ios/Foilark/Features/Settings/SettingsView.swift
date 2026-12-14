@@ -51,7 +51,8 @@ extension AppContainer {
     /// Backup export and import over the collections service as a `CollectionStore`.
     var backupService: (any BackupService)? {
         guard let store = collections as? any CollectionStore else { return nil }
-        return CollectionStoreBackupService(store: store)
+        let alerts = priceAlerts
+        return CollectionStoreBackupService(store: store, onAlertsImported: { await alerts?.alertsImported() })
     }
 
     /// "Update prices now": the prices service as a `PriceRepository` and the collections service as a `CollectionStore`.

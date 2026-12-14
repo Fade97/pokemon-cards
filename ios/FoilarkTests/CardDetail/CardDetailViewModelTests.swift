@@ -192,6 +192,18 @@ final class CardDetailViewModelTests: XCTestCase {
         await waitUntil("deleted") { model.alerts?.count == 1 }
     }
 
+    func testAFurtherAlertAsksWhileTheSystemHasNotAskedYet() async throws {
+        // Restored alerts are there already, armed; the system never showed the permission question.
+        let services = PreviewCardDetail.services(
+            alerts: PreviewPrices.alerts(cardId: PreviewCardDetail.cardId, language: "en"), notificationsUndetermined: true
+        )
+        let model = started(services, isPro: true)
+        await waitUntil("prices") { model.alerts != nil && !model.alertQuotes.isEmpty }
+        let quote = try XCTUnwrap(model.alertQuotes.first)
+        let asks = await model.createAlert(quote, direction: .above, thresholdMinor: 150)
+        XCTAssertTrue(asks)
+    }
+
     // MARK: What the screen opens
 
     func testTheCopySheetGetsTheCopyItsCollectionsAndItsWrites() async throws {

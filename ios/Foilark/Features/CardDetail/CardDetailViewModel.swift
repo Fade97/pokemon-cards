@@ -144,8 +144,9 @@ final class CardDetailViewModel {
 
     // MARK: Alerts
 
-    /// Adds an alert on `quote`'s market and printing; true when it is the user's first alert, the moment to ask for
-    /// notifications (`PriceAlertRepository.create`).
+    /// Adds an alert on `quote`'s market and printing; true when the screen should ask for notifications: the user's
+    /// first alert (`PriceAlertRepository.create`), or a further one while the system still hasn't asked, as after a
+    /// restore brought armed alerts in without a prompt (review d5b).
     @discardableResult
     func createAlert(_ quote: PriceQuote, direction: AlertDirection, thresholdMinor: Int64) async -> Bool {
         guard let store = services.alerts,
@@ -160,7 +161,8 @@ final class CardDetailViewModel {
         } catch {
             return false
         }
-        return first
+        if first { return true }
+        return await services.notificationsUndetermined()
     }
 
     func deleteAlert(_ uuid: String) {

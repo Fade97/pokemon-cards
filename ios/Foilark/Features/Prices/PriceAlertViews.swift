@@ -228,6 +228,11 @@ enum AlertNotifications {
         return status != .denied
     }
 
+    /// The system has not asked yet: a new alert is the moment to ask, also when restored alerts came first.
+    static func undetermined() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+    }
+
     /// Asks once, when the first alert is created (#76). Without it the alert still works and shows in the lists,
     /// only the notification doesn't appear.
     static func requestIfNeeded() async {

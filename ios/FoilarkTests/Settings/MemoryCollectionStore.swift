@@ -19,6 +19,13 @@ final class MemoryCollectionStore: CollectionStore, @unchecked Sendable {
     private var nextWantedId: Int64 = 1
     /// Makes `apply` fail, as a rejected row does (the store rolls back).
     var failsOnApply = false
+    private var insideImport = false
+    private var transactionalImportCount = 0
+    private var piecewiseApplyCount = 0
+    /// Imports that went through the one-transaction `importBackup` (review d5b).
+    var transactionalImports: Int { lock.withLock { transactionalImportCount } }
+    /// `apply` calls made outside `importBackup`: a caller that read the state and wrote the plan in two steps.
+    var piecewiseApplies: Int { lock.withLock { piecewiseApplyCount } }
 
     init(
         sets: [CardSetEntity] = [], cards: [CardEntity] = [], copies: [OwnedCopyEntity] = [],
@@ -100,8 +107,22 @@ final class MemoryCollectionStore: CollectionStore, @unchecked Sendable {
         }
     }
 
+    /// The whole import as one step, the way the GRDB store runs it in one write transaction.
+    func importBackup(_ data: BackupData, collectionNamesByCopy: [String: [String]], now: Instant) async throws -> BackupImportPlan {
+        lock.withLock {
+            transactionalImportCount += 1
+            insideImport = true
+        }
+        defer { lock.withLock { insideImport = false } }
+        let state = try await importState(for: data)
+        let plan = BackupImportPlanner.plan(data, collectionNamesByCopy: collectionNamesByCopy, state: state, now: now)
+        try await apply(plan)
+        return plan
+    }
+
     func apply(_ plan: BackupImportPlan) async throws {
         try lock.withLock {
+            if !insideImport { piecewiseApplyCount += 1 }
             if failsOnApply { throw BackupFormatError("Backup doesn't fit this app's data: constraint failed") }
             for set in plan.setsIfMissing where sets[set.id] == nil { sets[set.id] = set }
             for card in plan.cardsIfMissing where cards[card.key] == nil { cards[card.key] = card }

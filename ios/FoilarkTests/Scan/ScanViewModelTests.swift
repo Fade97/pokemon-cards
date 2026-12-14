@@ -423,10 +423,101 @@ final class ScanViewModelTests: XCTestCase {
         XCTAssertNil(model.tray.latest)
     }
 
+    // MARK: Stale frames (review d5b)
+
+    /// Holds Charizard until the next frame decides, then lets one frame in through the real frame handler and does
+    /// `leave` while that frame is still being prepared. The frame's result comes back after `leave`.
+    private func admitTheDecidingFrame(_ model: ScanViewModel, then leave: () -> Void) async throws {
+        engine.show(PreviewScanEngine.held(ScanSamples.charizard))
+        await frame(model)
+        await frame(model)
+        XCTAssertEqual(.reading, model.viewfinder.hint)
+        let admitted = expectation(description: "the frame is admitted")
+        let release = DispatchSemaphore(value: 0)
+        let handler = model.frameHandler(maker: { _ in
+            admitted.fulfill()
+            release.wait()
+            return ScanFrame(width: ScanSamples.frameWidth, height: ScanSamples.frameHeight)
+        })
+        let buffer = ScanPixelBuffer(value: try XCTUnwrap(ScanPixelBuffer.make(width: 4, height: 4)))
+        let area = ScanGuide.forFrame(width: ScanSamples.frameWidth, height: ScanSamples.frameHeight).searchArea
+        clock.advance(100)
+        let inFlight = Task.detached { await handler(buffer.value, area) }
+        await fulfillment(of: [admitted], timeout: 60)
+        leave()
+        release.signal()
+        await inFlight.value
+        await model.settle()
+    }
+
+    func testPausingDropsTheResultOfAFrameAdmittedBefore() async throws {
+        let model = await makeModel()
+        try await admitTheDecidingFrame(model) { model.setPaused(true) }
+        XCTAssertTrue(store.copies.isEmpty, "a card was saved after the pause")
+        XCTAssertNil(model.tray.latest)
+
+        // After resuming, holding the card again decides it once.
+        model.setPaused(false)
+        await scan(model, ScanSamples.charizard)
+        XCTAssertEqual(1, store.copies.count)
+    }
+
+    func testLeavingTheScreenDropsTheResultOfAFrameAdmittedBefore() async throws {
+        let model = await makeModel()
+        try await admitTheDecidingFrame(model) { model.detach() }
+        XCTAssertTrue(store.copies.isEmpty, "a card was saved after the screen was left")
+        XCTAssertNil(model.tray.latest)
+    }
+
+    func testAnInactiveSceneDropsTheResultOfAFrameAdmittedBefore() async throws {
+        let model = await makeModel()
+        try await admitTheDecidingFrame(model) { model.invalidateFrames() }
+        XCTAssertTrue(store.copies.isEmpty, "a card was saved after the app went to the background")
+    }
+
+    func testAFrameAdmittedNowStillDecides() async throws {
+        let model = await makeModel()
+        try await admitTheDecidingFrame(model) {}
+        XCTAssertEqual(1, store.copies.count)
+    }
+
+    // MARK: Receipt inputs (review d5b)
+
+    func testTheReceiptPicksUpAPriceThatArrivesLaterAndTheMainMarket() async throws {
+        prices = PreviewScanPrices(cached: [:])
+        let model = await makeModel()
+        await scan(model, ScanSamples.charizard)
+        let task = Task { await model.observeReceipt() }
+        defer { task.cancel() }
+        try await waitUntil("the receipt") { model.receipt?.cards == 1 }
+        XCTAssertNotEqual(4820, model.receipt?.value.amountMinor)
+
+        prices.store(ScanSamples.prices[ScanSamples.charizard.cardId]!, for: ScanSamples.charizard.cardId)
+        try await waitUntil("the late price") { model.receipt?.value.amountMinor == 4820 }
+
+        settings.priceSource = .tcgplayer
+        try await waitUntil("the main market") { model.receipt?.value.amountMinor == 5200 }
+    }
+
+    // MARK: Coming back to the screen
+
+    func testComingBackWithTheSamePacksKeepsTheEngine() async throws {
+        let packs = PreviewScanPacks(load: .loaded(engine))
+        let model = await makeModel(packs: packs)
+        XCTAssertEqual(1, packs.loads)
+        await model.loadEngineIfNeeded()
+        XCTAssertEqual(1, packs.loads)
+        guard case .ready = model.engineState else { return XCTFail("engine dropped") }
+        packs.installedKey = "changed"
+        await model.loadEngineIfNeeded()
+        XCTAssertEqual(2, packs.loads)
+    }
+
     // MARK: Frame source
 
     /// The simulator's path: a still image through `StillImageFrameSource`, copied by `ScanFrameMaker`, into the
-    /// pipeline with the scripted engine.
+    /// pipeline with the scripted engine. The test ticks the source itself, so the frames don't depend on a timer
+    /// keeping time on a busy CI simulator.
     func testStillImageFramesReachThePipeline() async throws {
         let model = await makeModel()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("scan-still-\(UUID()).png")
@@ -442,11 +533,15 @@ final class ScanViewModelTests: XCTestCase {
         try png.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let source = StillImageFrameSource(imageURLs: [url], intervalMilliseconds: 10)
+        let source = StillImageFrameSource(imageURLs: [url], ticking: .manual)
         model.attach(source)
         defer { model.detach() }
-        try await waitUntil("frames", timeout: .seconds(10)) { self.engine.calls.detect >= 3 }
-        XCTAssertEqual(96, model.viewfinder.frameWidth)
+        for count in 1...3 {
+            try await source.tickUntilOffered()
+            // The engine sees the frame once the handler ran; the handler holds the source's slot until then.
+            try await waitUntil("frame \(count)", timeout: .seconds(60)) { self.engine.calls.detect >= count }
+        }
+        try await waitUntil("the viewfinder", timeout: .seconds(60)) { model.viewfinder.frameWidth == 96 }
         XCTAssertEqual(128, model.viewfinder.frameHeight)
     }
 }

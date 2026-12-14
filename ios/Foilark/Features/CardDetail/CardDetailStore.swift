@@ -87,19 +87,23 @@ struct CardDetailServices: Sendable {
     var history: (any PriceHistoryRepository)?
     var alerts: (any PriceAlertStore)?
     var images: (any ImageCache)?
+    /// Whether the system has not asked for the notification permission yet (`UNAuthorizationStatus.notDetermined`).
+    var notificationsUndetermined: @Sendable () async -> Bool
 
     init(
         store: (any CardDetailStore)? = nil,
         prices: (any PriceRepository)? = nil,
         history: (any PriceHistoryRepository)? = nil,
         alerts: (any PriceAlertStore)? = nil,
-        images: (any ImageCache)? = nil
+        images: (any ImageCache)? = nil,
+        notificationsUndetermined: @escaping @Sendable () async -> Bool = { false }
     ) {
         self.store = store
         self.prices = prices
         self.history = history
         self.alerts = alerts
         self.images = images
+        self.notificationsUndetermined = notificationsUndetermined
     }
 }
 
@@ -125,7 +129,8 @@ extension AppContainer {
             prices: prices as? any PriceRepository,
             history: prices as? any PriceHistoryRepository,
             alerts: prices as? any PriceAlertStore,
-            images: images as? any ImageCache
+            images: images as? any ImageCache,
+            notificationsUndetermined: { await AlertNotifications.undetermined() }
         )
     }
 }

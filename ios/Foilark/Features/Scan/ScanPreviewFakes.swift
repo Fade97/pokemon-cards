@@ -317,38 +317,42 @@ final class PreviewScanStore: ScanSessionStore, ScanReviewQueueStore, ScanMilest
     }
 }
 
-/// Cached prices in memory; `refresh` "downloads" `remote` into the cache.
+/// Cached prices in memory; `refresh` "downloads" `remote` into the cache. `observeAll` sends again after every change,
+/// as the database observation does.
 final class PreviewScanPrices: PriceRepository, @unchecked Sendable {
     private let lock = NSLock()
-    private var cache: [String: [CachedPriceEntity]]
+    private let cache: ScanPreviewSubject<[String: [CachedPriceEntity]]>
     private let remote: [String: [CachedPriceEntity]]
-    private(set) var refreshed: [Set<String>] = []
+    private var refreshed: [Set<String>] = []
 
     init(cached: [String: [CachedPriceEntity]] = ScanSamples.prices, remote: [String: [CachedPriceEntity]] = [:]) {
-        cache = cached
+        cache = ScanPreviewSubject(cached)
         self.remote = remote
     }
 
     var refreshes: [Set<String>] { lock.withLock { refreshed } }
 
-    func observeAll() -> AsyncStream<[String: [CachedPriceEntity]]> { .scanStaying(lock.withLock { cache }) }
+    /// A price that arrives later (another screen's fetch, the daily refresh).
+    func store(_ prices: [CachedPriceEntity], for cardId: String) {
+        cache.update { $0[cardId] = prices }
+    }
 
-    func observe(cardId: String) -> AsyncStream<[CachedPriceEntity]> { .scanStaying(lock.withLock { cache[cardId] ?? [] }) }
+    func observeAll() -> AsyncStream<[String: [CachedPriceEntity]]> { cache.stream() }
 
-    func cached(cardId: String) async throws -> [CachedPriceEntity] { lock.withLock { cache[cardId] ?? [] } }
+    func observe(cardId: String) -> AsyncStream<[CachedPriceEntity]> { .scanStaying(cache.current[cardId] ?? []) }
+
+    func cached(cardId: String) async throws -> [CachedPriceEntity] { cache.current[cardId] ?? [] }
 
     func refresh(cardIds: Set<String>, force: Bool) async -> RefreshResult {
-        lock.withLock {
-            refreshed.append(cardIds)
-            var count = 0
-            for id in cardIds {
-                if let prices = remote[id] {
-                    cache[id] = prices
-                    count += 1
-                }
+        lock.withLock { refreshed.append(cardIds) }
+        var count = 0
+        for id in cardIds {
+            if let prices = remote[id] {
+                store(prices, for: id)
+                count += 1
             }
-            return .updated(cards: count)
         }
+        return .updated(cards: count)
     }
 }
 
@@ -438,6 +442,8 @@ final class PreviewScanPacks: ScanPackSource {
     var syncState: PackSyncState
     var installedKey = "preview"
     var load: ScanEngineLoad
+    /// How often the engine was loaded.
+    private(set) var loads = 0
 
     init(load: ScanEngineLoad = .loaded(PreviewScanEngine()), pending: Set<String> = [], sync: PackSyncState = PackSyncState()) {
         self.load = load
@@ -445,5 +451,8 @@ final class PreviewScanPacks: ScanPackSource {
         syncState = sync
     }
 
-    func loadScanEngine() async -> ScanEngineLoad { load }
+    func loadScanEngine() async -> ScanEngineLoad {
+        loads += 1
+        return load
+    }
 }
