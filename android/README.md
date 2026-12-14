@@ -328,7 +328,10 @@ its preference with **Settings → Appearance**. Closing Scan returns to the scr
   Free users can inspect seven calendar days of the displayed card price (#270). Room v12 stores the
   optional `week` series on each cached price row. Existing rows get it at the next price refresh. The
   chart needs at least two actual observations from the last seven UTC dates. A missing day stays
-  unselectable. The weekly direction remains available on lists. The API base
+  unselectable. Weekly percentage badges compare the current quote with the matching `weekAgo` price.
+  If that quote is missing, a card chart can still show the change between its first and last observations.
+  Collection and set badges compare totals for the same copies at both dates, weighted by quantity.
+  They require coverage of at least half the currently priced value. The API base
   URL is the `API_BASE_URL` BuildConfig field, by default the deployed backend at `https://cards-api.fdu.gg`.
   Build against another backend with `./gradlew :app:assembleDebug -Pcardindex.apiBaseUrl=https://…`
   (`cardindex.priceApiBaseUrl` still works).

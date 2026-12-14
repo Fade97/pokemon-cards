@@ -550,12 +550,7 @@ private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<
     val amount = if (value.pricedCopies > 0) Money.format(value.amountMinor, value.currency) else null
     val changeLabel = when (change) {
         is LibraryChange.Amount -> amountChange(change.startMinor, change.endMinor, change.currency, change.since)
-        is LibraryChange.Direction -> directionChange(change.trend)
-        null -> null
-    }
-    val period = when (change) {
-        is LibraryChange.Amount -> stringResource(R.string.history_range_month)
-        is LibraryChange.Direction -> stringResource(R.string.library_seven_days)
+        is LibraryChange.Week -> weeklyLabel(change.trend)
         null -> null
     }
     val coverage = if (value.unpricedCopies > 0) {
@@ -611,10 +606,12 @@ private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<
                     modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
                 )
             }
-            if (changeLabel != null && period != null) {
+            if (changeLabel != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    ChangeMark(changeLabel, pill = true, showText = change is LibraryChange.Amount)
-                    Text(period, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ChangeMark(changeLabel, pill = true)
+                    if (change is LibraryChange.Amount) {
+                        Text(stringResource(R.string.history_range_month), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             Text(

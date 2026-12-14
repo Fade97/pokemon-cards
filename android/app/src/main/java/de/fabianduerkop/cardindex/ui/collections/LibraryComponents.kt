@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.sp
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.prices.PriceDirection
 import de.fabianduerkop.cardindex.data.prices.PricePoint
-import de.fabianduerkop.cardindex.data.prices.WeeklyDirection
+import de.fabianduerkop.cardindex.data.prices.PublicWeeklyChange
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.ui.LocalLibraryTools
 import de.fabianduerkop.cardindex.ui.components.CARD_ASPECT
@@ -81,7 +81,6 @@ import de.fabianduerkop.cardindex.ui.components.numberWithTotal
 import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import de.fabianduerkop.cardindex.ui.theme.TabularFigures
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 
@@ -179,29 +178,22 @@ internal data class ChangeLabel(val text: String, val direction: PriceDirection,
 @Composable
 internal fun amountChange(startMinor: Long, endMinor: Long, currency: String, since: LocalDate): ChangeLabel {
     val direction = PriceDirection.of(startMinor, endMinor)
-    val sign = when (direction) {
-        PriceDirection.UP -> "+"
-        PriceDirection.DOWN -> "−"
-        PriceDirection.FLAT -> "±"
-    }
-    val size = percentChange(startMinor, endMinor)
-        ?: if (startMinor > 0) NumberFormat.getPercentInstance().format(0) else Money.format(kotlin.math.abs(endMinor - startMinor), currency)
-    val text = sign + size
+    val text = trendPercent(startMinor, endMinor) ?: Money.format(endMinor - startMinor, currency)
     return ChangeLabel(text, direction, stringResource(R.string.history_change, text, formatDate(since)))
 }
 
-/** Free (#186): only the 7-day direction, never an amount. */
+/** Show the percentage, and include the week and coverage in the spoken label. */
 @Composable
-internal fun directionChange(trend: WeeklyDirection): ChangeLabel =
-    ChangeLabel(stringResource(R.string.library_seven_days), trend.direction, weeklyChangeDescription(trend))
+internal fun weeklyLabel(trend: PublicWeeklyChange): ChangeLabel =
+    ChangeLabel(weeklyChangeShortText(trend), trend.direction, weeklyChangeDescription(trend))
 
-/** The row's change: the Pro history it draws as its sparkline, else the free weekly direction, else nothing. */
+/** The row's change: the Pro history it draws as its sparkline, else the weekly percentage, else nothing. */
 @Composable
 internal fun LibraryRow.changeLabel(): ChangeLabel? {
     if (points.size >= 2) {
         return amountChange(points.first().amountMinor, points.last().amountMinor, quote?.currency.orEmpty(), points.first().date)
     }
-    return direction?.let { directionChange(WeeklyDirection(it, 1, 1)) }
+    return weekly?.let { weeklyLabel(it) }
 }
 
 @Composable
@@ -220,7 +212,7 @@ internal fun PriceDirection.icon(): Int = when (this) {
 
 /** The arrow and figure (`.gain`); with [pill] on the mint or rose chip of the hero. Silent: callers speak [ChangeLabel.spoken]. */
 @Composable
-internal fun ChangeMark(label: ChangeLabel, modifier: Modifier = Modifier, pill: Boolean = false, showText: Boolean = true) {
+internal fun ChangeMark(label: ChangeLabel, modifier: Modifier = Modifier, pill: Boolean = false) {
     val color = label.direction.color()
     val style = MaterialTheme.typography.labelSmall.copy(
         fontSize = if (pill) 13.sp else 12.sp,
@@ -242,7 +234,7 @@ internal fun ChangeMark(label: ChangeLabel, modifier: Modifier = Modifier, pill:
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(painterResource(label.direction.icon()), contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
-        if (showText) Text(label.text, style = style, color = color, maxLines = 1)
+        Text(label.text, style = style, color = color, maxLines = 1)
     }
 }
 

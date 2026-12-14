@@ -369,7 +369,7 @@ class CollectionsViewModel(
     /**
      * Each set's value change over the last 7 days, by set id, for the same copies and market as the set row's value
      * (the language filter applies). Pro (#173) gets the amounts from the history, which the portfolio chart's refresh
-     * above fetches (every range is longer than a week); free users (#186) only the direction, from the week-ago prices
+     * above fetches (every range is longer than a week); free users (#186) the percentage from the week-ago prices
      * in the cached price files. Sets without a week of prices are missing.
      */
     val weeklyChanges: StateFlow<Map<String, WeeklyTrend>> = isPro.distinctUntilChanged().flatMapLatest { pro ->
@@ -379,7 +379,7 @@ class CollectionsViewModel(
                 b.copies.filter { b.chosen.isEmpty() || it.card.language in b.chosen }
                     .groupBy { it.set.id }
                     .mapNotNull { (setId, copies) ->
-                        WeeklyPriceChange.directionOfCopies(copies.map { it.copy }, priceMap, source, today)?.let { setId to it }
+                        WeeklyPriceChange.publicCopies(copies.map { it.copy }, priceMap, source, today)?.let { setId to it }
                     }
                     .toMap()
             }.flowOn(Dispatchers.Default)
@@ -896,7 +896,7 @@ class CollectionDetailViewModel(
 
     /**
      * The weekly change of each copy's price as its row shows it (per card, that market and printing), by copy id: Pro
-     * (#173) with the amounts from the history, free users (#186) only the direction, from the week-ago prices in the
+     * (#173) with the amounts from the history, free users (#186) the percentage from the week-ago prices in the
      * cached price files. Copies without a week of prices are missing. "Today" is read on every update, so a screen
      * left open past midnight (UTC) still judges staleness by the real date.
      */
@@ -907,7 +907,7 @@ class CollectionDetailViewModel(
                     val today = history?.today() ?: LocalDate.now(ZoneOffset.UTC)
                     s.copies.mapNotNull { item ->
                         val quote = s.quotes[item.copy.id] ?: return@mapNotNull null
-                        WeeklyPriceChange.directionOfQuote(priceMap[item.card.id].orEmpty(), quote, today)
+                        WeeklyPriceChange.publicQuote(priceMap[item.card.id].orEmpty(), quote, today)
                             ?.let { item.copy.id to it }
                     }.toMap()
                 }.flowOn(Dispatchers.Default)

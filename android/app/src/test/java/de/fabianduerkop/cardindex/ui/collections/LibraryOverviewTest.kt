@@ -15,6 +15,7 @@ import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.model.PriceVariant
 import de.fabianduerkop.cardindex.model.Region
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -34,6 +35,24 @@ class LibraryOverviewTest {
     }
 
     private val completion = SetCompletion(set.id, set.name, set.region, set.printedTotal, 2, 4)
+
+    @Test
+    fun publicPercentagesFollowThePrintAndTheWeightedCollection() {
+        val today = LocalDate.of(2026, 12, 14)
+        val first = copy(1, "3", quantity = 3)
+        val second = copy(2, "4")
+        val price = CachedPriceEntity(
+            first.card.id, market, PriceVariant.NORMAL, "EUR", 90, null, null, null, Instant.EPOCH,
+            weekAgoMinor = 100, weekAgoDate = today.minusDays(7),
+        )
+        val other = price.copy(cardId = second.card.id, trend = 75, weekAgoMinor = 50)
+        val prices = LibraryPrices(market, listOf(price, other).groupBy { it.cardId }, emptyMap(), today)
+        val row = prices.row(first.card, total = 10, quantity = 3, set = null)
+        assertEquals(trendPercent(100, 90), weeklyChangeShortText(row.weekly!!))
+        val value = CollectionValue(345, market, unpricedCopies = 0, pricedCopies = 4)
+        val change = prices.change(listOf(first.copy, second.copy), value) as LibraryChange.Week
+        assertEquals(trendPercent(350, 345), weeklyChangeShortText(change.trend))
+    }
 
     @Test
     fun overlappingBindersDoNotInflateTheValueOrSetProgress() {

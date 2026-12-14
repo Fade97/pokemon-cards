@@ -54,13 +54,11 @@ import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.db.CachedPriceEntity
 import de.fabianduerkop.cardindex.data.prices.HistoryRange
 import de.fabianduerkop.cardindex.data.prices.MarketLinks
-import de.fabianduerkop.cardindex.data.prices.PriceDirection
 import de.fabianduerkop.cardindex.data.prices.PriceFreshness
 import de.fabianduerkop.cardindex.data.prices.PricePoint
 import de.fabianduerkop.cardindex.data.prices.PriceQuote
 import de.fabianduerkop.cardindex.data.prices.PriceSelection
 import de.fabianduerkop.cardindex.data.prices.RefreshResult
-import de.fabianduerkop.cardindex.data.prices.WeeklyDirection
 import de.fabianduerkop.cardindex.data.prices.WeeklyPriceChange
 import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
 import de.fabianduerkop.cardindex.data.prices.weekPoints
@@ -136,7 +134,7 @@ private fun Instant.toLocalDate() = atZone(ZoneId.systemDefault()).toLocalDate()
  * price in another currency says that it is not in the list's total: TCGplayer has no price for a German copy, so a
  * dollar total leaves out its euro price instead of converting it. [stacked] lays it out start-aligned for a row that
  * puts it under the details. [change] adds the weekly change of that price under it: amounts with Pro (#173), the
- * direction only without (#186).
+ * weekly percentage without (#186).
  */
 @Composable
 internal fun QuoteColumn(
@@ -225,7 +223,7 @@ internal fun cardWeek(prices: List<CachedPriceEntity>, quote: PriceQuote, today:
  * price date, the notes (condition, currencies never converted, an old price) and the offer links. An old main price
  * is called out right under the big price (judged on that market's date, #133).
  *
- * Free users can inspect seven calendar days of the shown price (#270). Only Pro gets a range selector and delta.
+ * Free users can inspect seven calendar days of the shown price (#270). Pro adds the range selector.
  * The chart is drawn only when [history] is of the big price's market and currency. Without any price the panel says
  * why: still loading, the refresh failed (with [onRetry]), or no market prices it. It never shows a zero.
  */
@@ -263,6 +261,10 @@ internal fun PriceBox(
             val series = if (history == null) cardWeek(prices, first, today) else chart?.points
             series?.takeIf { it.size >= 2 }
         }
+        // Seven plotted dates span only six intervals. Use the same week-ago quote as the lists when available.
+        val weekly = if (history == null || history.range == HistoryRange.WEEK) {
+            WeeklyPriceChange.publicQuote(prices, first, today)
+        } else null
         var scrub by remember(points, chart?.range, first.source) { mutableStateOf<Int?>(null) }
         val picked = scrub?.let { points?.getOrNull(it) }
 
@@ -285,18 +287,8 @@ internal fun PriceBox(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clearAndSetSemantics {},
                 )
-                points != null && history != null -> RangeBadge(points, first.currency)
-                points != null -> {
-                    val direction = PriceDirection.of(points.first().amountMinor, points.last().amountMinor)
-                    TrendBadge(
-                        stringResource(R.string.library_seven_days),
-                        direction,
-                        weeklyChangeDescription(WeeklyDirection(direction, coveredCopies = 1, pricedCopies = 1)),
-                    )
-                }
-                else -> WeeklyPriceChange.directionOfQuote(prices, first, now.toLocalDate())?.let { trend ->
-                    TrendBadge(stringResource(R.string.library_seven_days), trend.direction, weeklyChangeDescription(trend))
-                }
+                weekly != null -> TrendBadge(weeklyChangeShortText(weekly), weekly.direction, weeklyChangeDescription(weekly))
+                points != null -> RangeBadge(points, first.currency, includeAmount = history != null)
             }
         }
         val firstDate = PriceFreshness.of(first, now)

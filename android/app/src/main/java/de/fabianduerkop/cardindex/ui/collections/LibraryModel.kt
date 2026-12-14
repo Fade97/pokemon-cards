@@ -31,7 +31,7 @@ internal data class LibraryRow(
     val total: Int?,
     val quantity: Int,
     val quote: PriceQuote?,
-    val direction: PriceDirection?,
+    val weekly: PublicWeeklyChange?,
     val points: List<PricePoint>,
     val setName: String?,
 )
@@ -73,14 +73,14 @@ internal class LibraryPrices(
             // A series that stopped (the import paused) says nothing about today's price: no line, no change.
             .takeIf { it.size >= 2 && !it.last().date.isBefore(today.minusDays(WeeklyPriceChange.MAX_GAP_DAYS)) }
             .orEmpty()
-        val direction = quote?.let { WeeklyPriceChange.directionOfQuote(cached, it, today)?.direction }
-        return LibraryRow(card, total, quantity, quote, direction, points, set)
+        val weekly = quote?.let { WeeklyPriceChange.publicQuote(cached, it, today) }
+        return LibraryRow(card, total, quantity, quote, weekly, points, set)
     }
 
     /**
      * The hero's change: Pro the 30-day value of today's holdings from the real history, only when the same copies
      * are priced at both ends and the series reaches back the whole month; otherwise (and for free users) the 7-day
-     * direction from the price files. Null when neither is known. Never estimated.
+     * comparison from the price files. Null when neither is known. Never estimated.
      */
     fun change(copies: List<OwnedCopyEntity>, value: CollectionValue): LibraryChange? {
         if (history.isNotEmpty()) {
@@ -95,7 +95,7 @@ internal class LibraryPrices(
                 return LibraryChange.Amount(first.valueMinor, last.valueMinor, source.currency, first.date)
             }
         }
-        return WeeklyPriceChange.directionOfCopies(copies, prices, source, today)?.let { LibraryChange.Direction(it) }
+        return WeeklyPriceChange.publicCopies(copies, prices, source, today)?.let { LibraryChange.Week(it) }
     }
 
     private companion object {
@@ -103,10 +103,10 @@ internal class LibraryPrices(
     }
 }
 
-/** What the hero says about the collection's movement: Pro amounts, or the free direction only (#186). */
+/** What the hero says about the collection's movement: Pro amounts, or the public weekly percentage (#186). */
 internal sealed interface LibraryChange {
     data class Amount(val startMinor: Long, val endMinor: Long, val currency: String, val since: LocalDate) : LibraryChange
-    data class Direction(val trend: WeeklyDirection) : LibraryChange
+    data class Week(val trend: PublicWeeklyChange) : LibraryChange
 }
 
 internal val CollectionsUiState.homeSets: List<SetRowUi>

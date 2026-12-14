@@ -36,7 +36,7 @@ import de.fabianduerkop.cardindex.ui.theme.Spacing
 
 /**
  * A custom collection or All cards: the copies in it, sortable, each with its price and that price's
- * weekly change (#173; direction only without Pro, #186). Tapping a copy opens its card. Scanning into the binder and
+ * weekly change (#173; percentage without Pro, #186). Tapping a copy opens its card. Scanning into the binder and
  * adding copies already owned stay available at any size (screen audit); deleting the binder asks first.
  */
 @OptIn(ExperimentalLayoutApi::class)

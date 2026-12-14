@@ -22,11 +22,10 @@ import androidx.compose.ui.unit.dp
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.prices.PriceDirection
 import de.fabianduerkop.cardindex.data.prices.WeeklyChange
-import de.fabianduerkop.cardindex.data.prices.WeeklyDirection
+import de.fabianduerkop.cardindex.data.prices.PublicWeeklyChange
 import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.ui.components.JoinedText
-import de.fabianduerkop.cardindex.ui.components.PartSeparator
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import kotlin.math.abs
 
@@ -36,26 +35,12 @@ private fun WeeklyChange.magnitude(): String {
     return percentChange(startMinor, endMinor)?.let { "$amount ($it)" } ?: amount
 }
 
-/**
- * Pro: "+1,20 € (+12 %) over the last 7 days" or "No change over the last 7 days"; free (#186): only "Up over the
- * last 7 days", "Down …" or "No change …", never an amount or a percentage. Either way followed by "8 of 10 priced
- * copies" when the change doesn't cover every priced copy (#250).
- */
+/** The expanded copy row also reports coverage when only some copies have a comparison. */
 @Composable
-internal fun weeklyChangeText(trend: WeeklyTrend): String = weeklyChangeParts(trend).joinToString(PartSeparator)
-
-/** The facts of [weeklyChangeText], for a line that breaks only between them ([JoinedText]). */
-@Composable
-internal fun weeklyChangeParts(trend: WeeklyTrend): List<String> {
+private fun weeklyChangeParts(trend: WeeklyTrend): List<String> {
     val main = when (trend) {
         is WeeklyChange -> amountText(trend)
-        is WeeklyDirection -> stringResource(
-            when (trend.direction) {
-                PriceDirection.UP -> R.string.weekly_direction_up
-                PriceDirection.DOWN -> R.string.weekly_direction_down
-                PriceDirection.FLAT -> R.string.weekly_change_flat
-            },
-        )
+        is PublicWeeklyChange -> weeklyChangeShortText(trend)
     }
     if (!trend.partial) return listOf(main)
     return listOf(
@@ -64,22 +49,17 @@ internal fun weeklyChangeParts(trend: WeeklyTrend): List<String> {
     )
 }
 
-/** What TalkBack says: Pro the amounts, free only the direction (#186); both with their coverage when partial. */
+/** Keep the period and coverage in TalkBack even when the visible badge has only a percentage. */
 @Composable
 internal fun weeklyChangeDescription(trend: WeeklyTrend): String {
-    val main = when (trend) {
-        is WeeklyChange -> when (trend.direction) {
-            PriceDirection.UP -> stringResource(R.string.weekly_change_up_description, trend.magnitude())
-            PriceDirection.DOWN -> stringResource(R.string.weekly_change_down_description, trend.magnitude())
-            PriceDirection.FLAT -> stringResource(R.string.weekly_change_flat_description)
-        }
-        is WeeklyDirection -> stringResource(
-            when (trend.direction) {
-                PriceDirection.UP -> R.string.weekly_direction_up_description
-                PriceDirection.DOWN -> R.string.weekly_direction_down_description
-                PriceDirection.FLAT -> R.string.weekly_change_flat_description
-            },
-        )
+    val magnitude = when (trend) {
+        is WeeklyChange -> trend.magnitude()
+        is PublicWeeklyChange -> weeklyChangeShortText(trend).removePrefix("+").removePrefix("−")
+    }
+    val main = when (trend.direction) {
+        PriceDirection.UP -> stringResource(R.string.weekly_change_up_description, magnitude)
+        PriceDirection.DOWN -> stringResource(R.string.weekly_change_down_description, magnitude)
+        PriceDirection.FLAT -> stringResource(R.string.weekly_change_flat_description)
     }
     if (!trend.partial) return main
     val covered = pluralStringResource(
@@ -104,25 +84,11 @@ private fun amountText(change: WeeklyChange): String {
     }
 }
 
-/**
- * "+12 % · 7 days" for a narrow price column (a copy row's 128 dp): the percentage, or the amount when there is none.
- * The full amount and coverage stay in [weeklyChangeDescription] for TalkBack. Free uses the direction icon and period, with the full description for TalkBack.
- */
-@Composable
-internal fun weeklyChangeShortText(trend: WeeklyTrend): String {
-    val change = trend as? WeeklyChange ?: return stringResource(R.string.library_seven_days)
-    if (change.direction == PriceDirection.FLAT) return stringResource(R.string.weekly_change_short_flat)
-    val sign = if (change.direction == PriceDirection.UP) "+" else "−"
-    val size = percentChange(change.startMinor, change.endMinor) ?: Money.format(abs(change.deltaMinor), change.currency)
-    return stringResource(R.string.weekly_change_short, sign + size)
-}
+/** A zero starting value has no percentage. Only the Pro history can have this case. */
+internal fun weeklyChangeShortText(trend: WeeklyTrend): String =
+    trendPercent(trend.startMinor, trend.endMinor)
+        ?: if (trend is WeeklyChange) Money.format(trend.deltaMinor, trend.currency) else "–"
 
-/**
- * The weekly price change (#173) as one quiet line: an arrow, the signed amount and percentage, and "in 7 days"; for
- * free users (#186) the arrow and the direction in words only. Muted like the other secondary text, never red or
- * green: a quiet line on every row, not a ticker. The arrow, the sign and the words carry the direction, and TalkBack
- * hears [weeklyChangeDescription] instead of "minus" and symbols.
- */
 @Composable
 internal fun WeeklyChangeLine(
     change: WeeklyTrend,

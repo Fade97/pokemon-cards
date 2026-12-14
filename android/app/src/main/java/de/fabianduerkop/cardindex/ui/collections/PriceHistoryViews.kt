@@ -73,6 +73,7 @@ import de.fabianduerkop.cardindex.ui.theme.Spacing
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
+import java.util.Locale
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -123,7 +124,7 @@ internal fun HistoryRange.spokenLabel(): Int = when (this) {
 }
 
 /**
- * The Sunprint change pill: an arrow and a short text ("+12.6%", or "7 days" for the free direction) on a tint of the
+ * The Sunprint change pill: an arrow and a percentage ("+12.6%") on a tint of the
  * direction colour. The arrow and the sign carry the direction, not the colour alone; TalkBack hears [description].
  */
 @Composable
@@ -153,17 +154,17 @@ internal fun rangeChange(first: PricePoint, last: PricePoint, currency: String):
     val sign = when (direction) {
         PriceDirection.UP -> "+"
         PriceDirection.DOWN -> "−"
-        PriceDirection.FLAT -> "±"
+        PriceDirection.FLAT -> ""
     }
-    return RangeChange(direction, sign, Money.format(abs(delta), currency), percentChange(first.amountMinor, last.amountMinor))
+    return RangeChange(direction, sign, Money.format(abs(delta), currency), trendPercent(first.amountMinor, last.amountMinor))
 }
 
 /** The pill of [rangeChange]: the signed percentage, or the signed amount when there is none. */
 @Composable
-internal fun RangeBadge(points: List<PricePoint>, currency: String, modifier: Modifier = Modifier) {
+internal fun RangeBadge(points: List<PricePoint>, currency: String, modifier: Modifier = Modifier, includeAmount: Boolean = true) {
     val change = rangeChange(points.first(), points.last(), currency)
-    val short = change.sign + (change.percent ?: change.amount)
-    val spoken = change.sign + change.amount + change.percent?.let { " (${change.sign}$it)" }.orEmpty()
+    val short = change.percent ?: (change.sign + change.amount)
+    val spoken = if (includeAmount) change.sign + change.amount + change.percent?.let { " ($it)" }.orEmpty() else short
     TrendBadge(
         text = short,
         direction = change.direction,
@@ -285,6 +286,16 @@ internal fun percentChange(from: Long, to: Long): String? {
     if (ratio.signum() == 0) return null
     val format = NumberFormat.getPercentInstance().apply { maximumFractionDigits = if (ratio < BigDecimal("0.1")) 1 else 0 }
     return format.format(ratio)
+}
+
+/** Signed percentage for badges. For very small moves, the arrow gives the direction alongside "<0.1%". */
+internal fun trendPercent(from: Long, to: Long, locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String? {
+    if (from <= 0) return null
+    val format = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 1 }
+    if (from == to) return format.format(0)
+    val ratio = BigDecimal.valueOf(abs(to - from)).divide(BigDecimal.valueOf(from), 3, RoundingMode.HALF_UP)
+    if (ratio.signum() == 0) return "<" + format.format(BigDecimal("0.001"))
+    return (if (to > from) "+" else "−") + format.format(ratio)
 }
 
 // The study's 118 dp plot also includes the date labels below the line.

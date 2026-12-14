@@ -10,7 +10,6 @@ import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.model.PriceVariant
 import java.time.Instant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
@@ -66,7 +65,7 @@ class SunprintPricePanelTest {
 
         val flat = rangeChange(PricePoint(day, 1000), PricePoint(day.plusDays(30), 1000), "EUR")
         assertEquals(PriceDirection.FLAT, flat.direction)
-        assertNull(flat.percent)
+        assertEquals(trendPercent(1000, 1000), flat.percent)
     }
 
     @Test
