@@ -8,20 +8,37 @@ import XCTest
 import os
 @testable import Foilark
 
-/// Frames the handler received, awaitable one by one.
+/// Frames the handler received, awaitable one by one (in the order they arrived).
 private final class FrameInbox: @unchecked Sendable {
-    let frames: AsyncStream<(width: Int, height: Int)>
-    private let continuation: AsyncStream<(width: Int, height: Int)>.Continuation
-
-    init() {
-        (frames, continuation) = AsyncStream<(width: Int, height: Int)>.makeStream()
-    }
+    typealias Frame = (width: Int, height: Int)
+    private let lock = NSLock()
+    private var buffered: [Frame] = []
+    private var waiter: CheckedContinuation<Frame, Never>?
 
     func receive(_ buffer: CVPixelBuffer) {
-        continuation.yield((CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer)))
+        let frame: Frame = (CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer))
+        let waiting: CheckedContinuation<Frame, Never>? = lock.withLock {
+            if let waiter {
+                self.waiter = nil
+                return waiter
+            }
+            buffered.append(frame)
+            return nil
+        }
+        waiting?.resume(returning: frame)
     }
 
-    func finish() { continuation.finish() }
+    /// The next frame; waits for it when none has arrived yet.
+    func next() async -> Frame {
+        await withCheckedContinuation { continuation in
+            let ready: Frame? = lock.withLock {
+                if !buffered.isEmpty { return buffered.removeFirst() }
+                waiter = continuation
+                return nil
+            }
+            if let ready { continuation.resume(returning: ready) }
+        }
+    }
 }
 
 /// The still-image source driven by hand (`StillImageTicking.manual`): what the timer does on each tick, without the
@@ -41,7 +58,6 @@ final class StillImageFrameSourceTests: XCTestCase {
                                            ticking: .manual)
         defer { source.stop() }
         let inbox = FrameInbox()
-        defer { inbox.finish() }
         source.start { buffer, area in
             let width = CVPixelBufferGetWidth(buffer)
             let height = CVPixelBufferGetHeight(buffer)
@@ -50,11 +66,10 @@ final class StillImageFrameSourceTests: XCTestCase {
             inbox.receive(buffer)
         }
         var received: [Int] = []
-        var frames = inbox.frames.makeAsyncIterator()
         for _ in 0..<3 {
             try await source.tickUntilOffered()
-            let next = await frames.next()
-            received.append(try XCTUnwrap(next).width)
+            let frame = await inbox.next()
+            received.append(frame.width)
         }
         // The missing file is left out; the two images take turns.
         XCTAssertEqual(received, [120, 160, 120])
@@ -72,7 +87,6 @@ final class StillImageFrameSourceTests: XCTestCase {
         let source = StillImageFrameSource(imageURLs: [bundled], ticking: .manual)
         defer { source.stop() }
         let inbox = FrameInbox()
-        defer { inbox.finish() }
         XCTAssertFalse(source.tick(), "a frame before start")
         source.setSceneActive(false)
         source.start { buffer, _ in inbox.receive(buffer) }
@@ -82,9 +96,7 @@ final class StillImageFrameSourceTests: XCTestCase {
         XCTAssertFalse(source.tick(), "a frame while paused")
         source.setPaused(false)
         XCTAssertTrue(source.tick())
-        var frames = inbox.frames.makeAsyncIterator()
-        let next = await frames.next()
-        let frame = try XCTUnwrap(next)
+        let frame = await inbox.next()
         XCTAssertEqual(frame.width, 480)
         XCTAssertEqual(frame.height, 640)
         source.stop()
@@ -98,7 +110,6 @@ final class StillImageFrameSourceTests: XCTestCase {
         let inbox = FrameInbox()
         defer {
             release.finish()
-            inbox.finish()
             source.stop()
         }
         let count = OSAllocatedUnfairLock(initialState: 0)
@@ -110,17 +121,14 @@ final class StillImageFrameSourceTests: XCTestCase {
             inbox.receive(buffer)
             if number == 1 { for await _ in gate { break } }
         }
-        var frames = inbox.frames.makeAsyncIterator()
         XCTAssertTrue(source.tick())
-        let delivered = await frames.next()
-        XCTAssertNotNil(delivered)
+        _ = await inbox.next()
         // The first frame's analysis is suspended: every tick now is refused, however many come.
         for _ in 0..<20 { XCTAssertFalse(source.tick()) }
         XCTAssertEqual(count.withLock { $0 }, 1)
         release.yield(())
         try await source.tickUntilOffered()
-        let second = await frames.next()
-        XCTAssertNotNil(second)
+        _ = await inbox.next()
         XCTAssertEqual(count.withLock { $0 }, 2)
     }
 

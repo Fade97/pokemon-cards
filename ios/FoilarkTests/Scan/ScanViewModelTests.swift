@@ -434,10 +434,12 @@ final class ScanViewModelTests: XCTestCase {
         XCTAssertEqual(.reading, model.viewfinder.hint)
         let admitted = expectation(description: "the frame is admitted")
         let release = DispatchSemaphore(value: 0)
-        let handler = model.frameHandler(maker: { _ in
+        let width = ScanSamples.frameWidth
+        let height = ScanSamples.frameHeight
+        let handler = model.frameHandler(maker: { _ -> ScanFrame? in
             admitted.fulfill()
             release.wait()
-            return ScanFrame(width: ScanSamples.frameWidth, height: ScanSamples.frameHeight)
+            return ScanFrame(width: width, height: height)
         })
         let buffer = ScanPixelBuffer(value: try XCTUnwrap(ScanPixelBuffer.make(width: 4, height: 4)))
         let area = ScanGuide.forFrame(width: ScanSamples.frameWidth, height: ScanSamples.frameHeight).searchArea

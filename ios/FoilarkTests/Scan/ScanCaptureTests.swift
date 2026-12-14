@@ -7,7 +7,9 @@ import XCTest
 /// When the Scan screen's camera runs, and that its session outlives the view (review d5b).
 @MainActor
 final class ScanCaptureTests: XCTestCase {
-    private func wants(_ onScreen: Bool = true, _ engine: ScanEngineState, _ permission: CameraPermissionState = .authorized) -> Bool {
+    private func wants(
+        _ engine: ScanEngineState, permission: CameraPermissionState = .authorized, onScreen: Bool = true
+    ) -> Bool {
         ScanCaptureGate.wantsCapture(onScreen: onScreen, engine: engine, permission: permission)
     }
 
@@ -19,10 +21,10 @@ final class ScanCaptureTests: XCTestCase {
         XCTAssertFalse(wants(.noLanguages(broken: [])))
         XCTAssertFalse(wants(.failed(message: "model damaged")))
         // Another tab or destination, or a screen pushed over Scan.
-        XCTAssertFalse(wants(false, .ready(cards: 10, backend: .cpu)))
+        XCTAssertFalse(wants(.ready(cards: 10, backend: .cpu), onScreen: false))
         // The permission message instead of the picture.
-        XCTAssertFalse(wants(.ready(cards: 10, backend: .cpu), .notDetermined))
-        XCTAssertFalse(wants(.ready(cards: 10, backend: .cpu), .denied))
+        XCTAssertFalse(wants(.ready(cards: 10, backend: .cpu), permission: .notDetermined))
+        XCTAssertFalse(wants(.ready(cards: 10, backend: .cpu), permission: .denied))
     }
 
     func testTheSessionSurvivesItsViewAndIsNewForNewServices() {
