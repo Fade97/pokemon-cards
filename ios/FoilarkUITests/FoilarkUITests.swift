@@ -429,7 +429,8 @@ final class FoilarkUIAccessibilityTests: FoilarkUIFlowCase {
 
 /// How long opening the featured set takes on Collections (task d5b): a tap scrolls the list to the set (taller than
 /// the screen at AX5) and opens it. On the iPad at AX5 the app's main thread used to stay busy for minutes there, after
-/// the accessibility audit had scrolled the list; the audit runs first here, as in the AX5 flow.
+/// the accessibility audit had scrolled the list (a lazy stack re-anchoring its offset on every pass, see
+/// docs/ios/ACCESSIBILITY.md); the audit runs first here, as in the AX5 flow.
 final class FoilarkUICollectionsTimingTests: FoilarkUIFlowCase {
     /// Well above a normal run on a busy CI simulator (4 to 7 s), far below the old hang.
     private static let budget: TimeInterval = 30
@@ -452,7 +453,9 @@ final class FoilarkUICollectionsTimingTests: FoilarkUIFlowCase {
         }
         let start = Date()
         set.tap()
-        let reached = element("set.slot.006").waitForExistence(timeout: Self.budget)
+        // Any slot of the set screen: on an iPhone at AX5 the grid's first page ends before 006.
+        let slot = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'set.slot.'")).firstMatch
+        let reached = slot.waitForExistence(timeout: Self.budget)
         let seconds = Date().timeIntervalSince(start)
         print("TIMING \(name): opening the featured set took \(String(format: "%.1f", seconds)) s")
         XCTAssertTrue(reached, "the set detail after \(Int(seconds)) s")

@@ -118,7 +118,28 @@ below 4.5:1 at rest; nothing in the tokens changed.
 
 ## Open items
 
-- **iPad, AX5, landscape**: the app's main thread stays busy for minutes when XCUITest asks the Collections list to scroll a set
-  card (taller than the screen) into view (`Scroll element to visible`); the same happened before this task's changes. The
-  AX5 iPad flow therefore leaves out set → card → viewer → copy sheet. A swipe by hand scrolls the list normally. Needs its own
-  investigation (the lazy list with one very tall featured card).
+- None from task d3's list. The iPad hang is fixed (below); the tab bar and sidebar labels use the large content viewer.
+
+## The iPad Collections hang (task d5b)
+
+What happened: on an iPad at AX5, once the accessibility audit (or VoiceOver, or XCUITest's scroll to an element) had
+scrolled Collections next to the featured set, the main thread stayed at 100 % for minutes and XCUITest gave up
+("main thread busy for 30 s"). Without the audit the same flow passed.
+
+Cause, from `sample` of the app during the hang (CI probe, run 49206449168): every frame ran a SwiftUI transaction in
+which the `LazyVStack` re-measured its height estimates (`LazyStack.measureEstimates`, `LazyHVStack.lengthAndSpacing`)
+and the scroll view moved its offset to keep the visible rows in place (`ScrollViewAdjustedState.adjustOffsetIfNeeded`).
+At AX5 the featured set card is many times taller than a set row, so the estimate for the rows not laid out changed with
+every set of rows realised, the offset moved, other rows were realised, and the loop never settled.
+
+Fix: Collections lays its rows out in a plain `VStack` (a collection has tens of sets, not thousands), and the view switch
+pinned under the bar is an overlay instead of a lazy pinned section header (`PinnedCollectionsSwitch`). The pin flag lives
+in an observable box (`CollectionsSwitchPin`, with 8 pt hysteresis) that only the switch and the bar read, and
+`PearlScrollView` reports "scrolled" through `onGeometryChange` once per change instead of a preference on every pass.
+
+Test: `FoilarkUICollectionsTimingTests` (CI job `ui`, iPhone and iPad) runs the audit on Collections at AX5 (landscape,
+portrait) and at the default size, then taps the featured set; opening it must take under 30 s (3 to 4 s on CI, before
+the fix it never finished). The AX5 flow walks set → card → viewer → copy sheet on the iPad again.
+
+Since the sidebar rows stop growing at `xxxLarge`, the audit reports "Dynamic Type font sizes are partially unsupported"
+on them (informational, like the system tab bar); the large content viewer shows the label.
