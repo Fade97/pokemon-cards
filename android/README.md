@@ -176,6 +176,33 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
   row takes its name from the pack in the phone's language if installed, else English.
 - The backend base URL is the `API_BASE_URL` BuildConfig field (prices and packs, same Worker); see Prices below.
 
+## Capture lab (Foilark Dev)
+
+Open **Settings → Developer tools → Lab**. Choose **Labels** before taking a photo.
+The shutter records the whole image even for **No card**, without using a detector, OCR or
+language pack. **Gallery** opens a preview. Tap the check mark to save a copy or discard it.
+The original gallery item stays untouched. Labels carry over to the next shot.
+
+For **Split card**, choose **First half**, take the photo, then photograph the counterpart.
+The lab selects **Second half** automatically. Only consecutive first and second halves are
+linked. **Together** saves both in one frame. Select the photo count to review and edit labels.
+Changing a half's position or card type breaks its link. **Undo** removes the last saved copy.
+The session persists across app restarts. Use **⋯ → Recognition diagnostics** for the existing
+recognition and finish-burst tools.
+
+The app keeps the JPEGs and a versioned manifest in its own external files directory. No
+images from this workflow are added to the collection, device gallery, backups or upload queue.
+Pull the directory before uninstalling Foilark Dev or clearing its storage.
+
+```sh
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/lab-captures ./lab-captures
+```
+
+`session.json` format 1 contains an ordered `photos` array. Each row gives the image UUID,
+relative JPEG filename, UTC timestamp, source, subject, sleeve and holder. Split photos also
+have a `part`. Only linked halves share a `pairId`. Camera JPEGs retain their orientation
+metadata. Gallery copies are re-encoded with a target long edge of at most 4096 px.
+
 ## Recognition lab (debug builds)
 
 Debug builds expose **Lab** under **Settings → Developer tools**. The lab is a test bench for the recognition models from

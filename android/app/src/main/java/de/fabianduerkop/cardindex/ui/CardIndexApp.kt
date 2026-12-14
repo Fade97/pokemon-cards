@@ -49,6 +49,8 @@ import androidx.navigation.navigation
 import de.fabianduerkop.cardindex.ui.collections.collectionsGraph
 import de.fabianduerkop.cardindex.ui.contributions.ContributionConsentScreen
 import de.fabianduerkop.cardindex.ui.contributions.ContributionsScreen
+import de.fabianduerkop.cardindex.BuildConfig
+import de.fabianduerkop.cardindex.ui.lab.CaptureLabScreen
 import de.fabianduerkop.cardindex.ui.lab.LabScreen
 import de.fabianduerkop.cardindex.ui.components.DesignGalleryScreen
 import de.fabianduerkop.cardindex.ui.navigation.AppNavigationBar
@@ -203,7 +205,7 @@ private fun AppContent(navController: NavHostController) {
                     composable(route) {
                         SettingsScreen(
                             languagesOnly = languages,
-                            onOpenLab = { navController.navigate(LAB_ROUTE) },
+                            onOpenLab = { navController.navigate(if (BuildConfig.BUILD_TYPE == "develop") CAPTURE_ROUTE else LAB_ROUTE) },
                             onOpenCard = { id, lang -> navController.navigate(CollectionsRoutes.card(id, lang)) },
                             onBack = { navController.popBackStack() },
                             onOpenConsent = { navController.navigate(CONSENT_ROUTE) },
@@ -219,6 +221,14 @@ private fun AppContent(navController: NavHostController) {
                 composable(CONTRIBUTIONS_ROUTE) { ContributionsScreen(onBack = { navController.popBackStack() }) }
                 if (DebugTools.AVAILABLE) {
                     composable(DESIGN_ROUTE) { DesignGalleryScreen(onBack = { navController.popBackStack() }) }
+                    if (BuildConfig.BUILD_TYPE == "develop") {
+                        composable(CAPTURE_ROUTE) {
+                            CaptureLabScreen(
+                                onBack = { navController.popBackStack() },
+                                onDiagnostics = { navController.navigate(LAB_ROUTE) },
+                            )
+                        }
+                    }
                     composable(LAB_ROUTE) {
                         DetailScaffold(stringResource(R.string.scan_open_lab), onBack = { navController.popBackStack() }) {
                             LabScreen(Modifier.padding(it).consumeWindowInsets(it))
@@ -239,7 +249,8 @@ private const val SETTINGS_ROUTE = "settings"
 private const val LANGUAGES_ROUTE = "settings/languages"
 private const val SETTINGS_HOME_ROUTE = "settings/home"
 
-/** The recognition lab, a debug-only test bench reached from the Scan screen. */
+/** Lab tools open from Settings → Developer tools. */
+private const val CAPTURE_ROUTE = "lab/capture"
 private const val LAB_ROUTE = "lab"
 
 /** The review queue of unsure scans, opened from the Scan screen's tray. */

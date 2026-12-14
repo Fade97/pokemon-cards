@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_lab">Capture lab</string>
+    <string name="capture_diagnostics">Recognition diagnostics</string>
+    <string name="capture_local">Photos and labels stay on this device. They are separate from your collection and training contributions.</string>
+    <string name="capture_labels">Labels</string>
+    <string name="capture_photo_labels">Photo labels</string>
+    <string name="capture_type">Card type</string>
+    <string name="capture_empty">No card</string>
+    <string name="capture_standard">Standard</string>
+    <string name="capture_full">Full art</string>
+    <string name="capture_split">Split card</string>
+    <string name="capture_part">Split card position</string>
+    <string name="capture_first">First half</string>
+    <string name="capture_second">Second half</string>
+    <string name="capture_together">Together</string>
+    <string name="capture_sleeve">Sleeve</string>
+    <string name="capture_holder">Holder</string>
+    <string name="capture_none">None</string>
+    <string name="capture_single">Single sleeve</string>
+    <string name="capture_double">Double sleeve</string>
+    <string name="capture_toploader">Top loader</string>
+    <string name="capture_case">Grading case</string>
+    <string name="capture_bare">Unprotected</string>
+    <string name="capture_background">Background only</string>
+    <string name="capture_reset">Reset</string>
+    <string name="capture_discard">Discard</string>
+    <string name="capture_shutter">Capture photo</string>
+    <string name="capture_import">Save selected photo</string>
+    <string name="capture_session">This session</string>
+    <string name="capture_no_photos">Your labelled photos will appear here.</string>
+    <string name="capture_review">Tap a photo to correct its labels.</string>
+    <string name="capture_edit">Edit photo %1$d</string>
+    <string name="capture_note">These labels stay selected for the next photo.</string>
+    <string name="capture_empty_note">Save the entire frame without a card or a match.</string>
+    <string name="capture_first_note">Take the first photo, then swap in the second half.</string>
+    <string name="capture_second_note">The next photo completes the pair.</string>
+    <string name="capture_single_note">This half will be saved on its own.</string>
+    <string name="capture_pair">Pair %1$d</string>
+    <string name="capture_saved">Photo saved</string>
+    <string name="capture_next">First half saved. Capture the second half.</string>
+    <string name="capture_paired">Pair complete</string>
+    <string name="capture_undone">Last photo removed</string>
+    <string name="capture_failed">Could not save your changes. Check storage and try again.</string>
+    <string name="capture_unavailable">Camera unavailable. Try Gallery or reopen the lab.</string>
+    <string name="capture_permission">Allow camera access to take photos, or use Gallery.</string>
+    <string name="capture_bad_photo">Cannot open this image. Choose a different photo.</string>
+    <string name="capture_load_error">Could not open the session. Check storage and reopen the lab.</string>
+    <string name="capture_image">Photo %1$d</string>
+    <plurals name="capture_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+</resources>
