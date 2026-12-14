@@ -5,10 +5,8 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -76,40 +74,41 @@ fun LanguagePickerScreen(onDone: () -> Unit, viewModel: LanguagesViewModel = lan
     var touched by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     val picked = state.pickerChoice(touched, deviceLanguage)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.gutter, vertical = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            LumifoilWordmark()
-            Text(
-                stringResource(R.string.packs_picker_title),
-                Modifier.padding(top = Spacing.sm).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                stringResource(R.string.packs_picker_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            CatalogNotice(state.catalog, onRetry = viewModel::refreshCatalog)
-            Column {
-                state.rows.forEach { row ->
-                    LanguageCheckRow(row, checked = row.code in picked) {
-                        touched = if (row.code in picked) picked - row.code else picked + row.code
+        Column(Modifier.safeDrawingPadding().padding(horizontal = Spacing.gutter)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                LumifoilWordmark()
+                Text(
+                    stringResource(R.string.packs_picker_title),
+                    Modifier.padding(top = Spacing.sm).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    stringResource(R.string.packs_picker_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CatalogNotice(state.catalog, onRetry = viewModel::refreshCatalog)
+                Column {
+                    state.rows.forEach { row ->
+                        LanguageCheckRow(row, checked = row.code in picked) {
+                            touched = if (row.code in picked) picked - row.code else picked + row.code
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
+                MobileDataSwitch(state.mobileData, viewModel::setMobileData)
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (picked.isNotEmpty() && state.catalog == CatalogStatus.Ready) {
                 Text(
                     stringResource(R.string.packs_picker_total, size(state.downloadSize(picked))),
+                    modifier = Modifier.padding(top = Spacing.sm),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            MobileDataSwitch(state.mobileData, viewModel::setMobileData)
             PrimaryButton(
                 stringResource(R.string.packs_picker_download),
                 onClick = {
@@ -136,7 +135,7 @@ fun LanguagePickerScreen(onDone: () -> Unit, viewModel: LanguagesViewModel = lan
 private fun MobileDataSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     SwitchRow(
         title = stringResource(R.string.packs_mobile_data),
-        hint = stringResource(R.string.packs_mobile_data_hint),
+        hint = stringResource(if (checked) R.string.packs_mobile_data_hint_on else R.string.packs_mobile_data_hint),
         checked = checked,
         onCheckedChange = onCheckedChange,
     )
@@ -231,14 +230,18 @@ fun LanguagesSection(viewModel: LanguagesViewModel = languagesViewModel()) {
     state.syncError?.takeIf { !state.syncing && state.catalog == CatalogStatus.Ready }?.let {
         StatusNotice(stringResource(R.string.packs_sync_failed, it), tone = NoticeTone.ERROR)
     }
-    SecondaryButton(
-        stringResource(R.string.packs_add),
-        onClick = { adding = true },
-        enabled = state.addable.any { it.available },
-        icon = R.drawable.ic_add,
-    )
-    // Room between the button and the switch, as between the other settings groups (#218).
-    Spacer(Modifier.height(Spacing.sm))
+    if (state.catalog == CatalogStatus.Ready && state.addable.none { it.available }) {
+        // Nothing left to add: said in words, not as a disabled button next to the mobile-data switch, which made
+        // the connection look like the reason (#250).
+        SettingsHint(stringResource(R.string.packs_all_installed))
+    } else {
+        SecondaryButton(
+            stringResource(R.string.packs_add),
+            onClick = { adding = true },
+            enabled = state.addable.any { it.available },
+            icon = R.drawable.ic_add,
+        )
+    }
     MobileDataSwitch(state.mobileData, viewModel::setMobileData)
 
     if (adding) AddLanguagesDialog(state, onDismiss = { adding = false }) { picked ->
@@ -248,8 +251,10 @@ fun LanguagesSection(viewModel: LanguagesViewModel = languagesViewModel()) {
     removing?.let { code ->
         ConfirmDialog(
             title = stringResource(R.string.packs_remove_title, languageName(code)),
-            text = stringResource(R.string.packs_remove_text),
+            // The last language stops scanning altogether: say so, not only that its cards go unrecognized (#221).
+            text = stringResource(if (installed.size <= 1) R.string.packs_remove_last_text else R.string.packs_remove_text),
             confirmLabel = stringResource(R.string.packs_remove),
+            destructive = true,
             onConfirm = {
                 viewModel.remove(code)
                 removing = null
@@ -273,13 +278,14 @@ private fun InstalledLanguageRow(row: LanguageRow, mobileData: Boolean, onRemove
                     color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // Ends on the right edge like the switches below it, in the error colour: it removes recognition (#218).
+            // Ends on the right edge like the switches below it (#218). A quiet action: a red word beside every language
+            // was louder than the section heading; the confirmation says what removing costs (#221).
             TextAction(
                 stringResource(R.string.packs_remove),
                 onClick = onRemove,
                 modifier = Modifier.offset(x = TextActionInset),
                 contentDescription = stringResource(R.string.packs_remove_language, name),
-                destructive = true,
+                muted = true,
             )
         }
         (row.progress as? LanguageProgress.Downloading)?.let { p ->

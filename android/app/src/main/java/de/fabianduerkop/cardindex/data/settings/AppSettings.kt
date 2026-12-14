@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+enum class Appearance { SYSTEM, LIGHT, DARK }
+
 /** User settings in SharedPreferences; a handful of flags don't justify DataStore yet. */
 class AppSettings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -25,6 +27,12 @@ class AppSettings(context: Context) {
         // Before #253 the consent sat in "settings", which is backed up. Its version (train-1) is out of date anyway.
         if (prefs.contains(KEY_CONTRIBUTION_CONSENT)) prefs.edit { remove(KEY_CONTRIBUTION_CONSENT) }
     }
+
+    var appearance: Appearance
+        get() = Appearance.entries.firstOrNull { it.name == prefs.getString(KEY_THEME, null) } ?: Appearance.SYSTEM
+        set(value) = prefs.edit { putString(KEY_THEME, value.name) }
+
+    val appearanceFlow = observe { appearance }
 
     /** Show the user's own photo of a copy instead of the CDN image wherever both exist. */
     var preferOwnPhotos: Boolean
@@ -167,6 +175,7 @@ class AppSettings(context: Context) {
     private companion object {
         /** File name of [consentPrefs]; the backup rules exclude `contribution_consent.xml`. */
         const val CONSENT_PREFS = "contribution_consent"
+        const val KEY_THEME = "appearance"
         const val KEY_PREFER_OWN_PHOTOS = "prefer_own_photos"
         const val KEY_PRICE_SOURCE = "price_source"
         const val KEY_CONTRIBUTION_CONSENT = "contribution_consent"

@@ -1,0 +1,276 @@
+@font-face {
+  font-family: Schibsted;
+  src: url("../../../../android/app/src/main/res/font/schibsted_grotesk.ttf") format("truetype");
+  font-weight: 400 900;
+}
+
+@page {
+  size: 111mm 154mm;
+  margin: 0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  --ink: #171715;
+  --paper: #faf2df;
+  --red: #ff593e;
+  --width: 105mm;
+  --height: 148mm;
+  --bleed: 3mm;
+  --gutter: 6.5mm;
+  --masthead: 14mm;
+  --hero-height: 89.5mm;
+  margin: 0;
+  font-family: Schibsted, sans-serif;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+p, h1, h2, ol { margin: 0; }
+
+.sheet {
+  width: calc(var(--width) + 2 * var(--bleed));
+  height: calc(var(--height) + 2 * var(--bleed));
+  padding: var(--bleed);
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.artboard { position: relative; width: var(--width); height: var(--height); }
+
+.masthead {
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--bleed));
+  left: calc(-1 * var(--bleed));
+  right: calc(-1 * var(--bleed));
+  height: calc(var(--masthead) + var(--bleed));
+  padding: calc(var(--bleed) + 1.5mm) calc(var(--gutter) + var(--bleed)) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--red);
+}
+
+.brand { font-size: 6.55mm; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+
+.recruitment {
+  font-size: 3.65mm;
+  font-weight: 850;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+
+.hero {
+  position: absolute;
+  top: 0;
+  inset-inline: calc(-1 * var(--bleed));
+  height: var(--hero-height);
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.hero-content { position: relative; height: 100%; margin-inline: var(--bleed); }
+
+.photo { position: absolute; left: 36mm; top: 43.5mm; width: 86mm; }
+
+.viewfinder {
+  position: absolute;
+  left: 63mm;
+  top: 44.5mm;
+  width: 38mm;
+  height: 42mm;
+  --arm: 4mm;
+  --stroke: .8mm;
+}
+
+.viewfinder i {
+  position: absolute;
+  width: var(--arm);
+  height: var(--arm);
+  border: 0 solid var(--red);
+}
+
+.viewfinder i:nth-child(1) { top: 0; left: 0; border-width: var(--stroke) 0 0 var(--stroke); }
+.viewfinder i:nth-child(2) { top: 0; right: 0; border-width: var(--stroke) var(--stroke) 0 0; }
+.viewfinder i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 var(--stroke) var(--stroke); }
+.viewfinder i:nth-child(4) { bottom: 0; right: 0; border-width: 0 var(--stroke) var(--stroke) 0; }
+
+.hero h1,
+.sub,
+.description,
+.offline,
+.terms {
+  position: absolute;
+  left: var(--gutter);
+}
+
+.hero h1 {
+  top: 18mm;
+  font-size: 15.75mm;
+  font-weight: 900;
+  letter-spacing: -.027em;
+  word-spacing: .075em;
+  line-height: .83;
+  text-transform: uppercase;
+}
+
+.hero h1 span, .sub span, .description span { display: block; }
+.hero h1 span:last-child { color: var(--red); }
+
+.sub {
+  top: 46.6mm;
+  font-size: 5.5mm;
+  font-weight: 850;
+  letter-spacing: -.025em;
+  line-height: 1.02;
+}
+
+.description {
+  top: 60.4mm;
+  font-size: 3.25mm;
+  font-weight: 750;
+  letter-spacing: -.022em;
+  line-height: 1.27;
+}
+
+.offline,
+.terms {
+  font-size: 2.9mm;
+  font-weight: 540;
+  letter-spacing: -.01em;
+  line-height: 1.28;
+}
+
+.offline { top: 70.6mm; }
+.terms { top: 79.6mm; }
+
+.join { position: absolute; inset: 92.6mm var(--gutter) 5mm; }
+
+.join h2 {
+  font-size: 5.45mm;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.017em;
+  text-transform: uppercase;
+}
+
+.join-url {
+  position: absolute;
+  right: 0;
+  top: 31.25mm;
+  width: 29.7mm;
+  text-align: center;
+  color: var(--ink);
+  font-size: 2.67mm;
+  font-weight: 780;
+  letter-spacing: -.023em;
+  text-decoration-color: #bb2918;
+  text-decoration-thickness: .33mm;
+  text-underline-offset: .52mm;
+}
+
+.qr {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 29.7mm;
+  padding: 3.6mm;
+  background: #fff;
+}
+
+.qr img { display: block; width: 100%; height: auto; }
+
+.tap, .appshot { display: none; }
+
+.commit, .account { position: absolute; left: 0; width: 57mm; }
+.commit { top: 7.2mm; font-size: 3.9mm; font-weight: 850; line-height: 1.08; letter-spacing: -.02em; }
+.account { top: 16.4mm; font-size: 2.9mm; line-height: 1.25; letter-spacing: -.015em; }
+
+.steps {
+  position: absolute;
+  top: 24.6mm;
+  width: 57mm;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 3.24mm;
+  font-weight: 730;
+  letter-spacing: -.02em;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 5.1mm 1fr;
+  align-items: center;
+  min-height: 4.6mm;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  font-weight: 900;
+  color: #a62b18;
+}
+
+.disclaimer {
+  position: absolute;
+  inset: auto 0 0;
+  border-top: .27mm solid var(--ink);
+  padding-top: 1.6mm;
+  font-size: 2.82mm;
+  letter-spacing: -.025em;
+  line-height: 1.14;
+}
+
+.phone {
+  --width: 1080px;
+  --height: 1920px;
+  --bleed: 0px;
+  --gutter: 67px;
+  --masthead: 142px;
+  --hero-height: 1040px;
+}
+
+.phone .brand { font-size: 69px; }
+.phone .recruitment { font-size: 40px; }
+.phone .hero h1 { top: 194px; font-size: 162px; }
+.phone .photo { left: 392px; top: 547px; width: 874px; }
+
+.phone .viewfinder {
+  left: 676px;
+  top: 563px;
+  width: 361px;
+  height: 411px;
+  --arm: 43px;
+  --stroke: 9px;
+}
+
+.phone .sub { top: 488px; font-size: 56px; }
+.phone .description { top: 630px; font-size: 39px; }
+.phone .offline { top: 760px; font-size: 33px; }
+.phone .terms { top: 880px; font-size: 33px; }
+.phone .join { top: 1090px; bottom: 53px; }
+.phone .join h2 { font-size: 69px; }
+
+/* Chat: nobody can scan a code on their own screen, so the card points to the link in the message and shows the
+   app where the QR code was. */
+.phone .join-url, .phone .qr { display: none; }
+.phone .tap { display: block; position: absolute; top: 92px; left: 0; right: 0; font-size: 54px; font-weight: 900;
+  line-height: 1.08; letter-spacing: -.02em; color: #c23a22; }
+.phone .tap span { display: block; color: var(--ink); text-decoration: underline #bb2918 6px; text-underline-offset: 10px; }
+.phone .commit { top: 250px; width: 640px; font-size: 44px; }
+.phone .account { top: 364px; width: 640px; font-size: 32px; }
+.phone .appshot { display: block; position: absolute; right: 0; top: 250px; width: 230px; border-radius: 18px;
+  border: 3px solid var(--ink); }
+.phone .steps { top: 500px; width: auto; font-size: 35px; }
+.phone .steps li { grid-template-columns: 43px 1fr; min-height: 58px; }
+
+.phone .disclaimer {
+  border-top-width: 3px;
+  padding-top: 19px;
+  font-size: 29px;
+}

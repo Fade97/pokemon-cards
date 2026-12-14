@@ -11,7 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 private val LocalLumifoilColors = staticCompositionLocalOf { LightExtraColors }
 
 /**
- * App theme, direction Pearl (ADR 0014): light porcelain by day, its companion night scheme when the system is
+ * App theme, direction Sunprint (ADR 0014): warm paper by day, its companion night scheme when the system is
  * dark. No dynamic colour: the palette is part of the design.
  */
 @Composable
@@ -19,14 +19,14 @@ fun LumifoilTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composab
     CompositionLocalProvider(LocalLumifoilColors provides if (darkTheme) DarkExtraColors else LightExtraColors) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = PearlTypography,
-            shapes = PearlShapes,
+            typography = SunprintTypography,
+            shapes = SunprintShapes,
             content = content,
         )
     }
 }
 
-/** Pearl's roles beyond Material: `LumifoilTheme.colors.positive`, `LumifoilTheme.colors.camera`, … */
+/** Sunprint's roles beyond Material: `LumifoilTheme.colors.positive`, `LumifoilTheme.colors.camera`, … */
 object LumifoilTheme {
     val colors: LumifoilColors
         @Composable @ReadOnlyComposable

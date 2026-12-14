@@ -44,6 +44,7 @@ import de.fabianduerkop.cardindex.data.prices.PriceRepository
 import de.fabianduerkop.cardindex.data.prices.PriceSelection
 import de.fabianduerkop.cardindex.data.prices.WeeklyPriceChange
 import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
+import de.fabianduerkop.cardindex.data.scan.CopyDefaults
 import de.fabianduerkop.cardindex.model.Edition
 import de.fabianduerkop.cardindex.model.Finish
 import de.fabianduerkop.cardindex.model.PriceSource
@@ -80,9 +81,26 @@ private fun <T> Flow<T>.stateIn(vm: ViewModel, initial: T): StateFlow<T> =
 /** Null selection in the UI means every language. */
 private fun Set<String>.orAll(): Set<String>? = ifEmpty { null }
 
-/** The copy whose printing the card detail prices: one in the shown language, else any; null if none is owned. */
+/**
+ * The copy whose printing the card detail prices: one in the shown language; null when none is, so the shown print
+ * is priced as itself (its default printing), never with another language's finish or edition (#250).
+ */
 internal fun CardDetail.pricedCopy(): OwnedCopyEntity? =
-    copies.firstOrNull { it.card.language == card.language }?.copy ?: copies.firstOrNull()?.copy
+    copies.firstOrNull { it.card.language == card.language }?.copy
+
+/**
+ * The finish and edition the card detail prices, charts and alerts: [pricedCopy]'s, else the shown print's default
+ * printing, the only finish it was printed in (a holo-only rare) or Normal, unlimited (#250).
+ */
+internal fun CardDetail.pricedPrinting(): Pair<Finish, Edition> =
+    pricedCopy()?.let { it.finish to it.edition } ?: (CopyDefaults.finishFor(card.printings) to CopyDefaults.edition)
+
+/** A card's 7D tab uses the same public prices even when the device cannot fetch Pro months (#270). */
+internal fun CardDetailUiState.publicWeek(language: String, today: LocalDate): HistoryUiState {
+    val (finish, edition) = detail?.pricedPrinting() ?: (CopyDefaults.finish to CopyDefaults.edition)
+    val (main, other) = PriceSelection.pair(prices, source, finish, edition, language)
+    return publicWeek(prices, main ?: other, source.forLanguage(language), finish, edition, today, priceLoad)
+}
 
 /**
  * Range and refresh of a Pro price chart (#17), shared by the card detail and the collections screen: while Pro is on,
@@ -94,14 +112,16 @@ private class HistoryChart(
     private val repository: PriceHistoryRepository,
     private val isPro: Flow<Boolean>,
     cardIds: Flow<Set<String>>,
+    /** Only single-card quotes include a public week. A portfolio always needs Pro history. */
+    private val publicWeek: Flow<HistoryUiState>? = null,
 ) {
-    val range = MutableStateFlow(HistoryRange.QUARTER)
+    val range = MutableStateFlow(if (publicWeek != null) HistoryRange.WEEK else HistoryRange.MONTH)
     private val status = MutableStateFlow(HistoryStatus.LOADING)
 
     init {
         scope.launch {
             combine(isPro, range, cardIds.distinctUntilChanged(), ::Triple).collectLatest { (pro, range, ids) ->
-                if (!pro) return@collectLatest
+                if (!pro || (range == HistoryRange.WEEK && publicWeek != null)) return@collectLatest
                 if (ids.isEmpty()) {
                     status.value = HistoryStatus.READY
                     return@collectLatest
@@ -116,16 +136,17 @@ private class HistoryChart(
         }
     }
 
-    /** Null without Pro; otherwise [points] over the chosen range, computed off the main thread. */
-    fun state(points: (from: LocalDate) -> Flow<Pair<List<PricePoint>, String>>): Flow<HistoryUiState?> =
+    /** Null without Pro; otherwise [points] over the chosen range in a market, computed off the main thread. */
+    fun state(points: (from: LocalDate) -> Flow<Pair<List<PricePoint>, PriceSource>>): Flow<HistoryUiState?> =
         isPro.distinctUntilChanged().flatMapLatest { pro ->
             if (!pro) {
                 flowOf(null)
             } else {
-                range.flatMapLatest { range ->
+                range.flatMapLatest rangeFlow@{ range ->
+                    if (range == HistoryRange.WEEK && publicWeek != null) return@rangeFlow publicWeek
                     val from = range.from(repository.today())
-                    combine(points(from).flowOn(Dispatchers.Default), status) { (values, currency), status ->
-                        HistoryUiState(range, values, currency, status)
+                    combine(points(from).flowOn(Dispatchers.Default), status) { (values, source), status ->
+                        HistoryUiState(range, values, source.currency, status, source)
                     }
                 }
             }
@@ -145,6 +166,8 @@ data class SetRowUi(
     val priceDate: Instant? = null,
     val series: String? = null,
     val art: List<CardEntity> = emptyList(),
+    /** The market [value] comes from, named even when nothing is priced there ("No TCGplayer price", #221). */
+    val source: PriceSource = PriceSource.CARDMARKET,
 ) {
     /**
      * Owned numbers counted like the set detail's header (`006` and `6` are one slot), so the row, the cover and the
@@ -170,6 +193,8 @@ data class CollectionsUiState(
     val source: PriceSource = PriceSource.CARDMARKET,
     /** Newest market date among the cached prices of owned cards. */
     val priceDate: Instant? = null,
+    /** Each binder is valued independently. A copy in two binders still counts only once in [value]. */
+    val binderValues: Map<Long, CollectionValue> = emptyMap(),
     /** Each custom collection's cover by collection id (#172); empty binders have none. */
     val covers: Map<Long, BinderCover> = emptyMap(),
     /** The All cards row's cover: the most valuable card overall. */
@@ -189,14 +214,12 @@ val CollectionsUiState.otherSets: List<SetRowUi>
 internal fun featuredSet(sets: List<SetRowUi>, pinnedId: String?): SetRowUi? =
     sets.firstOrNull { it.completion.setId == pinnedId } ?: sets.maxByOrNull { it.value?.amountMinor ?: 0L }
 
-/**
- * The three views of the Collections home (#164), switched below the value header so binders and the wishlist don't
- * sink below every set. In switch order.
- */
+/** Legacy SETS and BINDERS preferences both open the new Collections tab. */
 enum class CollectionsView {
     SETS,
     BINDERS,
     WISHLIST,
+    OWNED,
     ;
 
     companion object {
@@ -208,13 +231,68 @@ enum class CollectionsView {
 /** A recap the Collections home offers (#175); [new] until opened. */
 data class RecapEntry(val period: RecapPeriod, val new: Boolean)
 
-private data class CollectionsBase(
+internal data class CollectionsBase(
     val languages: List<String>,
     val chosen: Set<String>,
     val copies: List<CopyWithCard>,
     val completion: List<SetCompletion>,
     val collections: List<CollectionSummary>,
 )
+
+/** Shared by the unfiltered home and the manager, so both count slots and value the same copies. */
+internal fun collectionOverview(
+    b: CollectionsBase,
+    priceMap: Map<String, List<CachedPriceEntity>>,
+    source: PriceSource,
+    pinnedId: String?,
+    members: Map<Long, Set<Long>>,
+    photos: OwnPhotos,
+): CollectionsUiState {
+    val inFilter = b.copies.filter { b.chosen.isEmpty() || it.card.language in b.chosen }
+    val bySet = inFilter.groupBy { it.set.id }
+    val sets = b.completion.map { completion ->
+        val copies = bySet[completion.setId].orEmpty()
+        SetRowUi(
+            completion = completion,
+            ownedSlots = copies.mapTo(HashSet()) { numberKey(it.card.localId) },
+            value = PriceSelection.total(copies.map { it.copy }, priceMap, source),
+            priceDate = PriceSelection.totalDate(copies.map { it.copy }, priceMap, source),
+            series = copies.firstOrNull()?.set?.series?.takeIf { it.isNotBlank() },
+            art = copies.map { it.card }.distinctBy { it.id }.sortedBy { it.imageUrl == null }.take(FEATURED_ART),
+            source = source,
+        )
+    }
+    val featured = featuredSet(sets, pinnedId)
+    // Binder covers (#172) from every copy, whatever the language filter: a binder looks the same in every view.
+    val quotes = b.copies.mapNotNull { item ->
+        PriceSelection.copyQuote(priceMap[item.card.id].orEmpty(), source, item.copy)?.let { item.copy.id to it }
+    }.toMap()
+    val covers = mutableMapOf<Long, BinderCover>()
+    val binderValues = mutableMapOf<Long, CollectionValue>()
+    for (collection in b.collections) {
+        val ids = members[collection.id].orEmpty()
+        val copies = if (ids.isEmpty()) emptyList() else b.copies.filter { it.copy.id in ids }
+        binderValues[collection.id] = PriceSelection.total(copies.map { it.copy }, priceMap, source)
+        binderCover(copies, collection.coverCopyUuid, quotes, source.currency)?.let { covers[collection.id] = it }
+    }
+    return CollectionsUiState(
+        loading = false,
+        languages = b.languages,
+        selectedLanguages = b.chosen.intersect(b.languages.toSet()),
+        totalCopies = b.copies.sumOf { it.copy.quantity },
+        sets = sets,
+        featured = featured,
+        featuredPinned = featured != null && featured.completion.setId == pinnedId,
+        collections = b.collections,
+        value = PriceSelection.total(b.copies.map { it.copy }, priceMap, source),
+        source = source,
+        priceDate = PriceSelection.totalDate(b.copies.map { it.copy }, priceMap, source),
+        binderValues = binderValues,
+        covers = covers,
+        allCardsCover = binderCover(b.copies, null, quotes, source.currency),
+        photos = photos,
+    )
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CollectionsViewModel(
@@ -261,45 +339,7 @@ class CollectionsViewModel(
         pinnedSet,
         binders,
     ) { b, priceMap, source, pinnedId, (members, photos) ->
-        val inFilter = b.copies.filter { b.chosen.isEmpty() || it.card.language in b.chosen }
-        val bySet = inFilter.groupBy { it.set.id }
-        val sets = b.completion.map { completion ->
-            val copies = bySet[completion.setId].orEmpty()
-            SetRowUi(
-                completion = completion,
-                ownedSlots = copies.mapTo(HashSet()) { numberKey(it.card.localId) },
-                value = PriceSelection.total(copies.map { it.copy }, priceMap, source),
-                priceDate = PriceSelection.totalDate(copies.map { it.copy }, priceMap, source),
-                series = copies.firstOrNull()?.set?.series?.takeIf { it.isNotBlank() },
-                art = copies.map { it.card }.distinctBy { it.id }.sortedBy { it.imageUrl == null }.take(FEATURED_ART),
-            )
-        }
-        val featured = featuredSet(sets, pinnedId)
-        // Binder covers (#172) from every copy, whatever the language filter: a binder looks the same in every view.
-        val quotes = b.copies.mapNotNull { item ->
-            PriceSelection.copyQuote(priceMap[item.card.id].orEmpty(), source, item.copy)?.let { item.copy.id to it }
-        }.toMap()
-        val covers = b.collections.mapNotNull { collection ->
-            val ids = members[collection.id] ?: return@mapNotNull null
-            binderCover(b.copies.filter { it.copy.id in ids }, collection.coverCopyUuid, quotes, source.currency)
-                ?.let { collection.id to it }
-        }.toMap()
-        CollectionsUiState(
-            loading = false,
-            languages = b.languages,
-            selectedLanguages = b.chosen.intersect(b.languages.toSet()),
-            totalCopies = b.copies.sumOf { it.copy.quantity },
-            sets = sets,
-            featured = featured,
-            featuredPinned = featured != null && featured.completion.setId == pinnedId,
-            collections = b.collections,
-            value = PriceSelection.total(b.copies.map { it.copy }, priceMap, source),
-            source = source,
-            priceDate = PriceSelection.totalDate(b.copies.map { it.copy }, priceMap, source),
-            covers = covers,
-            allCardsCover = binderCover(b.copies, null, quotes, source.currency),
-            photos = photos,
-        )
+        collectionOverview(b, priceMap, source, pinnedId, members, photos)
     }.stateIn(this, CollectionsUiState())
 
     private val portfolioChart = HistoryChart(
@@ -311,9 +351,9 @@ class CollectionsViewModel(
 
     /** Pro (#17): every copy, as in the value header, valued with each day's prices. Null without Pro. */
     val portfolio: StateFlow<HistoryUiState?> = portfolioChart.state { from ->
-        combine(repository.observeAllCopies(), history.observeAll(from), primarySource) { copies, rows, source ->
-            PriceHistorySelection.portfolio(copies.map { it.copy }, rows, source, from)
-                .map { PricePoint(it.date, it.valueMinor) } to source.currency
+        combine(repository.observeAllCopies(), history.observeAll(from), primarySource, prices.observeAll()) { copies, rows, source, current ->
+            PriceHistorySelection.portfolio(copies.map { it.copy }, rows, source, from, current)
+                .map { PricePoint(it.date, it.valueMinor) } to source
         }
     }.stateIn(this, null)
 
@@ -322,7 +362,7 @@ class CollectionsViewModel(
     /**
      * Each set's value change over the last 7 days, by set id, for the same copies and market as the set row's value
      * (the language filter applies). Pro (#173) gets the amounts from the history, which the portfolio chart's refresh
-     * above fetches (every range is longer than a week); free users (#186) only the direction, from the week-ago prices
+     * above fetches (every range is longer than a week); free users (#186) the percentage from the week-ago prices
      * in the cached price files. Sets without a week of prices are missing.
      */
     val weeklyChanges: StateFlow<Map<String, WeeklyTrend>> = isPro.distinctUntilChanged().flatMapLatest { pro ->
@@ -332,7 +372,7 @@ class CollectionsViewModel(
                 b.copies.filter { b.chosen.isEmpty() || it.card.language in b.chosen }
                     .groupBy { it.set.id }
                     .mapNotNull { (setId, copies) ->
-                        WeeklyPriceChange.directionOfCopies(copies.map { it.copy }, priceMap, source, today)?.let { setId to it }
+                        WeeklyPriceChange.publicCopies(copies.map { it.copy }, priceMap, source, today)?.let { setId to it }
                     }
                     .toMap()
             }.flowOn(Dispatchers.Default)
@@ -468,10 +508,18 @@ data class SetDetailUiState(
     val value: CollectionValue? = null,
     /** Newest price date behind [value], shown with it (#176). */
     val priceDate: Instant? = null,
+    /** The market [value] comes from; named when the copies have no price there ("No TCGplayer price", #221). */
+    val source: PriceSource = PriceSource.CARDMARKET,
     /** Whether the user pinned this set to the Collections foil cover (#156). */
     val pinned: Boolean = false,
     /** Whether the slot legend shows under the filter row: on the first visits, then by the info button (#165). */
     val legendShown: Boolean = false,
+    /**
+     * Numbers ([numberKey]) of this set's prints still on the wishlist (#134), in the languages of [detail]'s slots;
+     * the share images and checklist mark them (#170). Part of the same snapshot as the slots, so a language change
+     * never marks the previous grid with the new languages' wants (#250).
+     */
+    val wantedNumbers: Set<String> = emptySet(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -516,22 +564,36 @@ class SetDetailViewModel(
         SetDetailUiState(selectedLanguages = chosen, mode = mode, filter = filter, photos = photos, pinned = pinnedId == setId)
     }
 
+    // The slots come with the languages they were built for: the header, values and share data read that pair, so
+    // a language change never shows the new language over the previous slot map (#250).
+    private val applied = selected.flatMapLatest { languages ->
+        combine(repository.observeSetDetail(setId, languages.orAll()), repository.observeWishlist()) { detail, wanted ->
+            // Only prints in the languages shown: an English want never marks a slot of a German-only image (#250).
+            val numbers = wanted.filter { !it.found && it.set.id == setId && (languages.isEmpty() || it.card.language in languages) }
+                .mapTo(HashSet()) { numberKey(it.card.localId) }
+            Triple(languages, detail, numbers)
+        }
+    }
+
     val state: StateFlow<SetDetailUiState> = combine(
-        selected.flatMapLatest { repository.observeSetDetail(setId, it.orAll()) },
+        applied,
         view,
         prices.observeAll(),
         primarySource,
         legend,
-    ) { detail, view, priceMap, source, legendShown ->
+    ) { (languages, detail, wanted), view, priceMap, source, legendShown ->
         val ownedCopies = detail?.copies.orEmpty()
-            .filter { view.selectedLanguages.isEmpty() || it.card.language in view.selectedLanguages }
+            .filter { languages.isEmpty() || it.card.language in languages }
         val owned = ownedCopies.map { it.copy }
         view.copy(
             loading = false,
+            selectedLanguages = languages,
             detail = detail,
             value = PriceSelection.total(owned, priceMap, source),
             priceDate = PriceSelection.totalDate(owned, priceMap, source),
+            source = source,
             legendShown = legendShown,
+            wantedNumbers = wanted,
         )
     }.stateIn(this, SetDetailUiState())
 
@@ -580,14 +642,6 @@ class SetDetailViewModel(
             }
         }
     }
-
-    /**
-     * Numbers ([numberKey]) of this set's prints still on the wishlist (#134); the set's share images and checklist
-     * mark them (#170), so a friend sees which missing cards matter most.
-     */
-    val wantedNumbers: StateFlow<Set<String>> = repository.observeWishlist()
-        .map { wanted -> wanted.filter { !it.found && it.set.id == setId }.mapTo(HashSet()) { numberKey(it.card.localId) } }
-        .stateIn(this, emptySet())
 }
 
 data class CardDetailUiState(
@@ -616,6 +670,14 @@ class CardDetailViewModel(
     val cardId: String = checkNotNull(savedState[CollectionsRoutes.ARG_CARD_ID])
     val language: String = checkNotNull(savedState[CollectionsRoutes.ARG_LANGUAGE])
 
+    // A comparison applies only to this detail. Never change the collection's currency or the user's preference.
+    private val comparison = MutableStateFlow<PriceSource?>(null)
+    private val displayedSource = combine(primarySource, comparison) { preferred, selected -> selected ?: preferred }
+
+    fun showMarket(source: PriceSource) {
+        comparison.value = source
+    }
+
     private val priceLoad = MutableStateFlow(PriceLoad.LOADING)
 
     val state: StateFlow<CardDetailUiState> = combine(
@@ -632,19 +694,28 @@ class CardDetailViewModel(
             photos = photos,
         )
     }.combine(priceRepository.observe(cardId)) { state, prices -> state.copy(prices = prices) }
-        .combine(primarySource) { state, source -> state.copy(source = source) }
+        .combine(displayedSource) { state, source -> state.copy(source = source) }
         .combine(priceLoad) { state, load -> state.copy(priceLoad = load) }
         .stateIn(this, CardDetailUiState())
 
-    private val chart = HistoryChart(viewModelScope, historyRepository, isPro, flowOf(setOf(cardId)))
+    private val chart = HistoryChart(
+        viewModelScope, historyRepository, isPro, flowOf(setOf(cardId)),
+        publicWeek = state.map { it.publicWeek(language, historyRepository.today()) },
+    )
 
-    /** Pro (#17): the daily price of the printing the price box shows. Null without Pro. */
+    /**
+     * Pro (#17): the daily price of the printing the price box shows, in the market of its big price: the comparison
+     * the user picked, or the other market when that one has no price for this printing. Null without Pro.
+     */
     val history: StateFlow<HistoryUiState?> = chart.state { from ->
         combine(historyRepository.observeCard(cardId, from), state) { rows, state ->
-            val copy = state.detail?.pricedCopy()
-            val source = state.source.forLanguage(language)
-            PriceHistorySelection.series(rows, source, copy?.finish ?: Finish.NORMAL, copy?.edition ?: Edition.UNLIMITED)
-                .filter { !it.date.isBefore(from) } to source.currency
+            val (finish, edition) = state.detail?.pricedPrinting() ?: (CopyDefaults.finish to CopyDefaults.edition)
+            val (main, secondary) = PriceSelection.pair(state.prices, state.source, finish, edition, language)
+            val quote = main ?: secondary
+            val source = quote?.source ?: state.source.forLanguage(language)
+            val matching = if (quote == null) rows else rows.filter { it.variant == quote.variant }
+            PriceHistorySelection.series(matching, source, finish, edition)
+                .filter { !it.date.isBefore(from) } to source
         }
     }.stateIn(this, null)
 
@@ -696,7 +767,7 @@ class CardDetailViewModel(
 
     private fun loadPrices() {
         priceLoad.value = PriceLoad.LOADING
-        viewModelScope.launch { priceLoad.value = priceRepository.refresh(listOf(cardId)).toLoad() }
+        viewModelScope.launch { priceLoad.value = priceRepository.refreshDetail(cardId).toLoad() }
     }
 
     /** Stores a picked photo as the copy's own image; [onError] runs when it can't be read as an image. */
@@ -764,6 +835,11 @@ class CollectionDetailViewModel(
     private val collectionId: Long = checkNotNull(savedState.get<String>(CollectionsRoutes.ARG_COLLECTION_ID)).toLong()
     private val sort = MutableStateFlow(CopySort.VALUE)
 
+    /** Names of the other binders, so a rename can't make two look the same (#221). */
+    val otherBinderNames: StateFlow<Set<String>> = repository.observeCustomCollections()
+        .map { list -> list.filter { it.id != collectionId }.mapTo(HashSet()) { binderNameKey(it.name) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     private val source: Flow<Pair<CollectionEntity?, List<CopyWithCard>>> =
         if (collectionId == CollectionsRoutes.ALL_CARDS) {
             repository.observeAllCopies().map { null to it }
@@ -813,7 +889,7 @@ class CollectionDetailViewModel(
 
     /**
      * The weekly change of each copy's price as its row shows it (per card, that market and printing), by copy id: Pro
-     * (#173) with the amounts from the history, free users (#186) only the direction, from the week-ago prices in the
+     * (#173) with the amounts from the history, free users (#186) the percentage from the week-ago prices in the
      * cached price files. Copies without a week of prices are missing. "Today" is read on every update, so a screen
      * left open past midnight (UTC) still judges staleness by the real date.
      */
@@ -824,7 +900,7 @@ class CollectionDetailViewModel(
                     val today = history?.today() ?: LocalDate.now(ZoneOffset.UTC)
                     s.copies.mapNotNull { item ->
                         val quote = s.quotes[item.copy.id] ?: return@mapNotNull null
-                        WeeklyPriceChange.directionOfQuote(priceMap[item.card.id].orEmpty(), quote, today)
+                        WeeklyPriceChange.publicQuote(priceMap[item.card.id].orEmpty(), quote, today)
                             ?.let { item.copy.id to it }
                     }.toMap()
                 }.flowOn(Dispatchers.Default)

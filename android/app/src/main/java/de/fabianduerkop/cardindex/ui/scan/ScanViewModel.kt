@@ -132,6 +132,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     val tray: StateFlow<ScanTray> = _tray.asStateFlow()
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
+    /**
+     * Ids of the scans still waiting in Review (#275), so session rows can say which ones are resolved; null until
+     * the queue is read, when every queued row still counts as waiting.
+     */
+    val pendingReview: StateFlow<Set<Long>?> = reviewQueue.observeItems()
+        .map { items -> items.mapTo(HashSet()) { it.entity.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val reviewCount: StateFlow<Int> = reviewQueue.observeCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -292,6 +300,18 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Main-thread writes, analyzer reads. Never combine frames from opposite sides of a modal.
+    @Volatile private var covered = false
+    @Volatile private var interruption = 0L
+    private var lastInterruption = 0L
+
+    /** Stop reading behind scanner sheets and other destinations without undoing a manual pause. */
+    fun setCovered(value: Boolean) {
+        if (value == covered) return
+        covered = value
+        if (value) interruption++
+    }
+
     fun setPaused(value: Boolean) {
         _paused.value = value
         // After a pause the card in view is a new situation; don't let an old track decide it.
@@ -302,9 +322,15 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     fun analyze(image: ImageProxy) {
         val e = engine
         val now = SystemClock.elapsedRealtime()
-        if (e == null || _paused.value || now - lastFrameAt < frameIntervalMs) {
+        if (e == null || covered || _paused.value || now - lastFrameAt < frameIntervalMs) {
             image.close()
             return
+        }
+        val generation = interruption
+        if (lastInterruption != generation) {
+            decider.interruptReading()
+            previousDetection = null
+            lastInterruption = generation
         }
         lastFrameAt = now
         val bitmap = image.use { upright(it.toBitmap(), it.imageInfo.rotationDegrees) }
@@ -342,6 +368,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+            // The panel may have opened while OCR was in progress.
+            if (covered || _paused.value || generation != interruption) return
             val event = decider.onFrame(now, signal)
             val key = (signal as? FrameSignal.Identified)?.key
             if (event != null && goesToReview(event)) queuedKeys += event.payload.best.card.key

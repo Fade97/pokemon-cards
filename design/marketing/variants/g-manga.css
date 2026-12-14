@@ -1,0 +1,140 @@
+/* Variant G "Manga": black ink on white, the strip runs down the left like a yonkoma in a magazine, the title
+   runs down the spine on the right, and panel five (screentone, QR) closes the page. */
+@font-face { font-family: "Bangers"; src: url("../assets/fonts/Bangers-Regular.ttf"); }
+@font-face { font-family: "Comic Neue"; src: url("../assets/fonts/ComicNeue-Bold.ttf"); font-weight: 700; }
+
+.v-manga {
+  --ink: #111;
+  --red: #e2231a;
+  --stripw: 63cqw;
+  position: relative;
+  width: 100cqw;
+  height: 100cqh;
+  padding: 5cqw 5cqw 3.4cqw;
+  background: #fff;
+  color: var(--ink);
+  font-family: "Comic Neue", sans-serif;
+  font-weight: 700;
+  display: grid;
+  grid-template-columns: var(--stripw) 1fr;
+  grid-template-rows: auto 1fr auto;
+  column-gap: 2.4cqw;
+  row-gap: 2.2cqw;
+}
+
+.strip { display: grid; gap: 1.6cqw; align-content: start; }
+.p { position: relative; }
+.p img { display: block; width: 100%; height: auto; }
+
+.bubble {
+  position: absolute;
+  z-index: 1;
+  padding: 1.1cqw 2cqw;
+  background: #fff;
+  border: 0.4cqw solid var(--ink);
+  border-radius: 50%;
+  font-size: 2.85cqw;
+  line-height: 1.08;
+  text-align: center;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  width: 2.4cqw;
+  height: 2.4cqw;
+  background: #fff;
+  border-right: 0.4cqw solid var(--ink);
+  border-bottom: 0.4cqw solid var(--ink);
+}
+.bubble b { color: var(--red); }
+.b1 { left: 2cqw; top: 1.6cqw; width: 22cqw; }
+.b1::after { right: 1.6cqw; bottom: -1.2cqw; transform: rotate(20deg) skewX(-20deg); }
+.b2 { left: 2.4cqw; top: 2.2cqw; width: 25cqw; }
+.b2::after { right: 0.8cqw; bottom: 0.4cqw; transform: rotate(-30deg) skewX(-25deg); }
+.b4 { left: 1.6cqw; top: 1.4cqw; width: 22cqw; }
+.b4::after { right: -0.6cqw; bottom: 1cqw; transform: rotate(-50deg) skewX(-20deg); }
+.b5 { right: 13.5cqw; top: 1cqw; padding: 0.6cqw 1.6cqw; font-size: 3cqw; }
+.b5::after { right: -0.4cqw; bottom: -0.2cqw; transform: rotate(-60deg) skewX(-20deg); }
+
+.sfx {
+  position: absolute;
+  left: 2cqw;
+  top: 1.4cqw;
+  font-family: "Bangers", sans-serif;
+  font-size: 6.4cqw;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 0.55cqw var(--ink);
+  paint-order: stroke fill;
+  letter-spacing: 0.02em;
+  transform: rotate(-10deg);
+}
+.caption {
+  position: absolute;
+  left: 1cqw;
+  bottom: -1.6cqw;
+  width: 21cqw;
+  padding: 0.8cqw 1.2cqw;
+  background: #fff;
+  border: 0.35cqw solid var(--ink);
+  font-size: 2.4cqw;
+  line-height: 1.1;
+}
+
+.spine { position: relative; grid-row: 1; grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 2cqw;
+  padding-top: 1cqw; min-height: 0; }
+.title, .sub { writing-mode: vertical-rl; }
+.title { font-family: "Bangers", sans-serif; font-size: 13.6cqw; line-height: 0.9; letter-spacing: 0.03em; }
+.sub { font-size: 2.75cqw; line-height: 1.1; letter-spacing: 0.02em; }
+.seal {
+  position: absolute;
+  z-index: 2;
+  right: -2cqw;
+  bottom: -13cqw;
+  width: 17cqw;
+  height: 17cqw;
+  display: grid;
+  place-items: center;
+  border: 0.7cqw solid var(--red);
+  border-radius: 1.6cqw;
+  color: var(--red);
+  font-family: "Bangers", sans-serif;
+  font-size: 6.4cqw;
+  letter-spacing: 0.04em;
+  transform: rotate(-8deg);
+  opacity: 0.92;
+}
+
+/* Panel five: the reader's turn, on screentone. */
+.p5 {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 3.4cqw;
+  padding: 2.2cqw;
+  border: 0.6cqw solid var(--ink);
+  background-color: #fff;
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.2) 0.32cqw, transparent 0.36cqw);
+  background-size: 1.4cqw 1.4cqw;
+}
+.p5 .qr { width: 24cqw; height: 24cqw; flex: none; padding: 1.4cqw; background: #fff; border: 0.4cqw solid var(--ink); }
+.p5 > div { background: #fff; padding: 1.4cqw 2cqw; border: 0.4cqw solid var(--ink); border-radius: 1.2cqw; flex: 1; }
+.you { font-family: "Bangers", sans-serif; font-size: 7.6cqw; line-height: 1; letter-spacing: 0.02em; }
+.you em { font-style: normal; color: var(--red); }
+.p5 ol { margin: 0.6cqw 0 0 3.4cqw; font-size: 2.7cqw; line-height: 1.2; }
+.fine { margin-top: 0.6cqw; font-size: 2.1cqw; line-height: 1.2; }
+.url { margin-top: 0.4cqw; font-family: "Bangers", sans-serif; font-size: 4.2cqw; letter-spacing: 0.03em; }
+
+footer { grid-column: 1 / -1; font-size: 2cqw; line-height: 1.3; color: #444; }
+
+.bleed .page { background: #fff; }
+
+/* Join card: a wider strip and a bigger panel five. */
+.story .v-manga { --stripw: 72cqw; padding-top: 8cqw; row-gap: 3cqw; }
+.story .title { font-size: 13cqw; }
+.story .seal { bottom: -12cqw; }
+.story .sfx { font-size: 7.4cqw; }
+.story .bubble { font-size: 3.1cqw; }
+.story .p5 { padding: 3.4cqw; }
+.story .p5 .qr { width: 29cqw; height: 29cqw; }
+.story .you { font-size: 8.6cqw; }

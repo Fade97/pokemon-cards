@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,7 +65,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.fabianduerkop.cardindex.R
+import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.data.collections.Milestone
 import de.fabianduerkop.cardindex.data.collections.Milestones
 import de.fabianduerkop.cardindex.data.collections.SetDetail
@@ -80,6 +85,7 @@ import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.ui.components.CardImage
+import de.fabianduerkop.cardindex.ui.components.JoinedText
 import de.fabianduerkop.cardindex.ui.components.ChoiceChip
 import de.fabianduerkop.cardindex.ui.components.MenuChip
 import de.fabianduerkop.cardindex.ui.components.CompletionBar
@@ -128,8 +134,11 @@ fun SetDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val detail = state.detail
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val selected = detail?.slots?.firstOrNull { it.localId == selectedKey }
-    val wantedNumbers by viewModel.wantedNumbers.collectAsStateWithLifecycle()
+    // Only a slot the grid shows can be selected: a filter that hides it closes its bar (#250).
+    val selected = detail?.slots?.filteredBy(state.filter)?.firstOrNull { it.localId == selectedKey }
+    LaunchedEffect(detail != null && selected == null) {
+        if (detail != null && selected == null) selectedKey = null
+    }
     val milestone by viewModel.milestone.collectAsStateWithLifecycle()
     val newSlots by viewModel.newSlots.collectAsStateWithLifecycle()
     var sharing by rememberSaveable { mutableStateOf(false) }
@@ -176,7 +185,15 @@ fun SetDetailScreen(
                 // The set as the screen shows it now: its chosen languages, or all of them.
                 val languages = languageChipLabel(detail.languages, state.selectedLanguages)
                     ?: detail.languages.joinToString(", ") { it.uppercase() }.ifEmpty { null }
-                SetShareSheet(SetShare.build(detail, languages, wantedNumbers), onDone = { sharing = false })
+                SetShareSheet(
+                    SetShare.build(
+                        detail,
+                        languages,
+                        state.wantedNumbers,
+                        languageCodes = state.selectedLanguages.ifEmpty { detail.languages.toSet() }.sorted(),
+                    ),
+                    onDone = { sharing = false },
+                )
             }
         }
         when {
@@ -252,9 +269,13 @@ private fun SetGrid(
         // One header with its own spacing: the grid's row gap differs between Compact and Cards, and as separate grid
         // items the filters moved under the thumb when the view toggle was tapped (#218).
         header {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // The header-to-grid gap is the same in both views: Compact's tighter row gap is made up below it (#221).
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                modifier = Modifier.padding(bottom = if (compact) Spacing.md - Spacing.xs else 0.dp),
+            ) {
                 milestone?.let { reached -> MilestoneBanner(reached, onShare = onShare, onDismiss = onDismissMilestone) }
-                SetHeader(detail, state.selectedLanguages, state.value, state.priceDate)
+                SetHeader(detail, state.selectedLanguages, state.value, state.priceDate, state.source)
                 FilterRow(
                     state = state,
                     detail = detail,
@@ -269,6 +290,19 @@ private fun SetGrid(
                         Modifier.padding(bottom = Spacing.sm),
                     )
                 }
+            }
+        }
+        if (shown.isEmpty() && state.filter != SlotFilter.ALL) {
+            // A filter with no slot says so instead of leaving an empty grid (#250).
+            header {
+                Text(
+                    stringResource(
+                        if (state.filter == SlotFilter.OWNED) R.string.collections_filter_owned_empty else R.string.collections_filter_missing_empty,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = Spacing.lg),
+                )
             }
         }
         items(shown, key = { it.localId }) { slot ->
@@ -299,11 +333,17 @@ private fun LazyGridScope.header(content: @Composable () -> Unit) {
 
 /**
  * The set's count as the strongest type (ADR 0010), its series and languages above, the value with its source at the
- * end, and the completion bar. All from the same slots as the checklist: the count and bar cover the printed total,
- * owned secret rares beyond it show apart as "+N secret" (#132).
+ * end, and the completion bar. All from the same slots as the checklist: with secret rares the count and bar cover
+ * every slot ("5/207 collected") and "Main 0/165 · Secret 5/42" splits it; without, they cover the printed total.
  */
 @Composable
-private fun SetHeader(detail: SetDetail, selectedLanguages: Set<String>, value: CollectionValue?, priceDate: Instant?) {
+private fun SetHeader(
+    detail: SetDetail,
+    selectedLanguages: Set<String>,
+    value: CollectionValue?,
+    priceDate: Instant?,
+    source: PriceSource,
+) {
     val languages = selectedLanguages.ifEmpty { detail.languages.toSet() }.sorted()
     val progress = detail.progress
     val languageLabel = if (selectedLanguages.isEmpty() && languages.size != 1) {
@@ -312,35 +352,44 @@ private fun SetHeader(detail: SetDetail, selectedLanguages: Set<String>, value: 
         stringResource(R.string.collections_languages_label, languageList(languages, stringResource(R.string.collections_and)))
     }
     Column(Modifier.padding(top = Spacing.sm, bottom = Spacing.md)) {
-        Text(
-            text = listOfNotNull(detail.set.series.takeIf { it.isNotBlank() }, languageLabel).joinToString(" · "),
+        JoinedText(
+            listOfNotNull(detail.set.series.takeIf { it.isNotBlank() }, languageLabel),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Secret rares counted apart (#169): "Secret rares 12/42" when the catalog knows them, else "+12 secret".
+        // Leads with every distinct slot owned against every slot ("5/207 collected"), so owning only secret rares
+        // never reads as no progress; main and secret follow on one quieter line (screen audit, #132, #169).
         val secretTotal = detail.slots.count { isSecretNumber(it.localId, progress.printedTotal) }
-        // TalkBack hears the secret count too, even at 0 of 42, since the line showing it is left out below (#218).
-        val description = if (secretTotal > 0) {
-            stringResource(R.string.collections_progress_description, progress.base, progress.printedTotal) + ", " +
-                stringResource(R.string.collections_secret_of_description, progress.secret, secretTotal)
+        val owned = detail.ownedNumbers
+        val total = detail.slots.size
+        val split = secretTotal > 0 && progress.printedTotal > 0
+        val description = if (split) {
+            stringResource(R.string.collections_progress_description, owned, total) + ", " +
+                stringResource(R.string.set_main_secret_description, progress.base, progress.printedTotal, progress.secret, secretTotal)
         } else {
             progressDescription(progress)
         }
-        // The count with its secret-rare line on the left, the value at the top right: the count stays right under the
-        // series line, however many lines the value takes (#218). The value column is capped, so a long secret line
-        // or a large font never squeezes it into a sliver; the count side takes the rest.
-        // The count side keeps its natural width (it never breaks); the value takes the rest and wraps in it.
-        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.xs)) {
-            Column {
+        val counts: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
                 Text(
-                    text = progressText(progress.base, progress.printedTotal),
+                    text = if (split) {
+                        buildAnnotatedString {
+                            append(progressText(owned, total))
+                            withStyle(
+                                SpanStyle(
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            ) { append(" " + stringResource(R.string.set_collected)) }
+                        }
+                    } else {
+                        progressText(progress.base, progress.printedTotal)
+                    },
                     style = MaterialTheme.typography.displayMedium,
-                    maxLines = 1,
                     modifier = Modifier.semantics { contentDescription = description },
                 )
-                // "Base set" says what 7/165 counts, next to the secret rares it leaves out (#218).
-                val secretLine = if (secretTotal > 0) {
-                    stringResource(R.string.collections_base_and_secret, progress.secret, secretTotal)
+                val secretLine = if (split) {
+                    stringResource(R.string.set_main_secret, progress.base, progress.printedTotal, progress.secret, secretTotal)
                 } else {
                     secretText(progress)
                 }
@@ -348,49 +397,93 @@ private fun SetHeader(detail: SetDetail, selectedLanguages: Set<String>, value: 
                     // Part of the count's spoken description above.
                     Text(
                         it,
-                        style = MaterialTheme.typography.labelLarge,
+                        // Quieter than the count it explains, like the series line above (#221).
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clearAndSetSemantics {},
                     )
                 }
             }
+        }
+        val price: @Composable (Modifier, Boolean) -> Unit = { modifier, stacked ->
+            val align = if (stacked) TextAlign.Start else TextAlign.End
             val priced = value?.takeIf { it.amountMinor > 0 }
             if (priced != null) {
                 Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs),
+                    horizontalAlignment = if (stacked) Alignment.Start else Alignment.End,
+                    modifier = modifier.padding(top = Spacing.xs),
                 ) {
+                    // Above a partial sum, so it never reads as the set's whole worth, as on Collections (#221).
+                    if (priced.unpricedCopies > 0) {
+                        Text(
+                            stringResource(R.string.collections_priced_copies),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = align,
+                        )
+                    }
                     Text(Money.format(priced.amountMinor, priced.currency), style = MaterialTheme.typography.titleMedium)
                     // "TCGplayer, Nov 20, 2026", the same short form as the set's row and cover on Collections, and how
                     // many copies it covers when not all (#176, #218). The date never splits.
-                    val date = priceDate?.let { d -> formatDate(d.atZone(ZoneId.systemDefault()).toLocalDate()).replace(' ', '\u00A0') }
+                    // Its oldest price once it sums more than one copy, as on Collections (#250).
+                    // The calendar date never splits; "oldest price" may wrap before it (#250).
+                    val date = priceDate?.let { d ->
+                        val day = formatDate(d.atZone(ZoneId.systemDefault()).toLocalDate()).replace(' ', '\u00A0')
+                        if (priced.pricedCopies > 1) stringResource(R.string.price_oldest_short, day) else day
+                    }
                     val coverage = if (priced.unpricedCopies > 0) {
                         pluralStringResource(R.plurals.collections_set_value_coverage, priced.totalCopies, priced.pricedCopies, priced.totalCopies)
                     } else {
                         null
                     }
-                    Text(
-                        listOfNotNull(
-                            listOfNotNull(stringResource(priced.source.marketName()), date).joinToString(", "),
-                            coverage,
-                        ).joinToString("\n"),
+                    // Market and date on one line while they fit, else on two, never "TCGplayer," alone (#250).
+                    JoinedText(
+                        listOfNotNull(stringResource(priced.source.valueBasisName()), date),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
+                        textAlign = align,
+                        separator = ", ",
                     )
+                    coverage?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = align,
+                        )
+                    }
                 }
             } else if (detail.copies.isNotEmpty()) {
-                // Owned copies but no price in this market: say so, as the set's row on Collections does (#218).
+                // Owned copies but no price in this market: say so, naming it, as the set's row on Collections does (#218).
                 Text(
-                    stringResource(R.string.collections_not_priced),
+                    stringResource(R.string.collections_not_priced, stringResource(source.marketName())),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs),
+                    textAlign = align,
+                    modifier = modifier.padding(top = Spacing.xs),
                 )
             }
         }
-        CompletionBar(progress.base, progress.printedTotal, Modifier.padding(top = Spacing.md), marks = MilestoneMarks)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
+            if (isNarrowRow(maxWidth, LocalDensity.current.fontScale)) {
+                Column {
+                    counts(Modifier.fillMaxWidth())
+                    price(Modifier.fillMaxWidth(), true)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    counts(Modifier.weight(1.6f))
+                    price(Modifier.weight(1f), false)
+                }
+            }
+        }
+        // The bar fills with the count it sits under. Milestones count the main set, so their marks show only while the
+        // two are the same (no secret rares in the set).
+        if (split) {
+            CompletionBar(owned, total, Modifier.padding(top = Spacing.md))
+        } else {
+            CompletionBar(progress.base, progress.printedTotal, Modifier.padding(top = Spacing.md), marks = MilestoneMarks)
+        }
     }
 }
 
@@ -547,16 +640,26 @@ private fun CompactSlot(slot: SetSlot, printedTotal: Int, selected: Boolean, onC
             },
         contentAlignment = Alignment.Center,
     ) {
+        val style = numberStyle(MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
         Text(
             text = padCollectorNumber(slot.localId, printedTotal),
-            style = numberStyle(MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)),
+            style = style,
             color = if (slot.owned) extra.onOwnedSlot else extra.onMissingSlot,
             maxLines = 1,
             overflow = TextOverflow.Clip,
+            // Long numbers (TG05, SWSH001) shrink to fit the slot at large font instead of being cut off (#250);
+            // "006" keeps its size.
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = with(LocalDensity.current) { SlotNumberMinSize.toSp() },
+                maxFontSize = style.fontSize,
+            ),
             modifier = Modifier.padding(horizontal = Spacing.xxs),
         )
     }
 }
+
+/** The smallest a long collector number shrinks to in a compact slot, in dp so a large font cannot undo it. */
+private val SlotNumberMinSize = 9.dp
 
 /**
  * A slot in the Cards view: owned cards in full colour, missing ones grey and faded with the hollow slot outline and
@@ -644,7 +747,9 @@ private fun MissingSlotBar(slot: SetSlot, printedTotal: Int, onOpen: (() -> Unit
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (slot.card == null) {
+                        text = if (slot.otherLanguagesOnly) {
+                            stringResource(R.string.collections_slot_other_languages)
+                        } else if (slot.card == null) {
                             stringResource(R.string.collections_slot_unknown)
                         } else {
                             stringResource(R.string.collections_slot_missing)

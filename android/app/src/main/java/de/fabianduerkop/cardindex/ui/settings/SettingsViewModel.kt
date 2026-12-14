@@ -10,6 +10,7 @@ import de.fabianduerkop.cardindex.data.alerts.PriceAlert
 import de.fabianduerkop.cardindex.data.backup.BackupFileType
 import de.fabianduerkop.cardindex.data.backup.BackupFormatException
 import de.fabianduerkop.cardindex.data.backup.ImportResult
+import de.fabianduerkop.cardindex.data.backup.ImportPreview
 import de.fabianduerkop.cardindex.data.contributions.ContributionConsent
 import de.fabianduerkop.cardindex.data.prices.PriceRegion
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
@@ -122,12 +123,29 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         BackupMessage.Exported(container.database.copyDao().all().size)
     }
 
-    fun import(resolver: ContentResolver, uri: Uri) = runBackup {
-        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read the file")
-        BackupMessage.Imported(container.backup.import(input))
+    private var pending: ImportPreview? = null
+    val importSummary = MutableStateFlow<ImportResult?>(null)
+
+    fun dismissImport() {
+        pending = null
+        importSummary.value = null
     }
 
-    private fun runBackup(work: suspend () -> BackupMessage) {
+    fun confirmImport() {
+        val file = pending?.file ?: return
+        dismissImport()
+        runBackup { BackupMessage.Imported(container.backup.applyImport(file)) }
+    }
+
+    fun import(resolver: ContentResolver, uri: Uri) = runBackup {
+        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read the file")
+        val preview = container.backup.preview(input)
+        pending = preview
+        importSummary.value = preview.result
+        null
+    }
+
+    private fun runBackup(work: suspend () -> BackupMessage?) {
         if (backup.value.first) return
         backup.value = true to null
         viewModelScope.launch {

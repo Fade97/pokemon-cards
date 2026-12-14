@@ -2,8 +2,6 @@
 package de.fabianduerkop.cardindex.ui.collections
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,19 +23,15 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,19 +50,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.collections.SetProgress
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.ui.components.ChoiceChip
+import de.fabianduerkop.cardindex.ui.components.JoinedText
 import de.fabianduerkop.cardindex.ui.components.focusRing
+import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import de.fabianduerkop.cardindex.ui.theme.TabularFigures
 import java.time.Instant
 import java.time.ZoneId
 
-/** Side padding of the collection screens: the shared Pearl gutter (ADR 0014). */
+/** Side padding of the collection screens: the shared screen gutter (ADR 0014). */
 internal val ScreenPadding = Spacing.gutter
 
 /** "All languages" plus one chip per language code; an empty selection means all. Wraps at large font sizes. */
@@ -87,13 +81,23 @@ internal fun LanguageChips(
         modifier = modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        // "All" beside the codes: "All languages" left JA alone on a second line at 1.3x font (#221); TalkBack still
+        // hears the full words.
         ChoiceChip(
             selected = selected.isEmpty(),
             onClick = { onToggle(null) },
-            label = stringResource(R.string.collections_all_languages),
+            label = stringResource(R.string.collections_all_languages_short),
+            contentDescription = stringResource(R.string.collections_all_languages),
         )
         languages.forEach { code ->
-            ChoiceChip(selected = code in selected, onClick = { onToggle(code) }, label = code.uppercase())
+            ChoiceChip(
+                selected = code in selected,
+                onClick = { onToggle(code) },
+                label = code.uppercase(),
+                // The visible code first, then the language: "DE, German", so voice control finds the chip by what it
+                // shows (label in name, #250) and TalkBack still says the language.
+                contentDescription = stringResource(R.string.collections_language_chip_description, code.uppercase(), languageName(code)),
+            )
         }
     }
 }
@@ -108,7 +112,7 @@ internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The value summary of the Pearl collection screens: what the cards are worth in the main market, with its source
+ * The value summary of the collection screens: what the cards are worth in the main market, with its source
  * ([label]) above and the price date and how many copies it covers below (#161). Only real values: without any price it says "No
  * prices yet". With [onCaptionClick] the caption is a 48 dp link (e.g. to All cards).
  */
@@ -146,13 +150,16 @@ internal fun ValueSummary(
             }
             // "Prices from Nov 20, 2026" wraps as a whole, never with the date split over two lines (#218).
             priceDate?.let {
-                add(stringResource(R.string.price_as_of, formatDate(it.atZone(ZoneId.systemDefault()).toLocalDate())).replace(' ', '\u00A0'))
+                // A total's date is its oldest price (Prices.totalDate): said so once more than one copy is priced (#250).
+                val date = formatDate(it.atZone(ZoneId.systemDefault()).toLocalDate())
+                val res = if ((value?.pricedCopies ?: 0) > 1) R.string.price_oldest_as_of else R.string.price_as_of
+                add(stringResource(res, date).replace(' ', '\u00A0'))
             }
         }
         if (details.isNotEmpty()) {
-            Text(
-                // One line at 1x; at a large font each part on its own line, never a lone "·" at a line end (#218).
-                details.joinToString(if (LocalDensity.current.fontScale > 1.15f) "\n" else " · "),
+            JoinedText(
+                // One line while it fits, else each part on its own line: never a lone "·" at a line end (#218, #250).
+                details,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.xs),
@@ -170,7 +177,7 @@ internal fun ValueSummary(
     }
 }
 
-/** A sea-glass text link with a chevron, at least 48 dp high, for "All cards, 12 copies" and similar. */
+/** A text link with a chevron, at least 48 dp high, for "All cards, 12 copies" and similar. */
 @Composable
 private fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.small
@@ -234,7 +241,7 @@ internal fun secretDescription(progress: SetProgress): String? =
     progress.secret.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.collections_secret_description, it, it) }
 
 /**
- * One row of a Pearl list (collections, binders): optional leading icon or [leading] content (a binder's cover, #172),
+ * One row of a list (collections, binders): optional leading icon or [leading] content (a binder's cover, #172),
  * a title that may wrap to two lines, a muted second line (at most [subtitleMaxLines]), an optional [below] line under
  * it (e.g. the weekly price change, #173), an optional [trailing] block and a chevron. The whole row is one button of
  * at least 56 dp.
@@ -252,6 +259,8 @@ internal fun ListRow(
     below: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     subtitleMaxLines: Int = Int.MAX_VALUE,
+    /** Instead of [subtitle]: lines of facts, each joined with " · " as far as it fits ([JoinedText], #250). */
+    subtitleLines: List<List<String>>? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Column(
@@ -286,7 +295,15 @@ internal fun ListRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (subtitle != null) {
+                if (subtitleLines != null) {
+                    JoinedText(
+                        subtitleLines,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Spacing.xxs),
+                        groupLines = true,
+                    )
+                } else if (subtitle != null) {
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -328,11 +345,7 @@ internal fun numberStyle(base: TextStyle = MaterialTheme.typography.labelMedium)
     base.merge(TextStyle(fontFeatureSettings = TabularFigures))
 
 /**
- * A switch between a few views of one screen (#164), e.g. Sets / Binders / Wishlist on the Collections home. Looks
- * like Pearl's segmented buttons (selected: sea-glass outline and text on the selection tint, the rest a quiet
- * outline), with no animation, but is a group of tabs for TalkBack ("Selected, Binders, tab"): it changes what the
- * screen below shows rather than a setting. Each segment is at least 48 dp high; labels wrap at large font sizes,
- * and all segments then grow to the tallest.
+ * Equal-height tabs with a coral rule. Let long translations and large fonts wrap.
  */
 @Composable
 internal fun ViewSwitch(
@@ -342,35 +355,35 @@ internal fun ViewSwitch(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val accent = LumifoilTheme.colors.mark
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
         labels.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            val shape = SegmentedButtonDefaults.itemShape(index, labels.size, MaterialTheme.shapes.medium)
-            var focused by remember { mutableStateOf(false) }
+            val shape = MaterialTheme.shapes.small
             Box(
                 Modifier
                     .weight(1f)
-                    // Neighbours share one outline, as in Material's segmented buttons; the selected one draws on top,
-                    // and a focused one above that, so no neighbour covers its focus ring.
-                    .offset(x = (-1).dp * index)
-                    .zIndex(if (focused) 2f else if (selected) 1f else 0f)
-                    .onFocusChanged { focused = it.isFocused }
                     .fillMaxHeight()
                     .heightIn(min = Spacing.touchTarget)
                     .focusRing(shape)
                     .clip(shape)
-                    // Unselected segments show the surface beneath, the page or a sheet, instead of painting the page colour.
-                    .background(if (selected) colors.secondaryContainer else Color.Transparent)
-                    .border(1.dp, if (selected) colors.primary else colors.outlineVariant, shape)
+                    .drawBehind {
+                        if (selected) {
+                            val y = size.height - 2.dp.toPx()
+                            val inset = size.width * 0.18f
+                            drawLine(accent, Offset(inset, y), Offset(size.width - inset, y), 3.dp.toPx(), StrokeCap.Round)
+                        }
+                    }
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     // At large font sizes a long label breaks at a syllable with a hyphen ("Wish-list"), not mid-word.
                     style = MaterialTheme.typography.labelLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
-                    color = if (selected) colors.primary else colors.onSurface,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
             }

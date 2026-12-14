@@ -201,9 +201,18 @@ private fun ContributionRow(item: ContributionItem, onWithdraw: () -> Unit) {
             )
         }
         if (!c.withdrawRequested) {
+            var confirm by remember(c.id) { mutableStateOf(false) }
+            if (confirm) ConfirmDialog(
+                title = stringResource(R.string.contribute_withdraw_one, title),
+                text = stringResource(R.string.contribute_withdraw_hint),
+                confirmLabel = stringResource(R.string.contribute_withdraw),
+                onConfirm = { confirm = false; onWithdraw() },
+                onDismiss = { confirm = false },
+                destructive = true,
+            )
             TextAction(
                 stringResource(R.string.contribute_withdraw),
-                onClick = onWithdraw,
+                onClick = { confirm = true },
                 contentDescription = stringResource(R.string.contribute_withdraw_one, title),
             )
         }

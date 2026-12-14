@@ -15,14 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.fabianduerkop.cardindex.R
 
 /**
- * Pearl's choice chip (ADR 0014): selected is a sea-glass outline on the selection tint with sea-glass text, not
- * selected is a quiet outline. No check mark, so a row of chips keeps its width. Used for language filters and
+ * Sunprint choice chip: solid ink for the selection and a quiet outline for the rest. Used for language filters and
  * finish, edition and condition choices. Material keeps the touch target at 48 dp. A chip that opens a choice of its
  * own is a [MenuChip].
  */
@@ -33,28 +33,35 @@ fun ChoiceChip(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** What TalkBack says instead of a short [label] ("All languages" for "All", "German" for "DE"). */
+    contentDescription: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        modifier = modifier.focusRing(shape),
+        modifier = modifier
+            .focusRing(shape)
+            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
         enabled = enabled,
         shape = shape,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.background,
+            containerColor = colors.surfaceContainerLow,
             labelColor = colors.onSurface,
-            selectedContainerColor = colors.secondaryContainer,
-            selectedLabelColor = colors.primary,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
-            borderColor = colors.outlineVariant,
+            // The control role, not the divider one: at least 3:1 against the page in both themes (#221).
+            borderColor = colors.outline,
             selectedBorderColor = colors.primary,
-            selectedBorderWidth = 1.dp,
+            // Twice as thick when selected, as Review's chosen match: the choice shows without telling colours apart
+            // (#250).
+            selectedBorderWidth = 2.dp,
         ),
     )
 }
@@ -73,7 +80,7 @@ fun MenuChip(
     @DrawableRes trailingIcon: Int = R.drawable.ic_expand_more,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
     AssistChip(
         onClick = onClick,
         label = { Text(label) },
@@ -87,6 +94,6 @@ fun MenuChip(
             labelColor = if (active) colors.primary else colors.onSurface,
             trailingIconContentColor = if (active) colors.primary else colors.onSurfaceVariant,
         ),
-        border = BorderStroke(1.dp, if (active) colors.primary else colors.outlineVariant),
+        border = BorderStroke(if (active) 2.dp else 1.dp, if (active) colors.primary else colors.outline),
     )
 }

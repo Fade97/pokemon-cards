@@ -148,6 +148,18 @@ class CollectionRepository(
         )
     }
 
+    /** Link existing records without changing quantity or membership in other binders. */
+    suspend fun addCopiesToBinder(collectionId: Long, copyIds: Set<Long>) = db.withTransaction {
+        val binder = collectionDao.byId(collectionId) ?: return@withTransaction
+        require(binder.kind == CollectionKind.CUSTOM)
+        var changed = false
+        for (id in copyIds) {
+            if (copyDao.byId(id) == null) continue
+            if (collectionDao.addCopy(CollectionCopyCrossRef(collectionId, id)) != -1L) changed = true
+        }
+        if (changed) collectionDao.update(binder.copy(updatedAt = now()))
+    }
+
     /** Deletes a custom collection; its copies stay in All Cards. */
     suspend fun deleteCollection(id: Long) {
         val current = collectionDao.byId(id) ?: return
