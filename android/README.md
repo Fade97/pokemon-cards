@@ -6,7 +6,7 @@ Kotlin + Jetpack Compose app (ADR 0001). Package `de.fabianduerkop.cardindex`, d
 ## Requirements
 
 - JDK 17
-- Android SDK with platform 37.0 (`compileSdk`; `targetSdk` is 36). Point Gradle at it with `local.properties` (gitignored):
+- Android SDK with platform 37.1 (`compileSdk`; `targetSdk` is 36). Point Gradle at it with `local.properties` (gitignored):
   `sdk.dir=/path/to/Android/sdk`, or set `ANDROID_HOME`.
 
 The Gradle wrapper downloads the right Gradle version on the first run.
@@ -495,5 +495,5 @@ by ` | `, matched by name on import (case-insensitive) and created when missing.
 
 ## Versions
 
-All versions live in `gradle/libs.versions.toml`. `compileSdk` is 37 (platform `android-37.0`), which current
+All versions live in `gradle/libs.versions.toml`. `compileSdk` is 37.1 (platform `android-37.1`), which current
 AndroidX needs; `targetSdk` stays 36. Unit tests run Robolectric on SDK 35 because SDK 36+ needs Java 21.

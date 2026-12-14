@@ -71,7 +71,7 @@ class UsageStats(
 
     /** At app start, and right after consent: starts the SDK if statistics are on. */
     fun startIfEnabled() = synchronized(lock) {
-        if (!enabled || started) return
+        if (!enabled || started) return@synchronized
         client?.start()
         started = true
     }

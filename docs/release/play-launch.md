@@ -147,8 +147,8 @@ Diff to apply once the name is chosen (replace `binderkeep` / `Binderkeep`):
  android {
 +    // Kotlin package. Deliberately separate from the applicationId and never renamed (#15).
      namespace = "de.fabianduerkop.cardindex"
-     // Platform android-37.0: AGP 9 addresses Android 17 by release and minor API level.
-     compileSdk { version = release(37) { minorApiLevel = 0 } }
+     // Platform android-37.1: AGP 9 addresses Android 17 by release and minor API level.
+     compileSdk { version = release(37) { minorApiLevel = 1 } }
  
      defaultConfig {
 -        applicationId = "de.fabianduerkop.cardindex"
