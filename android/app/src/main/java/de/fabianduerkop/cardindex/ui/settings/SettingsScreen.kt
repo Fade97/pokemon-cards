@@ -158,7 +158,9 @@ fun SettingsScreen(
                 .padding(bottom = Spacing.xl),
         ) {
             if (page == null) SettingsMenu { page = it }
-            if (page == Section.LANGUAGES) LanguagesSection()
+            if (page == Section.LANGUAGES) Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                LanguagesSection()
+            }
             if (page == Section.PRICES) Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 PriceSourcePicker(state, viewModel::setPriceSource)
                 SettingsHint(stringResource(R.string.settings_price_hint))
