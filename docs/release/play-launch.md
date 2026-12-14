@@ -370,6 +370,12 @@ Required by Play: app icon 512 × 512 PNG; feature graphic 1024 × 500; at least
 Recommendation: show the UI with small thumbnails, no full-screen card art, no Pokémon logo; for the feature
 graphic use own artwork (no card art). No Pokéball shapes in the icon (ADR 0009).
 
+**Exception, tester flyers only (Fabian, 2026-11-30):** the M2 flyers `e-zettel` and `council/sol` show real cards
+(Pikachu and Glurak-ex from 151, German) on the table, in the camera and in the app, for recognition at the counter.
+This is TPC's artwork in a hand-out, so the copyright risk is Fabian's; the store listing keeps the rule above.
+The repo is public, so it keeps only the art-free versions: `REAL_CARDS=1` (`design/marketing/scan_photo.py`,
+`build.mjs`) fetches the scans from TCGdex and writes the real-card flyers to the gitignored `design/marketing/local/`.
+
 ## 4. Closed test plan
 
 Rules for personal accounts created after 2023-11-13 ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/14151465),
@@ -418,6 +424,8 @@ production. Testers who leave and rejoin start over. After the test: Dashboard �
 About 4 weeks from account creation to production, if nothing is rejected.
 
 ### Recruiting testers
+
+The full plan (roadmap, channels, material, copy, funnel) is in [tester-recruiting.md](tester-recruiting.md).
 
 - Friends and family with Android phones (best engagement; they must keep the app installed and opted in).
 - German TCG players (local game store, club, Discord) who collect anyway.
