@@ -195,7 +195,10 @@ private fun CameraPane(
                 controller.unbind()
             }
         }
-        val info = CameraProblemWatcher(controller, owner) { failed = it != null }
+        val info = CameraProblemWatcher(controller, owner) { problem ->
+            failed = problem != null
+            if (problem != null && recorder != null) recorder.stopBurstPreview()
+        }
         GuideCamera(controller, info, owner)
         hasFlash = info?.hasFlashUnit() == true
         ready = info != null && !failed
@@ -226,7 +229,11 @@ private fun CameraPane(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 vm.loadFailed || failed -> Text(
-                    stringResource(if (vm.loadFailed) R.string.capture_load_error else R.string.capture_unavailable),
+                    stringResource(when {
+                        vm.loadFailed -> R.string.capture_load_error
+                        recorder != null -> R.string.tilt_unavailable
+                        else -> R.string.capture_unavailable
+                    }),
                     Modifier.padding(Spacing.lg), color = camera.content, textAlign = TextAlign.Center,
                 )
                 picked != null -> AsyncImage(picked, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)

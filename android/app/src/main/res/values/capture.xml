@@ -59,6 +59,7 @@
     <string name="tilt_daylight">Daylight</string>
     <string name="tilt_torch">Torch</string>
     <string name="tilt_pack">Install a card language in Settings, then reopen the lab.</string>
+    <string name="tilt_unavailable">Camera unavailable. Switch to Photo and back to retry.</string>
     <string name="tilt_hold">Hold one card steady inside the frame.</string>
     <string name="tilt_ready">%1$s · %2$s\nTap record, then tilt the card slowly.</string>
     <string name="tilt_record">Record tilt burst</string>

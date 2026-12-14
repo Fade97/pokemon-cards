@@ -65,13 +65,18 @@ internal fun TiltStatus(vm: LabViewModel, burst: BurstState, labels: PhotoLabels
         current == null || !live.stable -> stringResource(R.string.tilt_hold)
         else -> stringResource(R.string.tilt_ready, current.name, current.key)
     }
+    // A resizing PreviewView can reconfigure CameraX right as the burst starts. Reserve
+    // both lines and the progress track throughout detection, recording and completion.
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(hint, style = MaterialTheme.typography.titleSmall)
-        if (count != null) {
-            LinearProgressIndicator(progress = { count.toFloat() / burst.frames }, modifier = Modifier.fillMaxWidth())
-        } else if (burst.saved > 0) {
-            Text(stringResource(R.string.tilt_saved_count, burst.saved), style = MaterialTheme.typography.bodySmall,
+        Text(hint, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            val saved = if (burst.saved > 0) stringResource(R.string.tilt_saved_count, burst.saved) else ""
+            Text(if (count == null) saved else "", style = MaterialTheme.typography.bodySmall, maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (count != null) {
+                LinearProgressIndicator(progress = { count.toFloat() / burst.frames }, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }
