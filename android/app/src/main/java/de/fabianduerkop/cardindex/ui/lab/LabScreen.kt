@@ -114,7 +114,7 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
     var torch by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
 
-    val controller = remember { viewModel.analysisCamera(context, photos = true) }
+    val controller = remember { viewModel.analysisCamera(context, tilt = false) }
     DisposableEffect(lifecycleOwner) {
         controller.bindToLifecycle(lifecycleOwner)
         onDispose { controller.unbind() }
@@ -288,10 +288,10 @@ internal fun outlineColor(live: LiveState, camera: CameraColors): Color = when {
 }
 
 /** Both diagnostics and tilt capture use the same frame size, format and recognition worker. */
-internal fun LabViewModel.analysisCamera(context: android.content.Context, photos: Boolean): LifecycleCameraController {
+internal fun LabViewModel.analysisCamera(context: android.content.Context, tilt: Boolean): LifecycleCameraController {
     val fourThree = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
     return LifecycleCameraController(context).apply {
-        setEnabledUseCases(CameraController.IMAGE_ANALYSIS or if (photos) CameraController.IMAGE_CAPTURE else 0)
+        setEnabledUseCases(CameraController.IMAGE_ANALYSIS or (if (tilt) 0 else CameraController.IMAGE_CAPTURE))
         previewResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()
         imageAnalysisResolutionSelector = ResolutionSelector.Builder()
             .setAspectRatioStrategy(fourThree)
@@ -302,7 +302,7 @@ internal fun LabViewModel.analysisCamera(context: android.content.Context, photo
         imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
         imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
         imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-        setImageAnalysisAnalyzer(worker, this@analysisCamera::analyze)
+        setImageAnalysisAnalyzer(worker) { image -> analyze(image, tilt) }
         // Same optics as Scan (#197, #199): zoom and focus fitted to the guide, a tap refocuses on its centre.
         isTapToFocusEnabled = false
         isPinchToZoomEnabled = false

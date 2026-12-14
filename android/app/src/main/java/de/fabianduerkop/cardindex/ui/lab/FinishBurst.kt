@@ -145,3 +145,19 @@ internal fun PhotoLabels.forBurst(ambient: BurstLight, torch: Boolean): BurstLab
     }
     return BurstLabels(finish, protection, if (torch) BurstLight.TORCH else ambient, sleeve.name.lowercase())
 }
+
+/** Tilt capture is user-triggered. Require consecutive matches even when inference is slow. */
+internal class TiltLock {
+    private var key: String? = null
+    private var matches = 0
+
+    fun update(current: String?): Boolean {
+        matches = when {
+            current == null -> 0
+            current == key -> matches + 1
+            else -> 1
+        }
+        key = current
+        return matches >= 3
+    }
+}

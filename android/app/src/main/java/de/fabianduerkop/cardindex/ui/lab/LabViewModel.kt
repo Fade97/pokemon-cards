@@ -57,7 +57,7 @@ sealed interface EngineState {
 data class LiveState(
     /** The last frame that identified a card (similarity above the minimum); kept while later frames don't. */
     val result: RecognitionResult? = null,
-    /** The same card was identified in every identified frame of the last ~1 s (see [MatchStability]). */
+    /** A stable match according to the current camera mode (see [MatchStability] and [TiltLock]). */
     val stable: Boolean = false,
     val framesPerSecond: Float = 0f,
     /** The current frame's outline (null = none) and frame size, drawn even when the gate rejects it. */
@@ -139,6 +139,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var torchOn = false
 
     private val stability = MatchStability()
+    private val tiltLock = TiltLock()
     private var lastFrameAt = 0L
     private var previousDetection: Detection? = null
 
@@ -217,6 +218,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         worker.execute {
             discardRecording()
             stability.clear()
+            tiltLock.update(null)
             previousDetection = null
             _live.value = LiveState()
         }
@@ -298,7 +300,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     fun backToLive() = _still.update { null }
 
     /** CameraX analyzer, called on [worker]. */
-    fun analyze(image: ImageProxy) {
+    fun analyze(image: ImageProxy, tilt: Boolean = false) {
         val e = engine
         if (e == null || _paused.value || _still.value != null) {
             image.close()
@@ -318,24 +320,30 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             val fps = if (lastFrameAt == 0L) 0f else 1000f / max(1L, now - lastFrameAt)
             lastFrameAt = now
             val before = _live.value
+            fun rejected() = if (tilt) tiltLock.update(null) else stability.isStable(now)
             if (gate != GateResult.Accepted) {
                 _live.value = before.copy(
-                    stable = stability.isStable(now), framesPerSecond = fps, outline = detection,
+                    stable = rejected(), framesPerSecond = fps, outline = detection,
                     frameWidth = w, frameHeight = h, gate = gate, noMatchSimilarity = null,
                 )
                 return
             }
             val result = runCatching { e.identify(bgr, detection, _readNumber.value, detectMs, languageFilter()) }
                 .onFailure { Log.e(TAG, "frame failed", it) }
-                .getOrNull() ?: return
+                .getOrNull()
+            if (result == null) {
+                rejected()
+                _live.value = before.copy(stable = false, gate = GateResult.NoOutline)
+                return
+            }
             if (result.best.similarity < _minSimilarity.value) {
                 _live.value = before.copy(
-                    stable = stability.isStable(now), framesPerSecond = fps, outline = detection,
+                    stable = rejected(), framesPerSecond = fps, outline = detection,
                     frameWidth = w, frameHeight = h, gate = gate, noMatchSimilarity = result.best.similarity,
                 )
                 return
             }
-            val stable = stability.add(now, result.best.card.key)
+            val stable = if (tilt) tiltLock.update(result.best.card.key) else stability.add(now, result.best.card.key)
             _live.value = LiveState(result, stable, fps, detection, w, h, gate, null)
             recordBurstFrame(bitmap, result, now)
         } finally {

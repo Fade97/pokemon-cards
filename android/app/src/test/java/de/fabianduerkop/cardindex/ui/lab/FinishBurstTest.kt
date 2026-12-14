@@ -87,4 +87,20 @@ class FinishBurstTest {
         assertTrue(json.getBoolean("torch"))
         assertEquals("torch", json.getString("light"))
     }
+
+    @Test
+    fun tiltRequiresThreeConsecutiveMatchesAndResetsOnLossOrLanguageChange() {
+        val lock = TiltLock()
+        val key = "de/me04-049"
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(null))
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(key))
+        assertTrue(lock.update(key))
+        assertFalse(lock.update("en/me04-049"))
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(key))
+        assertTrue(lock.update(key))
+    }
 }

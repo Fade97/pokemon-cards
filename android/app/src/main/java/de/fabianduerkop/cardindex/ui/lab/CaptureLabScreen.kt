@@ -171,7 +171,7 @@ private fun CameraPane(
     val live = granted && picked == null
     val controller = remember(live, recorder) {
         if (!live) null
-        else if (recorder != null) recorder.analysisCamera(context, photos = false)
+        else if (recorder != null) recorder.analysisCamera(context, tilt = true)
         else LifecycleCameraController(context).apply {
             setEnabledUseCases(CameraController.IMAGE_CAPTURE)
             imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
