@@ -50,9 +50,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -283,6 +285,11 @@ internal fun LibraryEntry(
     enabled: Boolean = true,
     dense: Boolean = false,
     divider: Boolean = true,
+    /** An extra fact after the details, e.g. Saved's "You own it now". */
+    note: String? = null,
+    /** Saved's Remove: a visible button and the same TalkBack action; [removeLabel] names it. */
+    onRemove: (() -> Unit)? = null,
+    removeLabel: String? = null,
 ) {
     val card = row.card
     val quote = row.quote
@@ -301,6 +308,7 @@ internal fun LibraryEntry(
         price ?: stringResource(R.string.price_none),
         notInTotal,
         change?.spoken,
+        note,
     ).joinToString(", ")
     val details = listOfNotNull(
         numberWithTotal(card.localId, row.total),
@@ -315,7 +323,12 @@ internal fun LibraryEntry(
             .alpha(if (enabled) 1f else 0.5f)
             .focusRing(MaterialTheme.shapes.small, gap = (-2).dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken }
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                if (onRemove != null) {
+                    customActions = listOf(CustomAccessibilityAction(removeLabel.orEmpty()) { onRemove(); true })
+                }
+            }
             .padding(horizontal = Spacing.gutter),
     ) {
         Row(
@@ -339,6 +352,14 @@ internal fun LibraryEntry(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                note?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(640)),
+                        color = LumifoilTheme.colors.mark,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
             if (!narrow) Sparkline(row.points)
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 59.dp, max = 132.dp)) {
@@ -357,6 +378,23 @@ internal fun LibraryEntry(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
                         modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            if (onRemove != null) {
+                Box(
+                    Modifier
+                        .minimumInteractiveComponentSize()
+                        .focusRing(CircleShape)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onRemove),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

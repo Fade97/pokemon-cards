@@ -5,14 +5,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -32,20 +31,32 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +66,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -73,116 +85,189 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import de.fabianduerkop.cardindex.R
+import de.fabianduerkop.cardindex.data.appContainer
+import de.fabianduerkop.cardindex.data.db.CopyWithCard
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
+import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
 import de.fabianduerkop.cardindex.model.Money
-import de.fabianduerkop.cardindex.ui.components.focusRing
+import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.SectionHeader
+import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.focusRing
+import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import de.fabianduerkop.cardindex.ui.theme.Spacing
+import kotlinx.coroutines.launch
 
-private enum class LibraryPage { COLLECTIONS, OWNED, SAVED }
-
-/** Collections lead on launch. The two print lists retain their sorting and swipe order. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * The single Collection home (screen audit, 14 December 2026): the value with its breakdown, then Collections
+ * (binders first, then sets with their language filter, pin and weekly change), Owned (prints or every copy record)
+ * and Saved (the wishlist). The tab is remembered across starts; prints and copies keep their sorting.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryScreen(
-    onOrganize: () -> Unit,
-    onOpenSet: (String) -> Unit,
+    onOpenSet: (setId: String, languages: Set<String>) -> Unit,
     onOpenCollection: (Long) -> Unit,
     onSearch: () -> Unit,
     onOpenCard: (cardId: String, language: String) -> Unit,
     modifier: Modifier = Modifier,
     onScan: (() -> Unit)? = null,
+    onReview: () -> Unit = {},
+    onLanguages: () -> Unit,
     model: LibraryModel = libraryModel(),
+    collections: CollectionsViewModel = collectionsViewModel(),
 ) {
     val state by model.library.collectAsStateWithLifecycle()
+    val pending by model.pendingReviews.collectAsStateWithLifecycle()
+    val sets by collections.state.collectAsStateWithLifecycle()
+    val weekly by collections.weeklyChanges.collectAsStateWithLifecycle()
+    val portfolio by collections.portfolio.collectAsStateWithLifecycle()
+    val recaps by collections.recaps.collectAsStateWithLifecycle()
+    val openRecap by collections.recap.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.refreshLibrary() }
     val browse = LocalBrowseOrder.current
-    var page by rememberSaveable { mutableStateOf(LibraryPage.COLLECTIONS) }
+    var page by rememberSaveable { mutableStateOf(libraryPageFor(collections.view.value)) }
+    var ownedMode by rememberSaveable { mutableStateOf(OwnedMode.PRINTS) }
     var creating by rememberSaveable { mutableStateOf(false) }
+    var breakdown by rememberSaveable { mutableStateOf(false) }
     var sortName by rememberSaveable { mutableStateOf(LibrarySort.VALUE.name) }
     val sort = LibrarySort.entries.firstOrNull { it.name == sortName } ?: LibrarySort.VALUE
     val title = stringResource(R.string.library_title)
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val copiesShown = page == LibraryPage.OWNED && ownedMode == OwnedMode.COPIES
+    // Every copy record, as the former All cards list: created only once Copies is chosen.
+    val copies = if (copiesShown) allCopiesModel() else null
+    val copyState = copies?.state?.collectAsStateWithLifecycle()?.value
+    val copyWeekly = copies?.weeklyChanges?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val showTab: (LibraryPage) -> Unit = {
+        if (it != page && listState.firstVisibleItemIndex >= 1) listState.requestScrollToItem(1)
+        page = it
+        collections.showView(it.storedView())
+    }
+    val resources = LocalContext.current.resources
+    val undo = stringResource(R.string.scan_undo)
 
-    Column(
+    Box(
         modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .semantics { paneTitle = title },
     ) {
-        LibraryHeader(title = null) {
-            RoundAction(R.drawable.ic_binder, stringResource(R.string.library_manage), onClick = onOrganize)
-            LibraryToolActions()
-        }
-        val library = state ?: return@Column
-        val overview = library.overview
-        val value = requireNotNull(overview.value)
-        val currency = value.currency
-        val savedTab = page == LibraryPage.SAVED
-        val rows = remember(library, page, sort) {
-            when (page) {
-                LibraryPage.COLLECTIONS -> emptyList()
-                LibraryPage.OWNED -> library.owned.ordered(sort, currency)
-                LibraryPage.SAVED -> library.saved.ordered(sort, currency)
+        Column(Modifier.fillMaxSize()) {
+            LibraryHeader(title = null) {
+                pendingReviewBadge(pending)?.let { count -> ReviewShortcut(count, onReview) }
+                LibraryToolActions()
             }
-        }
-        val fan = remember(library) { fanRows(library.owned, currency) }
-        val open: (LibraryRow) -> Unit = { row ->
-            browse.cards = rows.map { it.card.key }
-            onOpenCard(row.card.id, row.card.language)
-        }
-        val empty = library.owned.isEmpty()
-
-        if (creating) {
-            CollectionSheet(
-                initial = null,
-                takenNames = overview.collections.mapTo(HashSet()) { binderNameKey(it.name) },
-                onDismiss = { creating = false },
-                onSave = { name, description, _ ->
-                    model.createCollection(name, description)
-                    creating = false
-                    listState.requestScrollToItem(0)
-                },
-            )
-        }
-
-        LazyColumn(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            state = listState,
-            contentPadding = PaddingValues(bottom = Spacing.lg),
-        ) {
-            item(key = "hero", contentType = "hero") {
-                if (empty) {
-                    EmptyHero(onScan = onScan, onSearch = onSearch)
-                } else {
-                    ValueHero(value, library.change, fan, onOrganize)
+            val library = state
+            if (library == null) {
+                LoadingNote()
+                return@Column
+            }
+            val overview = library.overview
+            val value = requireNotNull(overview.value)
+            val currency = value.currency
+            val savedTab = page == LibraryPage.SAVED
+            val rows = remember(library, page, sort) {
+                when (page) {
+                    LibraryPage.COLLECTIONS -> emptyList()
+                    LibraryPage.OWNED -> library.owned.ordered(sort, currency)
+                    LibraryPage.SAVED -> library.saved.ordered(sort, currency)
                 }
             }
-            if (!empty || library.saved.isNotEmpty() || overview.collections.isNotEmpty()) {
+            val fan = remember(library) { fanRows(library.owned, currency) }
+            val open: (LibraryRow) -> Unit = { row ->
+                browse.cards = rows.map { it.card.key }
+                onOpenCard(row.card.id, row.card.language)
+            }
+            val empty = library.owned.isEmpty()
+
+            if (creating) {
+                CollectionSheet(
+                    initial = null,
+                    takenNames = overview.collections.mapTo(HashSet()) { binderNameKey(it.name) },
+                    onDismiss = { creating = false },
+                    onSave = { name, description, _ ->
+                        model.createCollection(name, description)
+                        creating = false
+                        // A new binder lives under Collections, where binders come first.
+                        showTab(LibraryPage.COLLECTIONS)
+                    },
+                )
+            }
+
+            LazyColumn(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                state = listState,
+                contentPadding = PaddingValues(bottom = Spacing.lg),
+            ) {
+                item(key = "hero", contentType = "hero") {
+                    if (empty) {
+                        EmptyHero(onScan, onSearch, onLanguages)
+                    } else {
+                        Column {
+                            ValueHero(value, library.change, fan, onOpen = { breakdown = true })
+                            // Ready recaps (#175) wait here, in the same item, so the tabs keep their index.
+                            recaps.forEach { entry -> RecapRow(entry, onClick = { collections.showRecap(entry.period) }) }
+                        }
+                    }
+                }
+                // Always shown, so a binder can be created and Saved opened before the first card.
                 stickyHeader(key = "tabs", contentType = "tabs") {
                     LibraryTabs(
                         page = page,
                         ownedCount = overview.totalCopies,
                         savedCount = library.saved.size,
-                        sort = sort,
-                        onTab = {
-                            if (it != page && listState.firstVisibleItemIndex >= 1) listState.requestScrollToItem(1)
-                            page = it
-                        },
+                        onTab = showTab,
                         onNew = { creating = true },
-                        onSort = { sortName = it.name },
+                        sort = {
+                            if (copiesShown && copies != null) {
+                                SortMenu(CopySort.entries.map { it.title() }, CopySort.entries.indexOf(copyState?.sort ?: CopySort.VALUE)) {
+                                    copies.setSort(CopySort.entries[it])
+                                }
+                            } else {
+                                SortMenu(LibrarySort.entries.map { it.title }, sort.ordinal) { sortName = LibrarySort.entries[it].name }
+                            }
+                        },
                     )
                 }
-                if (page == LibraryPage.COLLECTIONS) {
-                    collectionItems(overview, onOpenSet, onOpenCollection)
-                    return@LazyColumn
+                when (page) {
+                    LibraryPage.COLLECTIONS -> collectionItems(
+                        binders = overview,
+                        sets = sets,
+                        weekly = weekly,
+                        onToggleLanguage = collections::toggleLanguage,
+                        onJumpToSets = { index -> scope.launch { listState.animateScrollToItem(index) } },
+                        onOpenSet = { onOpenSet(it, sets.selectedLanguages) },
+                        onOpenCollection = onOpenCollection,
+                    )
+                    LibraryPage.OWNED -> {
+                        if (!empty) {
+                            item(key = "owned-mode", contentType = "owned-mode") {
+                                OwnedModeSwitch(ownedMode, prints = library.owned.size, copies = overview.totalCopies) { ownedMode = it }
+                            }
+                        }
+                        if (copiesShown && !empty) {
+                            copyItems(copyState, copyWeekly) { item ->
+                                browse.cards = copyState?.copies.orEmpty().map { it.card.key }.distinct()
+                                onOpenCard(item.card.id, item.card.language)
+                            }
+                        }
+                    }
+                    LibraryPage.SAVED -> if (rows.isNotEmpty()) {
+                        item(key = "saved-intro", contentType = "saved-intro") { SavedIntro(onSearch) }
+                    }
                 }
+                if (page == LibraryPage.COLLECTIONS || (copiesShown && !empty)) return@LazyColumn
                 if (rows.isEmpty()) {
                     item(key = "none-$savedTab", contentType = "none") {
                         if (savedTab) {
@@ -193,46 +278,205 @@ internal fun LibraryScreen(
                     }
                 }
                 itemsIndexed(rows, key = { _, row -> "${if (savedTab) "s" else "o"}/${row.card.id}/${row.card.language}" }) { index, row ->
-                    LibraryEntry(
-                        row,
-                        onClick = { open(row) },
-                        // Wanted cards aren't in the value, so their prices never say "not in the total".
-                        totalCurrency = if (savedTab) null else currency,
-                        ownedMark = savedTab,
-                        divider = index < rows.lastIndex,
-                        modifier = Modifier.animateItem(),
+                    if (savedTab) {
+                        SavedEntry(
+                            row,
+                            onClick = { open(row) },
+                            onRemove = {
+                                model.removeSaved(row.card)
+                                scope.launch {
+                                    val result = snackbar.showSnackbar(
+                                        resources.getString(R.string.library_saved_removed, row.card.name),
+                                        actionLabel = undo,
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) model.restoreSaved(row.card)
+                                }
+                            },
+                            divider = index < rows.lastIndex,
+                            modifier = Modifier.animateItem(),
+                        )
+                    } else {
+                        LibraryEntry(
+                            row,
+                            onClick = { open(row) },
+                            totalCurrency = currency,
+                            divider = index < rows.lastIndex,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+            }
+
+            if (breakdown) {
+                ModalBottomSheet(
+                    onDismissRequest = { breakdown = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                ) {
+                    ValueBreakdown(
+                        state = sets,
+                        portfolio = portfolio,
+                        sharedCopies = library.sharedCopies,
+                        recaps = recaps,
+                        onPortfolioRange = collections::setPortfolioRange,
+                        onOpenCopies = {
+                            breakdown = false
+                            ownedMode = OwnedMode.COPIES
+                            showTab(LibraryPage.OWNED)
+                        },
+                        onOpenRecap = {
+                            breakdown = false
+                            collections.showRecap(it.period)
+                        },
                     )
                 }
             }
         }
+        SnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        )
+    }
+
+    openRecap?.let { recap ->
+        ModalBottomSheet(
+            onDismissRequest = collections::closeRecap,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            RecapSheet(recap, onDone = collections::closeRecap)
+        }
     }
 }
 
-/** Show each binder once, including empty ones, and each set once with the featured set first. */
+/** Every copy record across the collection, via the All cards list's view model and its sorting. */
+@Composable
+private fun allCopiesModel(): CollectionDetailViewModel = viewModel(
+    key = "library-copies",
+    factory = containerViewModelFactory { container, _ ->
+        CollectionDetailViewModel(
+            container.collections,
+            container.prices,
+            container.primaryPriceSource,
+            SavedStateHandle(mapOf(CollectionsRoutes.ARG_COLLECTION_ID to CollectionsRoutes.ALL_CARDS.toString())),
+            container.priceHistory,
+            container.entitlements.isPro,
+            photos = container.ownPhotos,
+        )
+    },
+)
+
+private fun CopySort.title(): Int = when (this) {
+    CopySort.VALUE -> R.string.collections_sort_value
+    CopySort.NUMBER -> R.string.collections_sort_number
+    CopySort.NEWEST -> R.string.collections_sort_newest
+}
+
+/** Owned → Copies: one row per copy record with quantity, finish, edition, condition, grade, value and weekly change. */
+private fun LazyListScope.copyItems(
+    state: CollectionDetailUiState?,
+    weekly: Map<Long, WeeklyTrend>,
+    onOpen: (CopyWithCard) -> Unit,
+) {
+    if (state == null || state.loading) return
+    items(state.copies, key = { "copy/${it.copy.id}" }, contentType = { "copy" }) { item ->
+        CopyRow(
+            item = item,
+            memberships = emptyList(),
+            showCard = true,
+            shownLanguage = item.card.language,
+            onClick = { onOpen(item) },
+            trailing = { stacked ->
+                QuoteColumn(
+                    state.quotes[item.copy.id],
+                    languageName(item.card.language),
+                    state.value?.currency,
+                    stacked,
+                    change = weekly[item.copy.id],
+                )
+            },
+        )
+    }
+}
+
+/** Prints or Copies, each with its count in its own unit. */
+@Composable
+private fun OwnedModeSwitch(mode: OwnedMode, prints: Int, copies: Int, onMode: (OwnedMode) -> Unit) {
+    ViewSwitch(
+        labels = listOf(
+            "${stringResource(R.string.library_prints)} · $prints",
+            "${stringResource(R.string.library_copies)} · $copies",
+        ),
+        selectedIndex = mode.ordinal,
+        onSelect = { onMode(OwnedMode.entries[it]) },
+        modifier = Modifier.padding(horizontal = Spacing.gutter).padding(top = Spacing.sm),
+    )
+}
+
+/**
+ * Collections tab: binders first (each valued on its own), then the sets in the chosen languages, the pinned or most
+ * valuable one first, each with its weekly change. A long binder list offers a jump to the sets.
+ */
 private fun LazyListScope.collectionItems(
-    overview: CollectionsUiState,
+    binders: CollectionsUiState,
+    sets: CollectionsUiState,
+    weekly: Map<String, WeeklyTrend>,
+    onToggleLanguage: (String?) -> Unit,
+    onJumpToSets: (index: Int) -> Unit,
     onOpenSet: (String) -> Unit,
     onOpenCollection: (Long) -> Unit,
 ) {
-    if (overview.collections.isNotEmpty()) {
-        item(key = "binders") {
-            SectionHeader(stringResource(R.string.collections_view_binders), Modifier.padding(horizontal = Spacing.gutter), dense = true)
+    if (binders.collections.isNotEmpty()) {
+        // hero, tabs, this header, then one item per binder: the sets header follows them.
+        val setsIndex = 3 + binders.collections.size
+        val jump: (@Composable RowScope.() -> Unit)? = if (binders.collections.size >= JUMP_MIN_BINDERS && sets.sets.isNotEmpty()) {
+            { TextAction(stringResource(R.string.library_jump_sets), onClick = { onJumpToSets(setsIndex) }) }
+        } else {
+            null
         }
-        customBinderItems(overview, onOpenCollection)
+        item(key = "binders") {
+            SectionHeader(
+                stringResource(R.string.collections_view_binders),
+                Modifier.padding(horizontal = Spacing.gutter),
+                dense = true,
+                action = jump,
+            )
+        }
+        customBinderItems(binders, onOpenCollection)
     }
-    if (overview.sets.isNotEmpty()) {
+    if (sets.sets.isNotEmpty() || sets.selectedLanguages.isNotEmpty()) {
         item(key = "sets") {
             SectionHeader(
                 stringResource(R.string.collections_sets),
                 Modifier.padding(horizontal = Spacing.gutter),
-                trailing = pluralStringResource(R.plurals.collections_sets_count, overview.sets.size, overview.sets.size),
+                trailing = pluralStringResource(R.plurals.collections_sets_count, sets.sets.size, sets.sets.size),
                 dense = true,
             )
         }
-        items(overview.homeSets, key = { "set/${it.completion.setId}" }, contentType = { "set" }) { set ->
-            LibrarySetEntry(set) { onOpenSet(set.completion.setId) }
+        if (sets.languages.size > 1) {
+            item(key = "languages") {
+                LanguageChips(sets.languages, sets.selectedLanguages, onToggleLanguage, Modifier.padding(bottom = Spacing.sm))
+            }
         }
-    } else if (overview.collections.isEmpty()) {
+        if (sets.sets.isEmpty()) {
+            item(key = "no-sets-in-language") {
+                PlaceholderText(
+                    stringResource(R.string.collections_no_sets_in_language),
+                    Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+                )
+            }
+        }
+        items(sets.homeSets, key = { "set/${it.completion.setId}" }, contentType = { "set" }) { set ->
+            val id = set.completion.setId
+            LibrarySetEntry(
+                set,
+                onClick = { onOpenSet(id) },
+                change = weekly[id],
+                pinned = sets.featuredPinned && id == sets.featured?.completion?.setId,
+            )
+        }
+    } else if (binders.collections.isEmpty()) {
         item(key = "no-collections") {
             Text(
                 stringResource(R.string.library_no_collections),
@@ -241,6 +485,46 @@ private fun LazyListScope.collectionItems(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** From this many binders on, the binder header offers a jump to the sets below them. */
+private const val JUMP_MIN_BINDERS = 4
+
+/** Pending scans on the home, in place of the camera: "2 scans to check" opens Review. Shown only while any wait. */
+@Composable
+private fun ReviewShortcut(count: Int, onReview: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(21.dp)
+    Row(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 42.dp)
+            .focusRing(shape)
+            .clip(shape)
+            .background(colors.secondaryContainer)
+            .clickable(role = Role.Button, onClick = onReview)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            pluralStringResource(R.plurals.library_review_pending, count, count),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(690)),
+            color = colors.onSecondaryContainer,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Until the first data arrives: a quiet spinner, said once to TalkBack. */
+@Composable
+private fun LoadingNote() {
+    val label = stringResource(R.string.library_loading)
+    Box(
+        Modifier.fillMaxWidth().padding(top = 96.dp).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
     }
 }
 
@@ -255,10 +539,10 @@ private const val FAN_SIZE = 3
 
 /**
  * `.summary`: "Collection value", the total and its change, with the fan behind on the right. The value is one button
- * to the full portfolio (sets, binders, history).
+ * to its breakdown (market, coverage, Pro portfolio, binder overlap, recaps).
  */
 @Composable
-private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<LibraryRow>, onOrganize: () -> Unit) {
+private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<LibraryRow>, onOpen: () -> Unit) {
     val partial = value.unpricedCopies > 0 && value.pricedCopies > 0
     val label = stringResource(if (partial) R.string.library_partial else R.string.library_value)
     val market = stringResource(value.source.marketName())
@@ -280,7 +564,7 @@ private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<
         basis
     }
     val noPrice = stringResource(R.string.library_no_price)
-    val manage = stringResource(R.string.library_manage)
+    val openLabel = stringResource(R.string.library_value_open)
     val spoken = listOfNotNull(label, amount ?: noPrice, changeLabel?.spoken, coverage).joinToString(", ")
     val showFan = fan.isNotEmpty() && !libraryNarrow()
 
@@ -300,7 +584,7 @@ private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<
                 .padding(start = Spacing.gutter - 6.dp, end = if (showFan) maxWidth * 0.38f else Spacing.gutter)
                 .focusRing(MaterialTheme.shapes.medium)
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClickLabel = manage, onClick = onOrganize)
+                .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
                 .clearAndSetSemantics { contentDescription = spoken }
                 .padding(horizontal = 6.dp, vertical = 8.dp),
         ) {
@@ -348,7 +632,11 @@ private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<
  * Scanning is the primary way; looking a card up by name or number the other.
  */
 @Composable
-private fun EmptyHero(onScan: (() -> Unit)?, onSearch: () -> Unit) {
+private fun EmptyHero(onScan: (() -> Unit)?, onSearch: () -> Unit, onLanguages: () -> Unit) {
+    val packs = LocalContext.current.appContainer.packs
+    val installed by packs.installed.collectAsStateWithLifecycle()
+    val wanted by packs.wantedFlow.collectAsStateWithLifecycle()
+    val setup = installed.isEmpty && wanted.isEmpty()
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(top = Spacing.xl, bottom = Spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -365,7 +653,7 @@ private fun EmptyHero(onScan: (() -> Unit)?, onSearch: () -> Unit) {
             modifier = Modifier.padding(top = Spacing.xl).semantics { heading() },
         )
         Text(
-            stringResource(R.string.library_empty_hint),
+            stringResource(if (setup) R.string.dev_first_pack else R.string.library_empty_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -375,6 +663,10 @@ private fun EmptyHero(onScan: (() -> Unit)?, onSearch: () -> Unit) {
             Modifier.padding(top = Spacing.xl).widthIn(max = 360.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (setup) {
+                PillButton(R.drawable.ic_on_device, stringResource(R.string.scan_open_languages), true, onLanguages, Modifier.weight(1f))
+                return@Row
+            }
             if (onScan != null) {
                 PillButton(
                     R.drawable.ic_nav_scan,
@@ -429,10 +721,9 @@ private fun LibraryTabs(
     page: LibraryPage,
     ownedCount: Int,
     savedCount: Int,
-    sort: LibrarySort,
     onTab: (LibraryPage) -> Unit,
     onNew: () -> Unit,
-    onSort: (LibrarySort) -> Unit,
+    sort: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = Spacing.gutter)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -451,7 +742,7 @@ private fun LibraryTabs(
                     Icon(painterResource(R.drawable.ic_add), stringResource(R.string.collections_new_description))
                 }
             } else {
-                SortMenu(sort, onSort)
+                sort()
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -495,12 +786,12 @@ private fun LibraryTab(text: String, count: Int?, selected: Boolean, onClick: ()
     }
 }
 
-/** Sort the print list. The menu marks the current order. */
+/** Sort the print or copy list: [titles] in menu order, [selected] marked. */
 @Composable
-private fun SortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+private fun SortMenu(titles: List<Int>, selected: Int, onSort: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val by = stringResource(R.string.collections_sort_by)
-    val current = stringResource(sort.title)
+    val current = stringResource(titles[selected])
     Box {
         Row(
             Modifier
@@ -520,10 +811,10 @@ private fun SortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
             Icon(painterResource(R.drawable.ic_sort), contentDescription = null, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.medium) {
-            LibrarySort.entries.forEach { option ->
-                val chosen = option == sort
+            titles.forEachIndexed { index, title ->
+                val chosen = index == selected
                 DropdownMenuItem(
-                    text = { Text(stringResource(option.title)) },
+                    text = { Text(stringResource(title)) },
                     trailingIcon = if (chosen) {
                         { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp)) }
                     } else {
@@ -531,9 +822,9 @@ private fun SortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
                     },
                     onClick = {
                         open = false
-                        onSort(option)
+                        onSort(index)
                     },
-                    modifier = Modifier.semantics { selected = chosen },
+                    modifier = Modifier.semantics { this.selected = chosen },
                 )
             }
         }

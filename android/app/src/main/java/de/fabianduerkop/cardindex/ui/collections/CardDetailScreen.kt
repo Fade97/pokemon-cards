@@ -677,7 +677,15 @@ private fun OwnPhotoField(photo: File?, onView: () -> Unit, onPick: () -> Unit, 
         }
         TextAction(stringResource(if (photo == null) R.string.copy_photo_add else R.string.copy_photo_replace), onClick = onPick)
         if (photo != null) {
-            TextAction(stringResource(R.string.copy_photo_remove), onClick = onRemove)
+            var removing by remember(photo) { mutableStateOf(false) }
+            TextAction(stringResource(R.string.copy_photo_remove), onClick = { removing = true })
+            if (removing) ConfirmDeleteDialog(
+                title = stringResource(R.string.copy_photo_remove),
+                text = stringResource(R.string.dev_photo_remove),
+                confirm = stringResource(R.string.copy_photo_remove),
+                onConfirm = { removing = false; onRemove() },
+                onDismiss = { removing = false },
+            )
         }
     }
     Text(

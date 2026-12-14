@@ -2,6 +2,10 @@
 package de.fabianduerkop.cardindex.ui
 
 import android.net.Uri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.fabianduerkop.cardindex.data.settings.Appearance
+import de.fabianduerkop.cardindex.debug.DebugTools
+import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.collections.StatusBarIcons
 import androidx.compose.runtime.LaunchedEffect
 import de.fabianduerkop.cardindex.ui.collections.CardDetailScreen
@@ -71,13 +75,18 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
         return
     }
     val systemDark = isSystemInDarkTheme()
-    var themeOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val dark = themeOverride ?: systemDark
+    val settings = LocalContext.current.appContainer.settings
+    val appearance by settings.appearanceFlow.collectAsStateWithLifecycle(settings.appearance)
+    val dark = when (appearance) {
+        Appearance.SYSTEM -> systemDark
+        Appearance.DARK -> true
+        Appearance.LIGHT -> false
+    }
     StatusBarIcons(darkIcons = !dark)
     val tools = LibraryTools(
         dark,
-        { themeOverride = (!dark).takeUnless { it == systemDark } },
-        { navController.navigate(TopLevelDestination.SETTINGS.route) { launchSingleTop = true } },
+        { settings.appearance = if (dark) Appearance.LIGHT else Appearance.DARK },
+        { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
     )
     CompositionLocalProvider(LocalLibraryTools provides tools) {
         LumifoilTheme(dark) { AppContent(navController) }
@@ -96,21 +105,28 @@ private fun AppContent(navController: NavHostController) {
             startDestination = TopLevelDestination.COLLECTIONS.route,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
-            // Each tab is a nested graph named after its tab, so the bottom bar keeps the tab selected on the screens
-            // opened from it (#101): Scan → review and lab, Settings → contribution consent, uploads and the gallery.
+            // Scan opens above its caller. Saving just this graph keeps the batch when the camera is reopened.
             navigation(startDestination = SCAN_HOME_ROUTE, route = TopLevelDestination.SCAN.route) {
                 composable(SCAN_HOME_ROUTE) {
                     ScanScreen(
                         onOpenCard = { id, language ->
                             navController.navigate("scan/card/${Uri.encode(id)}/${Uri.encode(language)}")
                         },
-                        onOpenReview = { navController.navigate(REVIEW_ROUTE) },
-                        onOpenSearch = { navController.navigateTopLevel(TopLevelDestination.SEARCH, fresh = true) },
-                        onOpenLab = { navController.navigate(LAB_ROUTE) },
-                        onOpenLanguages = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
-                        onOpenCollections = { navController.navigateTopLevel(TopLevelDestination.COLLECTIONS) },
-                        onOpenSet = { setId ->
+                        onOpenReview = { navController.navigate("review") },
+                        onReviewItem = { id -> navController.navigate("review?itemId=$id") },
+                        onClose = { navController.closeScan() },
+                        onOpenSearch = {
+                            navController.closeScan()
+                            if (navController.currentDestination?.route != SearchRoutes.HOME) {
+                                navController.navigateTopLevel(TopLevelDestination.SEARCH, fresh = true)
+                            }
+                        },
+                        onOpenLanguages = { navController.navigate(LANGUAGES_ROUTE) { launchSingleTop = true } },
+                        onOpenCollections = {
+                            navController.closeScan()
                             navController.navigateTopLevel(TopLevelDestination.COLLECTIONS)
+                        },
+                        onOpenSet = { setId ->
                             navController.navigate(CollectionsRoutes.set(setId))
                         },
                     )
@@ -118,8 +134,10 @@ private fun AppContent(navController: NavHostController) {
                 composable(SCAN_CARD_ROUTE) {
                     CardDetailScreen(onBack = { navController.popBackStack() })
                 }
-                composable(LAB_ROUTE) { LabScreen() }
-                composable(REVIEW_ROUTE) { entry ->
+                composable(
+                    REVIEW_ROUTE,
+                    arguments = listOf(navArgument(ARG_ITEM_ID) { type = NavType.LongType; defaultValue = -1L }),
+                ) { entry ->
                     val review: ReviewViewModel = viewModel()
                     // The card picked in "Find the card" comes back through this entry's saved state (#129).
                     LaunchedEffect(entry) {
@@ -132,6 +150,7 @@ private fun AppContent(navController: NavHostController) {
                     ReviewScreen(
                         onBack = { navController.popBackStack() },
                         onFindCard = { item -> navController.navigate(reviewPickRoute(item.entity.id, item.entity.numberRead)) },
+                        requestedItemId = entry.arguments?.getLong(ARG_ITEM_ID)?.takeIf { it > 0 },
                         viewModel = review,
                     )
                 }
@@ -154,7 +173,7 @@ private fun AppContent(navController: NavHostController) {
                             )
                             navController.popBackStack()
                         },
-                        onOpenLanguages = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
+                        onOpenLanguages = { navController.navigate(LANGUAGES_ROUTE) { launchSingleTop = true } },
                         onBack = { navController.popBackStack() },
                         title = stringResource(R.string.review_find_title),
                     )
@@ -162,28 +181,44 @@ private fun AppContent(navController: NavHostController) {
             }
             collectionsGraph(
                 navController,
+                onReview = { navController.navigate("review") },
+                onLanguages = { navController.navigate(LANGUAGES_ROUTE) },
                 onOpenScan = { navController.navigateTopLevel(TopLevelDestination.SCAN) },
                 // "Find a card" promises the search field: Search from its start, not a card opened there before (#249).
                 onOpenSearch = { navController.navigateTopLevel(TopLevelDestination.SEARCH, fresh = true) },
             )
             searchGraph(
                 navController,
-                onOpenLanguages = { navController.navigateTopLevel(TopLevelDestination.SETTINGS) },
+                onOpenLanguages = { navController.navigate(LANGUAGES_ROUTE) { launchSingleTop = true } },
                 onOpenScan = { navController.navigateTopLevel(TopLevelDestination.SCAN) },
             )
-            navigation(startDestination = SETTINGS_HOME_ROUTE, route = TopLevelDestination.SETTINGS.route) {
-                composable(SETTINGS_HOME_ROUTE) {
-                    SettingsScreen(
-                        onBack = { navController.popBackStack() },
-                        onOpenConsent = { navController.navigate(CONSENT_ROUTE) },
-                        onOpenContributions = { navController.navigate(CONTRIBUTIONS_ROUTE) },
-                        onOpenDesignGallery = { navController.navigate(DESIGN_ROUTE) },
-                        onOpenLicenses = { navController.navigate(LICENSES_ROUTE) },
-                    )
+            navigation(startDestination = SETTINGS_HOME_ROUTE, route = SETTINGS_ROUTE) {
+                fun androidx.navigation.NavGraphBuilder.settingsPage(route: String, languages: Boolean) {
+                    composable(route) {
+                        SettingsScreen(
+                            languagesOnly = languages,
+                            onOpenLab = { navController.navigate(LAB_ROUTE) },
+                            onOpenCard = { id, lang -> navController.navigate(CollectionsRoutes.card(id, lang)) },
+                            onBack = { navController.popBackStack() },
+                            onOpenConsent = { navController.navigate(CONSENT_ROUTE) },
+                            onOpenContributions = { navController.navigate(CONTRIBUTIONS_ROUTE) },
+                            onOpenDesignGallery = { navController.navigate(DESIGN_ROUTE) },
+                            onOpenLicenses = { navController.navigate(LICENSES_ROUTE) },
+                        )
+                    }
                 }
+                settingsPage(SETTINGS_HOME_ROUTE, false)
+                settingsPage(LANGUAGES_ROUTE, true)
                 composable(CONSENT_ROUTE) { ContributionConsentScreen(onBack = { navController.popBackStack() }) }
                 composable(CONTRIBUTIONS_ROUTE) { ContributionsScreen(onBack = { navController.popBackStack() }) }
-                composable(DESIGN_ROUTE) { DesignGalleryScreen(onBack = { navController.popBackStack() }) }
+                if (DebugTools.AVAILABLE) {
+                    composable(DESIGN_ROUTE) { DesignGalleryScreen(onBack = { navController.popBackStack() }) }
+                    composable(LAB_ROUTE) {
+                        DetailScaffold(stringResource(R.string.scan_open_lab), onBack = { navController.popBackStack() }) {
+                            LabScreen(Modifier.padding(it).consumeWindowInsets(it))
+                        }
+                    }
+                }
                 composable(LICENSES_ROUTE) { LicensesScreen(onBack = { navController.popBackStack() }) }
             }
         }
@@ -193,13 +228,15 @@ private fun AppContent(navController: NavHostController) {
 /** The start screens of the Scan and Settings tabs, inside the tab graphs. */
 private const val SCAN_CARD_ROUTE = "scan/card/{${CollectionsRoutes.ARG_CARD_ID}}/{${CollectionsRoutes.ARG_LANGUAGE}}"
 private const val SCAN_HOME_ROUTE = "scan/home"
+private const val SETTINGS_ROUTE = "settings"
+private const val LANGUAGES_ROUTE = "settings/languages"
 private const val SETTINGS_HOME_ROUTE = "settings/home"
 
 /** The recognition lab, a debug-only test bench reached from the Scan screen. */
 private const val LAB_ROUTE = "lab"
 
 /** The review queue of unsure scans, opened from the Scan screen's tray. */
-private const val REVIEW_ROUTE = "review"
+private const val REVIEW_ROUTE = "review?itemId={itemId}"
 
 /**
  * Review's "Find the card" (#129): search as a picker for item [ARG_ITEM_ID], prefilled with the number read
@@ -226,6 +263,7 @@ private const val LICENSES_ROUTE = "settings/licenses"
 private fun BottomBar(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
+    if (current?.hierarchy?.any { it.route == SETTINGS_ROUTE || it.route == TopLevelDestination.SCAN.route } == true) return
     when (current?.route) {
         null, CollectionsRoutes.CARD, SearchRoutes.CARD, SCAN_CARD_ROUTE, SCAN_HOME_ROUTE -> return
     }
@@ -238,7 +276,6 @@ private fun BottomBar(navController: NavHostController) {
                     TopLevelDestination.COLLECTIONS -> CollectionsRoutes.HOME
                     TopLevelDestination.SCAN -> SCAN_HOME_ROUTE
                     TopLevelDestination.SEARCH -> SearchRoutes.HOME
-                    TopLevelDestination.SETTINGS -> SETTINGS_HOME_ROUTE
                 }
                 if (current.route != home) navController.popBackStack(home, inclusive = false)
             } else {
@@ -253,10 +290,21 @@ private fun BottomBar(navController: NavHostController) {
  * [fresh] the opened tab starts at its first screen instead, for shortcuts that promise that screen (#249).
  */
 private fun NavHostController.navigateTopLevel(destination: TopLevelDestination, fresh: Boolean = false) {
+    if (destination == TopLevelDestination.SCAN) {
+        navigate(destination.route) {
+            launchSingleTop = true
+            restoreState = true
+        }
+        return
+    }
     if (fresh) clearBackStack(destination.route)
     navigate(destination.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = !fresh
     }
+}
+
+private fun NavHostController.closeScan() {
+    popBackStack(TopLevelDestination.SCAN.route, inclusive = true, saveState = true)
 }

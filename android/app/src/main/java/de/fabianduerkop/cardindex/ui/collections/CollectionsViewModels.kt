@@ -221,14 +221,12 @@ val CollectionsUiState.otherSets: List<SetRowUi>
 internal fun featuredSet(sets: List<SetRowUi>, pinnedId: String?): SetRowUi? =
     sets.firstOrNull { it.completion.setId == pinnedId } ?: sets.maxByOrNull { it.value?.amountMinor ?: 0L }
 
-/**
- * The three views of the Collections home (#164), switched below the value header so binders and the wishlist don't
- * sink below every set. In switch order.
- */
+/** Legacy SETS and BINDERS preferences both open the new Collections tab. */
 enum class CollectionsView {
     SETS,
     BINDERS,
     WISHLIST,
+    OWNED,
     ;
 
     companion object {

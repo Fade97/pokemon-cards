@@ -31,7 +31,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -103,6 +107,7 @@ import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberWithTotal
 import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
 import de.fabianduerkop.cardindex.ui.collections.label
+import de.fabianduerkop.cardindex.ui.scan.ScanTargetSheet
 import de.fabianduerkop.cardindex.ui.scan.languageName
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -113,16 +118,35 @@ import kotlinx.coroutines.launch
  * choice (the camera detects none of them), and quantity. Confirm adds the copy and offers Undo, which puts the item
  * back in the queue; Skip moves the card to the back of the queue, where it waits for a later pass.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
     onBack: () -> Unit,
     onFindCard: (ReviewItem) -> Unit,
+    /**
+     * The scan the user picked on the Scan screen (#275): Review shows exactly that one, or says it is already
+     * resolved. Null goes through the queue oldest first.
+     */
+    requestedItemId: Long? = null,
     modifier: Modifier = Modifier,
     viewModel: ReviewViewModel = viewModel(),
 ) {
+    // Before the first state: the view model stays loading until it knows which scan to show.
+    LaunchedEffect(viewModel, requestedItemId) { viewModel.open(requestedItemId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val undo by viewModel.undo.collectAsStateWithLifecycle()
     val target by viewModel.target.collectAsStateWithLifecycle()
+    val collections by viewModel.collections.collectAsStateWithLifecycle()
+    var choosingTarget by rememberSaveable { mutableStateOf(false) }
+    if (choosingTarget) {
+        ModalBottomSheet(onDismissRequest = { choosingTarget = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            ScanTargetSheet(
+                collections = collections,
+                chosenId = target?.id,
+                onChoose = { viewModel.chooseTarget(it); choosingTarget = false },
+            )
+        }
+    }
     // The footer's Change scrolls the form to the finish, edition, condition and quantity choices (#218).
     val choices = remember { BringIntoViewRequester() }
     // "Edit copy" also moves keyboard and D-pad focus to the first choice, so the next key press is in the form, not
@@ -166,6 +190,7 @@ fun ReviewScreen(
                                     ).joinToString(", ")
                                 },
                                 target = target?.name,
+                                onChangeTarget = { choosingTarget = true },
                                 onChange = {
                                     scope.launch {
                                         choices.bringIntoView()
@@ -187,6 +212,7 @@ fun ReviewScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.loading -> Unit
+                state.requestedGone -> RequestedGone(state.waiting, onBack, viewModel::showQueue)
                 item == null -> Done(state, onBack, viewModel::reviewSkippedAgain, viewModel::addSampleItems)
                 // Each item starts at the top; its own scroll state, not the previous card's.
                 else -> key(item.entity.id) {
@@ -197,6 +223,9 @@ fun ReviewScreen(
                         state.draft,
                         viewModel,
                         choices,
+                        // Which scan this is, and how many wait besides it (#275).
+                        others = (state.waiting - 1).coerceAtLeast(0),
+                        requested = state.requested,
                         firstChoice = firstChoice,
                         onFindCard = { onFindCard(item) },
                         saving = state.saving,
@@ -214,6 +243,8 @@ private fun ItemForm(
     draft: ReviewDraft,
     viewModel: ReviewViewModel,
     choices: BringIntoViewRequester,
+    others: Int,
+    requested: Boolean,
     firstChoice: FocusRequester? = null,
     saving: Boolean = false,
     onFindCard: () -> Unit,
@@ -226,6 +257,13 @@ private fun ItemForm(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        // The picked scan or the oldest one, and the rest of the batch: so a fast Confirm is never meant for another.
+        val source = stringResource(if (requested) R.string.review_source_picked else R.string.review_source_oldest)
+        Text(
+            if (others > 0) stringResource(R.string.review_source_with_others, source, pluralStringResource(R.plurals.review_others_waiting, others, others)) else source,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (requested) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
             // Tap to see the scan large, next to the card Confirm would add (#161).
             val enlargeLabel = stringResource(R.string.review_crop_enlarge)
@@ -617,6 +655,7 @@ private fun Footer(
     /** The chosen card, "025/165 Pikachu": named in the summary, so it shows while the form is scrolled (#250). */
     card: String?,
     target: String?,
+    onChangeTarget: () -> Unit,
     onChange: () -> Unit,
     onSkip: () -> Unit,
     onConfirm: () -> Unit,
@@ -680,12 +719,20 @@ private fun Footer(
                 contentDescription = stringResource(R.string.review_change_description),
             )
         }
-        // The scan target chosen on the Scan screen (#139); only said when it is more than All Cards.
-        if (target != null) {
+        // The scan target (#139), always said and changeable here (#275): it may differ from the one at scan time.
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.review_adds_to, target),
+                if (target != null) stringResource(R.string.review_adds_to, target) else stringResource(R.string.review_adds_to_all_only),
+                Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextAction(
+                stringResource(R.string.review_target_change),
+                onClick = onChangeTarget,
+                enabled = enabled,
+                modifier = Modifier.offset(x = TextActionInset),
+                contentDescription = stringResource(R.string.review_target_change_description),
             )
         }
         if (saveFailed) StatusNotice(stringResource(R.string.review_confirm_failed), tone = NoticeTone.ERROR)
@@ -717,6 +764,32 @@ private fun QuantityButton(icon: Int, description: String, enabled: Boolean = tr
         contentPadding = PaddingValues(0.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null)
+    }
+}
+
+/** The scan picked on the Scan screen was already confirmed or removed (#275): said, and no other one shown instead. */
+@Composable
+private fun RequestedGone(waiting: Int, onBack: () -> Unit, onRest: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Text(
+            stringResource(R.string.review_requested_gone_title),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        Text(
+            stringResource(R.string.review_requested_gone),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (waiting > 0) {
+            PrimaryButton(pluralStringResource(R.plurals.review_requested_gone_rest, waiting, waiting), onRest, Modifier.fillMaxWidth())
+            SecondaryButton(stringResource(R.string.review_back_to_scanning), onBack, Modifier.fillMaxWidth())
+        } else {
+            PrimaryButton(stringResource(R.string.review_back_to_scanning), onBack, Modifier.fillMaxWidth())
+        }
     }
 }
 

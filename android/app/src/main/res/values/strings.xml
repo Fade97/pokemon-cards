@@ -547,7 +547,7 @@
     <string name="contribute_state_withdrawing">being withdrawn</string>
 
     <!-- Live scan (Scan tab) -->
-    <string name="scan_camera_rationale_live">Scanning needs the camera. Pictures stay on this device.</string>
+    <string name="scan_camera_rationale_live">Scanning uses your camera. Recognition runs on this device. Cropped images are shared only if you enable scan contributions.</string>
     <string name="scan_engine_failed">Card recognition can\'t start: %1$s</string>
     <string name="scan_open_lab">Lab</string>
     <string name="scan_loading">Loading card recognition…</string>
@@ -632,7 +632,7 @@
     <string name="scan_price_tcgplayer">%1$s · TCGplayer market</string>
     <string name="scan_hint_queued">Not sure, saved for review. Take the next card.</string>
     <string name="scan_paused_notice">Scanning is paused. Cards in the frame are not added.</string>
-    <string name="scan_camera_denied">Camera access is off, so cards can\'t be scanned. Pictures would stay on this device.</string>
+    <string name="scan_camera_denied">Camera access is off, so cards can\'t be scanned. Recognition runs on this device. Cropped images are shared only if you enable scan contributions.</string>
     <string name="scan_camera_ask_again">Ask again</string>
     <string name="scan_camera_settings">Open app settings</string>
     <string name="scan_camera_none">This device has no back camera to scan with.</string>
@@ -869,7 +869,7 @@
     <string name="review_done_summary">%1$s, %2$s.</string>
     <string name="review_skipped_wait">Skipped cards wait in Review, so you can sort them out later.</string>
     <string name="review_again">Go through skipped cards</string>
-    <string name="review_back_to_scanning">Back to scanning</string>
+    <string name="review_back_to_scanning">Close review</string>
     <string name="review_finish_normal">Normal</string>
     <string name="review_finish_holo">Holo</string>
     <string name="review_finish_reverse_holo">Reverse holo</string>

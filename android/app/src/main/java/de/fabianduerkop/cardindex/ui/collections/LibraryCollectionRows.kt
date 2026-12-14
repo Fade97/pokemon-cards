@@ -37,6 +37,7 @@ import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.db.CollectionSummary
 import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
+import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.model.Region
@@ -92,7 +93,7 @@ private fun EntryFrame(
  * completion bar, and on the right the value with what it covers when not every copy is priced.
  */
 @Composable
-internal fun LibrarySetEntry(row: SetRowUi, onClick: () -> Unit) {
+internal fun LibrarySetEntry(row: SetRowUi, onClick: () -> Unit, change: WeeklyTrend? = null, pinned: Boolean = false) {
     val set = row.completion
     val progress = row.progress
     val price = entryPrice(row.value, set.copies, row.source)
@@ -104,11 +105,17 @@ internal fun LibrarySetEntry(row: SetRowUi, onClick: () -> Unit) {
         copies,
         secretDescription(progress),
         if (set.region == Region.JP) stringResource(R.string.collections_region_jp_description) else null,
-    ).plus(price.spoken).joinToString(", ")
+    ).plus(price.spoken).plus(
+        listOfNotNull(
+            change?.let { weeklyChangeDescription(it) },
+            if (pinned) stringResource(R.string.collections_featured_pinned_description) else null,
+        ),
+    ).joinToString(", ")
+    val pinnedLabel = if (pinned) stringResource(R.string.collections_featured_pinned) else null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val meta = buildAnnotatedString {
         append(progressText(progress.base, set.printedTotal, countColor = MaterialTheme.colorScheme.onSurface))
-        listOfNotNull(secretText(progress), copies, region).forEach { append(" · "); append(it) }
+        listOfNotNull(secretText(progress), copies, region, pinnedLabel).forEach { append(" · "); append(it) }
     }
 
     EntryFrame(spoken, stringResource(R.string.collections_open_set), onClick) {
@@ -128,6 +135,7 @@ internal fun LibrarySetEntry(row: SetRowUi, onClick: () -> Unit) {
                 set.printedTotal,
                 Modifier.padding(top = 7.dp).widthIn(max = 160.dp),
             )
+            change?.let { WeeklyChangeLine(it, Modifier.padding(top = 5.dp), short = true) }
         }
         EntryValue(price)
     }

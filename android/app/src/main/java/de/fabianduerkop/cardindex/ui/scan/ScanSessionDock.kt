@@ -91,8 +91,12 @@ internal fun ScanSessionDock(
     toReview: Int,
     priceSource: PriceSource,
     introSeen: Boolean,
+    /** Ids still waiting in Review; null while unknown (#275). */
+    pendingReview: Set<Long>?,
     onSession: () -> Unit,
     onReview: () -> Unit,
+    /** The latest queued scan opens Review on exactly that scan (#275); [onReview] keeps the oldest-first queue. */
+    onReviewItem: (Long) -> Unit,
     onOpenCard: (String, String) -> Unit,
     onChange: (LastScan.Added) -> Unit,
     onUndo: () -> Unit,
@@ -119,7 +123,7 @@ internal fun ScanSessionDock(
         ) {
             SessionRow(tray, toReview, priceSource, onSession, onReview)
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            LatestRow(tray, priceSource, introSeen, onReview, onOpenCard, onChange, onUndo)
+            LatestRow(tray, priceSource, introSeen, pendingReview, onReviewItem, onOpenCard, onChange, onUndo)
         }
     }
 }
@@ -276,7 +280,8 @@ private fun LatestRow(
     tray: ScanTray,
     priceSource: PriceSource,
     introSeen: Boolean,
-    onReview: () -> Unit,
+    pendingReview: Set<Long>?,
+    onReviewItem: (Long) -> Unit,
     onOpenCard: (String, String) -> Unit,
     onChange: (LastScan.Added) -> Unit,
     onUndo: () -> Unit,
@@ -326,9 +331,11 @@ private fun LatestRow(
     }
 
     val title = cardTitle(last.card)
+    // Confirmed or removed in Review since (#275): the row says so instead of still asking for a review.
+    val resolved = last is LastScan.Queued && pendingReview != null && last.itemId !in pendingReview
     val openLabel = when (last) {
         is LastScan.Added -> stringResource(R.string.collections_open_card)
-        is LastScan.Queued -> stringResource(R.string.scan_dock_queued_open)
+        is LastScan.Queued -> stringResource(if (resolved) R.string.scan_queued_resolved else R.string.scan_dock_queued_open)
     }
     val rowShape = MaterialTheme.shapes.medium
     Row(
@@ -344,7 +351,7 @@ private fun LatestRow(
                 .clickable(role = Role.Button, onClickLabel = openLabel) {
                     when (last) {
                         is LastScan.Added -> onOpenCard(last.card.cardId, last.card.lang)
-                        is LastScan.Queued -> onReview()
+                        is LastScan.Queued -> onReviewItem(last.itemId)
                     }
                 }
                 // Spoken when a card is added, queued or taken back, without moving focus off the camera.
@@ -356,6 +363,7 @@ private fun LatestRow(
                     when {
                         notice != null -> Caption(notice.first, error = notice.second)
                         last is LastScan.Added -> Caption(stringResource(R.string.scan_added, last.card.setName, languageName(last.card.lang)))
+                        last is LastScan.Queued && resolved -> Caption(stringResource(R.string.scan_queued_resolved_caption))
                         last is LastScan.Queued -> Caption(
                             stringResource(R.string.scan_queued, stringResource(reasonText(last.reason))),
                             warning = true,
@@ -389,9 +397,9 @@ private fun LatestRow(
                             )
                         }
                         is LastScan.Queued -> Text(
-                            stringResource(R.string.scan_dock_queued_open),
+                            stringResource(if (resolved) R.string.scan_queued_resolved else R.string.scan_dock_queued_open),
                             style = MaterialTheme.typography.labelLarge,
-                            color = colors.primary,
+                            color = if (resolved) colors.onSurfaceVariant else colors.primary,
                             maxLines = 1,
                         )
                     }

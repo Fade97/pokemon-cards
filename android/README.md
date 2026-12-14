@@ -25,6 +25,18 @@ Run everything from this folder (`android/`):
 CI (`.github/workflows/android.yml`) runs all four on every push and pull request that touches `android/`; the
 release build checks the R8 keep rules.
 
+## Separate Sunprint test installation
+
+Build the **Foilark Dev** APK with `./gradlew :app:assembleDevelop`. Install it with
+`adb install -r app/build/outputs/apk/develop/app-develop.apk`. Its package
+`de.fabianduerkop.foilark.develop` keeps its own database, packs, preferences and scanner permissions.
+It uses the debug signing key, the coral adaptive icon and the standard API. It ships without the
+local Pro test credential. Run the shared test suite with `./gradlew :app:testDebugUnitTest`.
+
+For a quick test, choose **Settings → Developer tools → Add sample data**. To try your own
+collection, export JSON from the other installation and go to **Settings → Backup → Import**.
+Check the merge preview before confirming. Photos and language packs are separate from this backup.
+
 ## Run on a device or emulator
 
 ```sh
@@ -95,7 +107,7 @@ pack download, the Scan tab (`adb logcat -s ScanViewModel` shows `engine ready: 
 collection, prices on the card screen, Settings → About. The emulator camera shows no card; to get cards
 into the collection there, push a small JSON backup (format below) to `/sdcard/Download`, run
 `adb shell content call --uri content://media --method scan_volume --arg external_primary` so the file picker
-lists it, and use Settings → Import.
+lists it, and use Settings → Backup → Import.
 
 ### Tester feedback
 
@@ -111,7 +123,8 @@ The count opens the session. **Review** opens the whole pending queue, including
 The last result stays below the count with **Undo** and, for added copies, **Change**.
 
 The session shows its added and queued counts, price coverage, oldest quote, goals and receipt.
-The latest 50 decisions can be opened in reverse order. Older copies stay in the totals.
+The latest 50 decisions appear newest first. Tap a queued item to review that specific scan.
+The pending count on Collection opens the full queue even without camera access. Older copies stay in the totals.
 Opening a sheet suspends analysis and drops incomplete recognition evidence. A card already
 confirmed in the frame stays protected against a second add. Closing a sheet preserves a manual pause.
 
@@ -264,7 +277,7 @@ Not measured on a phone yet (#78, #83).
 Opt-in uploads that train and test the recognition and are never published (ADR 0016); the API contract is in
 issue #14 and `backend/README.md` (PR #41).
 
-- **Settings → Improve recognition → Contribute my scans** is off by default. Turning it on opens the consent screen
+- **Settings → Privacy → Contribute my scans** is off by default. Turning it on opens the consent screen
   (training only, version `train-1`, sent with every upload). "I agree" stays disabled until the user confirms they
   are 16 or older or a parent agreed. It also says that models trained before a withdrawal keep what they learned.
   Turning it off deletes scans that haven't been sent.
@@ -291,11 +304,10 @@ opens on **Collection**. Below the total, **Collections** shows custom binders f
 you own cards from. Tap **+** to create a binder. Each binder shows the value of its copies in the preferred
 market. Open a row to see its contents. An empty binder shows zero. If only some copies have prices, the
 row shows how many are included. A copy contributes to every binder it belongs to and counts once toward
-the overall value. **Owned** and **Saved** open the individual
-print lists. Choose a print to see its price and swipe across its art to browse in list order.
-Back returns to the list. Tap the total or binder icon for the full manager and recaps.
-Settings and appearance are in the Collection and Search headers. The center action opens Scan.
-See the [Android captures](../design/screenshots/sunprint/README.md).
+the overall value. Tap the total for price coverage, history and recaps. **Owned** switches between
+prints and individual copies. **Saved** is the wishlist. Choose a print to see its price and swipe
+across its art to browse in list order. Back returns to the list. The header theme switch shares
+its preference with **Settings → Appearance**. Closing Scan returns to the screen that opened it.
 
 - **Collections** (`ui/collections/`, `data/collections/`): All Cards, one automatic set collection per owned set
   (completion counts distinct collector numbers, so EN/DE prints of one number count once; JP sets are separate
@@ -306,7 +318,7 @@ See the [Android captures](../design/screenshots/sunprint/README.md).
   `{imageUrl}/high.webp` on the card screen, from the TCGdex CDN. Coil keeps them in a 250 MB disk cache
   (`cacheDir/card_images`) regardless of cache headers. No art is in the APK. The user's own photo of a copy
   (`filesDir/scans/<copy uuid>.jpg`, set in the copy sheet) replaces the CDN image when the card has none or when
-  **Settings → Prefer my own photos** is on.
+  **Settings → Appearance → Prefer my own photos** is on.
 - **Prices** (`data/prices/`): the backend's `POST /v1/prices` (≤ 100 ids per call; a `429` is waited out as its
   `Retry-After` says), cached in `cached_prices` per card, market and printing and refreshed when older than
   12 hours. `PriceSelection` values a copy through `PriceVariant.candidates`; TCGplayer (TCGCSV's English category) prices

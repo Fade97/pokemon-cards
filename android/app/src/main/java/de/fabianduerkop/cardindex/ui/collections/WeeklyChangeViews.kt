@@ -106,12 +106,11 @@ private fun amountText(change: WeeklyChange): String {
 
 /**
  * "+12 % · 7 days" for a narrow price column (a copy row's 128 dp): the percentage, or the amount when there is none.
- * The full amount and coverage stay in [weeklyChangeDescription] for TalkBack. Free (#186) keeps "Up in 7 days",
- * which already fits.
+ * The full amount and coverage stay in [weeklyChangeDescription] for TalkBack. Free uses the direction icon and period, with the full description for TalkBack.
  */
 @Composable
 internal fun weeklyChangeShortText(trend: WeeklyTrend): String {
-    val change = trend as? WeeklyChange ?: return weeklyChangeText(trend)
+    val change = trend as? WeeklyChange ?: return stringResource(R.string.library_seven_days)
     if (change.direction == PriceDirection.FLAT) return stringResource(R.string.weekly_change_short_flat)
     val sign = if (change.direction == PriceDirection.UP) "+" else "−"
     val size = percentChange(change.startMinor, change.endMinor) ?: Money.format(abs(change.deltaMinor), change.currency)

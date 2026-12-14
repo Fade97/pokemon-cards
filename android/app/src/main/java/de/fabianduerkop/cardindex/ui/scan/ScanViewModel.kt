@@ -132,6 +132,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     val tray: StateFlow<ScanTray> = _tray.asStateFlow()
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
+    /**
+     * Ids of the scans still waiting in Review (#275), so session rows can say which ones are resolved; null until
+     * the queue is read, when every queued row still counts as waiting.
+     */
+    val pendingReview: StateFlow<Set<Long>?> = reviewQueue.observeItems()
+        .map { items -> items.mapTo(HashSet()) { it.entity.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val reviewCount: StateFlow<Int> = reviewQueue.observeCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 

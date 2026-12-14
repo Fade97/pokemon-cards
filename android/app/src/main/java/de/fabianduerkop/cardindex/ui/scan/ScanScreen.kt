@@ -6,7 +6,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
@@ -140,11 +139,14 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 fun ScanScreen(
     modifier: Modifier = Modifier,
     onOpenReview: () -> Unit = {},
+    /** A queued scan the user tapped (#275): Review opens on exactly that one. */
+    onReviewItem: (itemId: Long) -> Unit = { onOpenReview() },
     onOpenSearch: () -> Unit = {},
     onOpenCard: (String, String) -> Unit = { _, _ -> },
-    onOpenLab: () -> Unit = {},
     onOpenLanguages: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    /** Close and Back (#274): back to where the user came from. Explicit "Open collection" keeps [onOpenCollections]. */
+    onClose: () -> Unit = onOpenCollections,
     onOpenSet: (setId: String) -> Unit = {},
     viewModel: ScanViewModel = viewModel(),
 ) {
@@ -160,24 +162,21 @@ fun ScanScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = hasCameraPermission(context) }
     val engine by viewModel.engineState.collectAsStateWithLifecycle()
     val packWait by viewModel.packWait.collectAsStateWithLifecycle()
-    // The lab is a test bench for the models; release builds don't offer it.
-    val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
-    BackHandler(onBack = onOpenCollections)
+    BackHandler(onBack = onClose)
     LightStatusBarIcons()
     Box(
         modifier.fillMaxSize().background(LumifoilTheme.colors.camera.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
     ) {
         when {
-            engine is ScanEngineState.Failed -> ScanMessage(onOpenCollections, onOpenSearch) {
+            engine is ScanEngineState.Failed -> ScanMessage(onClose, onOpenSearch) {
                 StatusNotice(
                     stringResource(R.string.scan_engine_failed, (engine as ScanEngineState.Failed).message),
                     tone = NoticeTone.ERROR,
                 )
-                if (debuggable) SecondaryButton(stringResource(R.string.scan_open_lab), onOpenLab)
             }
-            engine is ScanEngineState.NoLanguages -> ScanMessage(onOpenCollections, onOpenSearch) {
+            engine is ScanEngineState.NoLanguages -> ScanMessage(onClose, onOpenSearch) {
                 val wait = packWait
                 if (wait == null) {
                     StatusNotice(stringResource(R.string.scan_no_languages), tone = NoticeTone.WARNING)
@@ -192,9 +191,8 @@ fun ScanScreen(
                     )
                 }
                 PrimaryButton(stringResource(R.string.scan_open_languages), onOpenLanguages)
-                if (debuggable) SecondaryButton(stringResource(R.string.scan_open_lab), onOpenLab)
             }
-            !granted -> ScanMessage(onOpenCollections, onOpenSearch) {
+            !granted -> ScanMessage(onClose, onOpenSearch) {
                 if (denied) {
                     StatusNotice(stringResource(R.string.scan_camera_denied), tone = NoticeTone.WARNING)
                 } else {
@@ -213,7 +211,7 @@ fun ScanScreen(
                     )
                 }
             }
-            else -> LiveScan(viewModel, engine, onOpenReview, onOpenLab.takeIf { debuggable }, onOpenCollections, onOpenSet, onOpenCard, onOpenSearch, onOpenLanguages)
+            else -> LiveScan(viewModel, engine, onOpenReview, onReviewItem, onOpenCollections, onClose, onOpenSet, onOpenCard, onOpenSearch, onOpenLanguages)
         }
     }
 }
@@ -281,8 +279,9 @@ private fun LiveScan(
     viewModel: ScanViewModel,
     engine: ScanEngineState,
     onOpenReview: () -> Unit,
-    onOpenLab: (() -> Unit)?,
+    onReviewItem: (Long) -> Unit,
     onOpenCollections: () -> Unit,
+    onClose: () -> Unit,
     onOpenSet: (setId: String) -> Unit,
     onOpenCard: (String, String) -> Unit,
     onOpenSearch: () -> Unit,
@@ -342,6 +341,7 @@ private fun LiveScan(
     var focusTaps by remember { mutableIntStateOf(0) }
 
     val target by viewModel.target.collectAsStateWithLifecycle()
+    val pendingReview by viewModel.pendingReview.collectAsStateWithLifecycle()
     var panel by rememberSaveable { mutableStateOf<ScanPanel?>(null) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     // A sheet is a temporary interruption. Keep both the user's own pause and the last confirmed card.
@@ -356,7 +356,8 @@ private fun LiveScan(
             ScanSessionDock(
                 tray, toReview = viewModel.reviewCount.collectAsStateWithLifecycle().value,
                 priceSource, introSeen = viewModel.introSeen.collectAsStateWithLifecycle().value,
-                onSession = { panel = ScanPanel.SESSION }, onReview = onOpenReview,
+                pendingReview = pendingReview,
+                onSession = { panel = ScanPanel.SESSION }, onReview = onOpenReview, onReviewItem = onReviewItem,
                 onOpenCard = onOpenCard, onChange = { editing = it.copyId }, onUndo = viewModel::undo,
                 modifier = modifier,
             )
@@ -364,7 +365,7 @@ private fun LiveScan(
         val camera: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier) {
                 ScanToolbar(
-                    target?.name, onOpenCollections, onTarget = { panel = ScanPanel.TARGET },
+                    target?.name, onClose, onTarget = { panel = ScanPanel.TARGET },
                     onOptions = { panel = ScanPanel.OPTIONS }, torch = torch,
                     onLight = if (hasFlash && problem == null) ({ controller.enableTorch(!torch) }) else null,
                 )
@@ -451,10 +452,9 @@ private fun LiveScan(
                 ScanPanel.OPTIONS -> ScanOptions(
                     onSearch = { panel = null; onOpenSearch() },
                     onLanguages = { panel = null; onOpenLanguages() },
-                    onLab = onOpenLab?.let { open -> { panel = null; open() } },
                 )
                 ScanPanel.SESSION -> ScanSessionSheet(
-                    tray, priceSource, onOpenCard, onOpenReview,
+                    tray, priceSource, onOpenCard, onReviewItem, pendingReview,
                     onChange = { editing = it.copyId }, onReceipt = { panel = ScanPanel.RECEIPT },
                 ) {
                     val firstGoal by viewModel.firstGoal.collectAsStateWithLifecycle()
@@ -763,7 +763,7 @@ private fun sessionCount(tray: ScanTray): List<String> = listOfNotNull(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScanTargetSheet(collections: List<CollectionSummary>, chosenId: Long?, onChoose: (Long?) -> Unit) {
+internal fun ScanTargetSheet(collections: List<CollectionSummary>, chosenId: Long?, onChoose: (Long?) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()

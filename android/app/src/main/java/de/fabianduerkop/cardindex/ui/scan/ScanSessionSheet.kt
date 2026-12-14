@@ -57,7 +57,10 @@ internal fun ScanSessionSheet(
     tray: ScanTray,
     priceSource: PriceSource,
     onOpenCard: (String, String) -> Unit,
-    onReview: () -> Unit,
+    /** Opens Review on exactly the tapped scan (#275). */
+    onReviewItem: (Long) -> Unit,
+    /** Ids still waiting in Review; null while unknown, when every queued row counts as waiting (#275). */
+    pendingReview: Set<Long>?,
     onChange: (LastScan.Added) -> Unit,
     onReceipt: () -> Unit,
     header: @Composable () -> Unit,
@@ -112,7 +115,7 @@ internal fun ScanSessionSheet(
         ) { scan ->
             when (scan) {
                 is LastScan.Added -> AddedRow(scan, priceSource, onOpenCard, onChange)
-                is LastScan.Queued -> QueuedRow(scan, onReview)
+                is LastScan.Queued -> QueuedRow(scan, resolved = pendingReview != null && scan.itemId !in pendingReview) { onReviewItem(scan.itemId) }
             }
         }
         // Older decisions left the history (past MAX_UNDO); they stay saved, only this list stops showing them.
@@ -196,9 +199,12 @@ private fun AddedRow(
     }
 }
 
-/** A card waiting in Review, with its reason; tap opens Review. */
+/**
+ * A card queued for Review, with its reason; tap opens Review on this scan (#275). Once resolved there the row says
+ * so, and Review reports it rather than opening another scan.
+ */
 @Composable
-private fun QueuedRow(scan: LastScan.Queued, onReview: () -> Unit) {
+private fun QueuedRow(scan: LastScan.Queued, resolved: Boolean, onReview: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
     Row(
@@ -207,7 +213,11 @@ private fun QueuedRow(scan: LastScan.Queued, onReview: () -> Unit) {
             .focusRing(shape)
             .clip(shape)
             .background(colors.surfaceContainer)
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.scan_review), onClick = onReview)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(if (resolved) R.string.scan_queued_resolved else R.string.scan_review),
+                onClick = onReview,
+            )
             .heightIn(min = 72.dp)
             .padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -217,9 +227,13 @@ private fun QueuedRow(scan: LastScan.Queued, onReview: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             CardLines(scan.card)
             Text(
-                stringResource(R.string.scan_queued, stringResource(reasonText(scan.reason))),
+                if (resolved) {
+                    stringResource(R.string.scan_queued_resolved_caption)
+                } else {
+                    stringResource(R.string.scan_queued, stringResource(reasonText(scan.reason)))
+                },
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.tertiary,
+                color = if (resolved) colors.onSurfaceVariant else colors.tertiary,
             )
             Text(
                 languageName(scan.card.lang),

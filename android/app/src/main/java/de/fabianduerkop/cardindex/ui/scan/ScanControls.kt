@@ -98,15 +98,14 @@ private fun CameraAction(icon: Int, label: Int, onClick: () -> Unit, active: Boo
 }
 
 @Composable
-internal fun ScanOptions(onSearch: () -> Unit, onLanguages: () -> Unit, onLab: (() -> Unit)?) {
+internal fun ScanOptions(onSearch: () -> Unit, onLanguages: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(stringResource(R.string.scan_options), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         TextAction(stringResource(R.string.wishlist_find), onSearch, alignToText = true)
-        TextAction(stringResource(R.string.nav_settings), onLanguages, alignToText = true)
-        if (onLab != null) TextAction(stringResource(R.string.scan_open_lab), onLab, alignToText = true)
+        TextAction(stringResource(R.string.settings_languages), onLanguages, alignToText = true)
     }
 }
 

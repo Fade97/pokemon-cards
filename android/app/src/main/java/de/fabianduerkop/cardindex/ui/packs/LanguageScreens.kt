@@ -76,40 +76,41 @@ fun LanguagePickerScreen(onDone: () -> Unit, viewModel: LanguagesViewModel = lan
     var touched by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     val picked = state.pickerChoice(touched, deviceLanguage)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.gutter, vertical = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            LumifoilWordmark()
-            Text(
-                stringResource(R.string.packs_picker_title),
-                Modifier.padding(top = Spacing.sm).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                stringResource(R.string.packs_picker_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            CatalogNotice(state.catalog, onRetry = viewModel::refreshCatalog)
-            Column {
-                state.rows.forEach { row ->
-                    LanguageCheckRow(row, checked = row.code in picked) {
-                        touched = if (row.code in picked) picked - row.code else picked + row.code
+        Column(Modifier.safeDrawingPadding().padding(horizontal = Spacing.gutter)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                LumifoilWordmark()
+                Text(
+                    stringResource(R.string.packs_picker_title),
+                    Modifier.padding(top = Spacing.sm).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    stringResource(R.string.packs_picker_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CatalogNotice(state.catalog, onRetry = viewModel::refreshCatalog)
+                Column {
+                    state.rows.forEach { row ->
+                        LanguageCheckRow(row, checked = row.code in picked) {
+                            touched = if (row.code in picked) picked - row.code else picked + row.code
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
+                MobileDataSwitch(state.mobileData, viewModel::setMobileData)
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (picked.isNotEmpty() && state.catalog == CatalogStatus.Ready) {
                 Text(
                     stringResource(R.string.packs_picker_total, size(state.downloadSize(picked))),
+                    modifier = Modifier.padding(top = Spacing.sm),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            MobileDataSwitch(state.mobileData, viewModel::setMobileData)
             PrimaryButton(
                 stringResource(R.string.packs_picker_download),
                 onClick = {

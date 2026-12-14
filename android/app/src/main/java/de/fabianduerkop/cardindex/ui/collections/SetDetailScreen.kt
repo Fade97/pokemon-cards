@@ -64,7 +64,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -330,8 +332,8 @@ private fun LazyGridScope.header(content: @Composable () -> Unit) {
 
 /**
  * The set's count as the strongest type (ADR 0010), its series and languages above, the value with its source at the
- * end, and the completion bar. All from the same slots as the checklist: the count and bar cover the printed total,
- * owned secret rares beyond it show apart as "+N secret" (#132).
+ * end, and the completion bar. All from the same slots as the checklist: with secret rares the count and bar cover
+ * every slot ("5/207 collected") and "Main 0/165 · Secret 5/42" splits it; without, they cover the printed total.
  */
 @Composable
 private fun SetHeader(
@@ -354,30 +356,41 @@ private fun SetHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Secret rares counted apart (#169): "Secret rares 12/42" when the catalog knows them, else "+12 secret".
+        // Leads with every distinct slot owned against every slot ("5/207 collected"), so owning only secret rares
+        // never reads as no progress; main and secret follow on one quieter line (screen audit, #132, #169).
         val secretTotal = detail.slots.count { isSecretNumber(it.localId, progress.printedTotal) }
-        // TalkBack hears the secret count too, even at 0 of 42, since the line showing it is left out below (#218).
-        val description = if (secretTotal > 0) {
-            stringResource(R.string.collections_progress_description, progress.base, progress.printedTotal) + ", " +
-                stringResource(R.string.collections_secret_of_description, progress.secret, secretTotal)
+        val owned = detail.ownedNumbers
+        val total = detail.slots.size
+        val split = secretTotal > 0 && progress.printedTotal > 0
+        val description = if (split) {
+            stringResource(R.string.collections_progress_description, owned, total) + ", " +
+                stringResource(R.string.set_main_secret_description, progress.base, progress.printedTotal, progress.secret, secretTotal)
         } else {
             progressDescription(progress)
         }
-        // The count with its secret-rare line on the left, the value at the top right: the count stays right under the
-        // series line, however many lines the value takes (#218). The value column is capped, so a long secret line
-        // or a large font never squeezes it into a sliver; the count side takes the rest.
-        // The count side keeps its natural width (it never breaks); the value takes the rest and wraps in it.
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.xs)) {
             Column {
                 Text(
-                    text = progressText(progress.base, progress.printedTotal),
+                    text = if (split) {
+                        buildAnnotatedString {
+                            append(progressText(owned, total))
+                            // A smaller word, so the count keeps the size and one line at large fonts.
+                            withStyle(
+                                SpanStyle(
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            ) { append(" " + stringResource(R.string.set_collected)) }
+                        }
+                    } else {
+                        progressText(progress.base, progress.printedTotal)
+                    },
                     style = MaterialTheme.typography.displayMedium,
                     maxLines = 1,
                     modifier = Modifier.semantics { contentDescription = description },
                 )
-                // "Base set" says what 7/165 counts, next to the secret rares it leaves out (#218).
-                val secretLine = if (secretTotal > 0) {
-                    stringResource(R.string.collections_base_and_secret, progress.secret, secretTotal)
+                val secretLine = if (split) {
+                    stringResource(R.string.set_main_secret, progress.base, progress.printedTotal, progress.secret, secretTotal)
                 } else {
                     secretText(progress)
                 }
@@ -449,7 +462,13 @@ private fun SetHeader(
                 )
             }
         }
-        CompletionBar(progress.base, progress.printedTotal, Modifier.padding(top = Spacing.md), marks = MilestoneMarks)
+        // The bar fills with the count it sits under. Milestones count the main set, so their marks show only while the
+        // two are the same (no secret rares in the set).
+        if (split) {
+            CompletionBar(owned, total, Modifier.padding(top = Spacing.md))
+        } else {
+            CompletionBar(progress.base, progress.printedTotal, Modifier.padding(top = Spacing.md), marks = MilestoneMarks)
+        }
     }
 }
 

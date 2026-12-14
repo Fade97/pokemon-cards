@@ -117,7 +117,42 @@ internal data class LibraryState(
     val saved: List<LibraryRow>,
     val overview: CollectionsUiState,
     val change: LibraryChange?,
+    /** Copies that sit in more than one binder, so binder values add up to more than the collection value. */
+    val sharedCopies: Int = 0,
 )
+
+/** The three tabs of the single Collection home (audit 2026-12-14). */
+internal enum class LibraryPage { COLLECTIONS, OWNED, SAVED }
+
+/** Owned as one row per language-specific print, or one per copy record (the former All cards list). */
+internal enum class OwnedMode { PRINTS, COPIES }
+
+/**
+ * The tab a start opens on, from the section remembered by the retired manager (AppSettings.collectionsView):
+ * the wishlist becomes Saved, sets and binders the Collections tab.
+ */
+internal fun libraryPageFor(stored: CollectionsView): LibraryPage = when (stored) {
+    CollectionsView.WISHLIST -> LibraryPage.SAVED
+    CollectionsView.OWNED -> LibraryPage.OWNED
+    CollectionsView.SETS, CollectionsView.BINDERS -> LibraryPage.COLLECTIONS
+}
+
+internal fun LibraryPage.storedView(): CollectionsView = when (this) {
+    LibraryPage.COLLECTIONS -> CollectionsView.SETS
+    LibraryPage.SAVED -> CollectionsView.WISHLIST
+    LibraryPage.OWNED -> CollectionsView.OWNED
+}
+
+/** Copies counted in two or more binders: each binder values them, the collection total only once. */
+internal fun sharedCopies(members: Map<Long, Set<Long>>): Int =
+    members.values.flatten().groupingBy { it }.eachCount().count { it.value > 1 }
+
+/** The sum of the binder values in [currency]; what the overlap note compares with the collection value. */
+internal fun binderSumMinor(values: Collection<CollectionValue>, currency: String): Long =
+    values.filter { it.currency == currency }.sumOf { it.amountMinor }
+
+/** The home's review shortcut shows only while scans wait; null hides it. */
+internal fun pendingReviewBadge(count: Int): Int? = count.takeIf { it > 0 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class LibraryModel(
@@ -128,7 +163,11 @@ internal class LibraryModel(
     private val pro: Flow<Boolean>,
     pinnedSet: Flow<String?>,
     photos: Flow<OwnPhotos>,
+    pendingReviews: Flow<Int> = flowOf(0),
 ) : ViewModel() {
+    /** Scans waiting in the review queue, the same count the Scan tab shows. */
+    val pendingReviews: StateFlow<Int> = pendingReviews.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val snapshots = pro.distinctUntilChanged().flatMapLatest { enabled ->
         if (enabled) history.observeAll(history.today().minusDays(30)) else flowOf(emptyMap())
     }
@@ -164,11 +203,20 @@ internal class LibraryModel(
             market.row(item.card, item.set.printedTotal, item.owned, item.set.name, groups[item.card.key]?.first()?.copy)
         }
         val all = copies.map { it.copy }
-        LibraryState(owned, wishlist, overview, market.change(all, requireNotNull(overview.value)))
+        LibraryState(owned, wishlist, overview, market.change(all, requireNotNull(overview.value)), sharedCopies(members))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun createCollection(name: String, description: String?) {
         viewModelScope.launch { repository.createCollection(name, description) }
+    }
+
+    /** Removes a saved print; [restoreSaved] puts it back for Undo. */
+    fun removeSaved(card: CardEntity) {
+        viewModelScope.launch { repository.removeFromWishlist(card.id, card.language) }
+    }
+
+    fun restoreSaved(card: CardEntity) {
+        viewModelScope.launch { repository.addToWishlist(card.id, card.language) }
     }
 
     // Only the collection route subscribes. Repository batching and cache ages apply to every owned print.
@@ -200,5 +248,8 @@ internal class LibraryModel(
 
 @Composable
 internal fun libraryModel(): LibraryModel = viewModel(factory = containerViewModelFactory { c, _ ->
-    LibraryModel(c.collections, c.prices, c.primaryPriceSource, c.priceHistory, c.entitlements.isPro, c.settings.featuredSetFlow, c.ownPhotos)
+    LibraryModel(
+        c.collections, c.prices, c.primaryPriceSource, c.priceHistory, c.entitlements.isPro, c.settings.featuredSetFlow, c.ownPhotos,
+        pendingReviews = c.database.reviewDao().observeCount(),
+    )
 })
