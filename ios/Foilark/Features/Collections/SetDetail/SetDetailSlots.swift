@@ -152,16 +152,19 @@ private struct SetDetailSlotTitle: View {
     let slot: SetSlot
     let printedTotal: Int
     @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 14
+    /// Bold Text, as `pearlText` applies it (review d5b).
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
         let style = PearlTextStyle.titleSmall.tabularFigures
         let total = printedTotal > 0 ? printedTotal : nil
-        let font = style.font(scaledSize: size)
+        let bold = legibilityWeight == .bold
+        let font = style.font(scaledSize: size, bold: bold)
         let number = Text(padCollectorNumber(slot.localId, total)).font(font).foregroundStyle(Pearl.onSurface)
         var line = number
         if let total {
             line = line + Text("/" + padCollectorNumber(String(total), total))
-                .font(style.withWeight(500).font(scaledSize: size))
+                .font(style.withWeight(500).font(scaledSize: size, bold: bold))
                 .foregroundStyle(Pearl.onSurfaceVariant)
         }
         if let name = slot.card?.name {
