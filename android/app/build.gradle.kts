@@ -64,6 +64,15 @@ android {
         // The privacy policy the Play listing links to (#70), on the app's website next to the imprint (#253). The
         // Worker serves it on every host, but the address users see should be the one the listing and imprint use.
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://foilark.app/privacy\"")
+        // Opt-in usage statistics (#263, ADR 0017). Without a project token the build has no switch and sends nothing.
+        // Set `foilark.posthogToken=phc_…` (PostHog's public project token) in ~/.gradle/gradle.properties or pass -P.
+        val posthogToken = providers.gradleProperty("foilark.posthogToken").getOrElse("").trim()
+        require(posthogToken.isEmpty() || posthogToken.matches(Regex("phc_[A-Za-z0-9]{20,64}"))) {
+            "foilark.posthogToken must be a PostHog project token (phc_…)"
+        }
+        buildConfigField("String", "POSTHOG_TOKEN", "\"$posthogToken\"")
+        val posthogHost = providers.gradleProperty("foilark.posthogHost").getOrElse("https://eu.i.posthog.com")
+        buildConfigField("String", "POSTHOG_HOST", "\"$posthogHost\"")
     }
 
     signingConfigs {
@@ -181,6 +190,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.posthog.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

@@ -339,6 +339,17 @@ General answers:
 - **Account creation:** None, so no account-deletion URL yet. Pro (#16) adds Google Sign-In and changes this.
 - **Independent security review:** No.
 
+**If a release ships with a PostHog token (opt-in usage statistics, #263, [ADR 0017](../adr/0017-opt-in-usage-statistics.md)):**
+builds without `foilark.posthogToken` have no switch and the answers above stand. With a token, change these:
+
+| Data | Collected? | Purpose | Optional | Shared |
+|---|---|---|---|---|
+| **App activity → App interactions** (card added, scan to Review, language added, collection made, app lifecycle) | Yes | Analytics | Yes (off by default, consent screen) | No (PostHog is our processor) |
+| **Device or other IDs** (random PostHog ID, created on consent) | Yes | Analytics | Yes | No |
+
+The listing line "No account, no ads, no tracking" then becomes "No account, no ads. Usage statistics only if you
+turn them on." Section 7 of the privacy policy already describes the statistics.
+
 **Decision (Photos, not shared, 2026-11-22):** contributed crops are used only to train and test the recognition
 and are never published ([ADR 0016](../adr/0016-contributions-training-only.md)); Cloudflare stores them as our
 processor. So Photos are **collected (optional), not shared**.

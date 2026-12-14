@@ -17,7 +17,7 @@ class AppSettings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /**
-     * The contribution consent in its own file, which `data_extraction_rules.xml` and `backup_rules.xml` leave out of
+     * Contribution and usage statistics consent in a separate file, which `data_extraction_rules.xml` and `backup_rules.xml` leave out of
      * the Android backup (#253): consent is given on this phone, and the withdrawal keys of its uploads stay in this
      * phone's database too, so a restored phone asks again.
      */
@@ -62,6 +62,19 @@ class AppSettings(context: Context) {
     fun acceptContributionConsent(version: String) = consentPrefs.edit { putString(KEY_CONTRIBUTION_CONSENT, version) }
 
     fun stopContributing() = consentPrefs.edit { remove(KEY_CONTRIBUTION_CONSENT) }
+
+    /**
+     * The consent text version the user accepted for usage statistics (#263), or null when they are off. Off by
+     * default; only the consent screen turns them on. See UsageStats.
+     */
+    val usageStatsConsent: String?
+        get() = consentPrefs.getString(KEY_USAGE_STATS_CONSENT, null)
+
+    val usageStatsConsentFlow: Flow<String?> = observe(consentPrefs) { usageStatsConsent }
+
+    fun acceptUsageStatsConsent(version: String) = consentPrefs.edit { putString(KEY_USAGE_STATS_CONSENT, version) }
+
+    fun withdrawUsageStatsConsent() = consentPrefs.edit { remove(KEY_USAGE_STATS_CONSENT) }
 
     /**
      * Language packs may download over mobile data (#137). Off by default: all packs together are about 110 MB, so
@@ -179,6 +192,7 @@ class AppSettings(context: Context) {
         const val KEY_PREFER_OWN_PHOTOS = "prefer_own_photos"
         const val KEY_PRICE_SOURCE = "price_source"
         const val KEY_CONTRIBUTION_CONSENT = "contribution_consent"
+        const val KEY_USAGE_STATS_CONSENT = "usage_stats_consent"
         const val KEY_DEBUG_PRO = "debug_pro"
         const val KEY_PACKS_ON_MOBILE_DATA = "packs_on_mobile_data"
         const val KEY_SCAN_TARGET = "scan_target_collection"

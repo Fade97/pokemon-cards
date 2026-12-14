@@ -30,6 +30,21 @@ class ContributionConsentSettingsTest {
         assertNull(settings.contributionConsent)
     }
 
+    @Test
+    fun usageStatsConsentIsDeviceLocalAndIndependentOfContributions() {
+        val settings = AppSettings(context)
+        settings.acceptUsageStatsConsent("stats-1")
+        settings.stopContributing()
+
+        assertEquals("stats-1", AppSettings(context).usageStatsConsent)
+        assertFalse(context.getSharedPreferences("settings", Context.MODE_PRIVATE).contains("usage_stats_consent"))
+
+        settings.acceptContributionConsent("train-2")
+        settings.withdrawUsageStatsConsent()
+        assertNull(settings.usageStatsConsent)
+        assertEquals("train-2", settings.contributionConsent)
+    }
+
     /** A consent in the old place (before #253, or brought back by a restore) is dropped, not honoured. */
     @Test
     fun consentInTheBackedUpSettingsIsDropped() {
