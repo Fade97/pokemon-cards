@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!-- Only the contribution consent has a German translation (#253). These screens use English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="dev_packs">Install and update card catalogs</string>
     <string name="dev_prices">Main market, updates and price alerts</string>
     <string name="dev_style">Theme and card images</string>

@@ -6,7 +6,7 @@ Kotlin + Jetpack Compose app (ADR 0001). Package `de.fabianduerkop.cardindex`, d
 ## Requirements
 
 - JDK 17
-- Android SDK with platform 37.0 (`compileSdk`; `targetSdk` is 36). Point Gradle at it with `local.properties` (gitignored):
+- Android SDK with platform 37.1 (`compileSdk`; `targetSdk` is 36). Point Gradle at it with `local.properties` (gitignored):
   `sdk.dir=/path/to/Android/sdk`, or set `ANDROID_HOME`.
 
 The Gradle wrapper downloads the right Gradle version on the first run.
@@ -324,12 +324,14 @@ Opt-in uploads that train and test the recognition and are never published (ADR 
 issue #14 and `backend/README.md` (PR #41).
 
 - **Settings → Privacy → Contribute my scans** is off by default. Turning it on opens the consent screen
-  (training only, version `train-1`, sent with every upload). "I agree" stays disabled until the user confirms they
-  are 16 or older or a parent agreed. It also says that models trained before a withdrawal keep what they learned.
-  Turning it off deletes scans that haven't been sent.
+  (training only, version `train-2`, sent with every upload; also in German, `values-de`). "I agree" stays disabled
+  until the user confirms they are 16 or older (#253). Scans queued under an older consent version are never sent.
+  It also says that models trained before a withdrawal keep what they learned, and that only this phone can
+  withdraw. Turning it off deletes scans that haven't been sent.
 - **What is sent**: the rectified crop of a scan the user confirmed, either auto-added in live scan or confirmed in
-  Review, with the confirmed card id, the print's language and the consent version. The JPEG passes through
-  `JpegMetadata.strip` (only JFIF and image segments stay), and no location, device or account data is sent.
+  Review, with the confirmed card id, the print's language and the consent version, and after a correction the
+  scanner's top match (#244). The JPEG passes through `JpegMetadata.strip` (only JFIF and image segments stay),
+  and no location, device or account data is sent.
   **Undo** on an auto-added card withdraws its contribution, because a wrong match must not stay in the dataset
   under that label.
 - **Queue** (`data/contributions/`, Room table `contributions`): `ContributionWorker` (WorkManager, network
@@ -341,7 +343,8 @@ issue #14 and `backend/README.md` (PR #41).
 - **My contributions** lists every scan with its state; withdraw one or all. Withdrawing a scan not sent yet only
   deletes it locally. For a sent one the app calls `DELETE` with the stored token (`404` counts as done) and then
   forgets it. The withdraw token lives only in the app's database and is redacted from `toString()`, so it never
-  reaches a log. The database is in the user's own Android backup, so a restored phone can still withdraw.
+  reaches a log. Neither the tokens nor the consent are in the Android backup (#253): a restored phone asks for
+  consent again and can't withdraw scans sent from the old one.
 
 ## Collections, images and prices
 
@@ -538,5 +541,5 @@ by ` | `, matched by name on import (case-insensitive) and created when missing.
 
 ## Versions
 
-All versions live in `gradle/libs.versions.toml`. `compileSdk` is 37 (platform `android-37.0`), which current
+All versions live in `gradle/libs.versions.toml`. `compileSdk` is 37.1 (platform `android-37.1`), which current
 AndroidX needs; `targetSdk` stays 36. Unit tests run Robolectric on SDK 35 because SDK 36+ needs Java 21.

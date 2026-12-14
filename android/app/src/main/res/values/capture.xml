@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!-- Only contribution consent is translated into German. Lab screens use English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="capture_lab">Capture lab</string>
     <string name="capture_diagnostics">Recognition diagnostics</string>
     <string name="capture_local">Photos, bursts and labels stay on this device. They are separate from your collection and training contributions.</string>
