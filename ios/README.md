@@ -61,7 +61,8 @@ What the run does (scripts in [`scripts/ci/`](scripts/ci)):
 3. `profile.sh install`: `asc/profile.mjs --download` makes sure "Foilark App Store" exists and is valid, then installs
    it as `~/Library/MobileDevice/Provisioning Profiles/<UUID>.mobileprovision`.
 4. `xcodebuild archive` (Release, `generic/platform=iOS`, `CODE_SIGN_STYLE=Manual`, `CODE_SIGN_IDENTITY="Apple
-   Distribution"`, `PROVISIONING_PROFILE_SPECIFIER="Foilark App Store"`, team from the secret).
+   Distribution"`, `FOILARK_PROFILE_SPECIFIER="Foilark App Store"`, team from the secret). Only the app target maps
+   that to `PROVISIONING_PROFILE_SPECIFIER`; package targets such as GRDB's resource bundle reject a profile.
 5. `export.sh`: `-exportArchive` with a generated `ExportOptions.plist` (`app-store-connect`, manual signing, profile
    mapping, `uploadSymbols`).
 6. `upload.sh`: writes the API key to `~/.appstoreconnect/private_keys/AuthKey_<id>.p8` and runs
