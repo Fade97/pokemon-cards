@@ -60,13 +60,15 @@ internal fun CaptureDock(
     modifier: Modifier,
     onLabels: () -> Unit,
     onSession: () -> Unit,
+    burst: BurstState? = null,
+    status: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     Surface(modifier, shape = shape, color = colors.surface) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg)) {
             Row(
-                Modifier.fillMaxWidth().clickable(!vm.busy, role = Role.Button, onClick = onLabels)
+                Modifier.fillMaxWidth().clickable(!vm.busy && burst?.recording == null, role = Role.Button, onClick = onLabels)
                     .padding(vertical = Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
@@ -84,6 +86,10 @@ internal fun CaptureDock(
                 }
             }
             HorizontalDivider()
+            if (burst != null) {
+                status()
+                return@Column
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).heightIn(min = Spacing.touchTarget).clickable(!vm.busy, role = Role.Button, onClick = onSession),
@@ -154,6 +160,7 @@ internal fun LabelEditor(
     photos: List<LabPhoto>,
     photo: LabPhoto?,
     cancel: () -> Unit,
+    tilt: Boolean = false,
     apply: (PhotoLabels) -> Unit,
 ) {
     var labels by rememberSaveable(photo?.id, stateSaver = LabelSaver) { mutableStateOf(initial) }
@@ -163,7 +170,8 @@ internal fun LabelEditor(
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val title = if (photo == null) stringResource(R.string.capture_photo_labels)
+            val title = if (tilt) stringResource(R.string.tilt_labels)
+                else if (photo == null) stringResource(R.string.capture_photo_labels)
                 else stringResource(R.string.capture_edit, photos.indexOf(photo) + 1)
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             if (photo == null) TextAction(stringResource(R.string.capture_reset), { labels = PhotoLabels() })
@@ -174,7 +182,8 @@ internal fun LabelEditor(
         }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(stringResource(R.string.capture_type), style = MaterialTheme.typography.titleMedium)
-            CardSubject.entries.chunked(3).forEach { row ->
+            val subjects = if (tilt) listOf(CardSubject.STANDARD, CardSubject.HOLO, CardSubject.REVERSE_HOLO) else CardSubject.entries
+            subjects.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     row.forEach { type ->
                         val selected = labels.subject == type
@@ -201,16 +210,18 @@ internal fun LabelEditor(
                 }
             }
         }
-        labels.part?.let { part ->
+        if (!tilt) labels.part?.let { part ->
             Choices(R.string.capture_part, SplitPart.entries, part, { it.title }) { labels = labels.copy(part = it) }
         }
         if (labels.subject != CardSubject.NO_CARD) {
             Choices(R.string.capture_sleeve, Sleeve.entries, labels.sleeve, { it.title }) { labels = labels.copy(sleeve = it) }
-            Choices(R.string.capture_holder, Holder.entries, labels.holder, { it.title }) { labels = labels.copy(holder = it) }
+            val holders = if (tilt) listOf(Holder.NONE, Holder.TOP_LOADER) else Holder.entries
+            Choices(R.string.capture_holder, holders, labels.holder, { it.title }) { labels = labels.copy(holder = it) }
         }
         if (photo == null) {
             val prev = photos.lastOrNull()
             val note = when {
+                tilt -> R.string.tilt_label_note
                 labels.subject == CardSubject.NO_CARD -> R.string.capture_empty_note
                 labels.part == SplitPart.FIRST -> R.string.capture_first_note
                 labels.part == SplitPart.SECOND && prev?.labels?.part == SplitPart.FIRST && prev.pairId == null -> R.string.capture_second_note
@@ -222,6 +233,7 @@ internal fun LabelEditor(
         PrimaryButton(
             stringResource(if (photo == null) R.string.scan_variant_done else R.string.copy_save),
             { apply(labels) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_check,
+            enabled = !tilt || labels.forBurst(BurstLight.ROOM, false) != null,
         )
     }
 }

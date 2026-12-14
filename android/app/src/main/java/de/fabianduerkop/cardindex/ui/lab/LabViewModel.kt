@@ -184,7 +184,9 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
      * Starts a finish burst of the card the live view shows (#144): the next frames of that card are saved while the
      * user tilts it. Does nothing without a stable live card.
      */
-    fun startBurst() = worker.execute {
+    fun startBurst() = startBurst(_burst.value.labels, torchOn)
+
+    fun startBurst(labels: BurstLabels, torch: Boolean) = worker.execute {
         val live = _live.value
         val card = live.result?.best?.card
         if (card == null || !live.stable || live.outdated || recorder != null) return@execute
@@ -200,12 +202,27 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             return@execute
         }
         burstDir = dir
-        recorder = BurstRecorder(card.key, _burst.value.labels)
+        recorder = BurstRecorder(card.key, labels, torch = torch)
         _burst.update { it.copy(recording = 0, card = card.key, folder = root.absolutePath, error = null) }
     }
 
     /** Drops the burst being recorded and its files. */
     fun cancelBurst() = worker.execute {
+        discardRecording()
+    }
+
+    /** Invalidate the previous camera match before another preview can start a burst. */
+    fun stopBurstPreview() {
+        if (worker.isShutdown) return
+        worker.execute {
+            discardRecording()
+            stability.clear()
+            previousDetection = null
+            _live.value = LiveState()
+        }
+    }
+
+    private fun discardRecording() {
         recorder = null
         burstDir?.deleteRecursively()
         burstDir = null
@@ -248,7 +265,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             cardId = card.cardId,
             lang = card.lang,
             labels = r.labels,
-            torch = torchOn,
+            torch = r.torch,
             frames = r.saved,
             createdAt = Instant.now().toString(),
             device = Build.MODEL,
@@ -418,7 +435,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        worker.execute { engine?.close(); engine = null }
+        worker.execute { discardRecording(); engine?.close(); engine = null }
         worker.shutdown()
     }
 
@@ -431,7 +448,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         private const val BURST_CROP_H = 704
 
         private fun writeJpeg(bitmap: Bitmap, file: java.io.File) {
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
         }
 
         /** The card in [frame] warped to an upright [BURST_CROP_W] × [BURST_CROP_H] crop; [quad] is TL, TR, BR, BL. */

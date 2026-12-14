@@ -203,6 +203,25 @@ relative JPEG filename, UTC timestamp, source, subject, sleeve and holder. Split
 have a `part`. Only linked halves share a `pairId`. Camera JPEGs retain their orientation
 metadata. Gallery copies are re-encoded with a target long edge of at most 4096 px.
 
+### Tilt bursts in Capture lab
+
+Choose **Tilt burst** at the top. Install the card language in Settings first. Under **Labels**, select Standard,
+Holo or Reverse holo and the sleeve and holder. For single frames with other labels, switch back to **Photo**.
+The left control switches between room light and daylight. Turning on the torch overrides that choice.
+
+Hold one card upright until the name and language match your card. Tap the centre button once and tilt slowly.
+The recorder saves eight matching frames at least 200 ms apart. If the card leaves the frame, bring it back
+to continue. Tap the square or Back to discard a partial burst. Leaving the camera also cancels it.
+
+Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
+rectified crops and a `burst.json` manifest. The top loader takes priority for `holder`, and the optional
+`sleeve` field keeps the sleeve underneath it. Burst capture leaves the photo history and undo list unchanged.
+
+```sh
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ./finish-bursts/
+python3 ml/finish_set.py summary --root ./finish-bursts
+```
+
 ## Recognition lab (debug builds)
 
 Debug builds expose **Lab** under **Settings → Developer tools**. The lab is a test bench for the recognition models from

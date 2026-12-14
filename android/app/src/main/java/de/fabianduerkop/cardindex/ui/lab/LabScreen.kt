@@ -114,26 +114,7 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
     var torch by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
 
-    val controller = remember {
-        val fourThree = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
-        LifecycleCameraController(context).apply {
-            setEnabledUseCases(CameraController.IMAGE_ANALYSIS or CameraController.IMAGE_CAPTURE)
-            previewResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()
-            imageAnalysisResolutionSelector = ResolutionSelector.Builder()
-                .setAspectRatioStrategy(fourThree)
-                .setResolutionStrategy(
-                    ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
-                )
-                .build()
-            imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-            imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
-            imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-            setImageAnalysisAnalyzer(viewModel.worker, viewModel::analyze)
-            // Same optics as Scan (#197, #199): zoom and focus fitted to the guide, a tap refocuses on its centre.
-            isTapToFocusEnabled = false
-            isPinchToZoomEnabled = false
-        }
-    }
+    val controller = remember { viewModel.analysisCamera(context, photos = true) }
     DisposableEffect(lifecycleOwner) {
         controller.bindToLifecycle(lifecycleOwner)
         onDispose { controller.unbind() }
@@ -300,8 +281,30 @@ private fun StatusLine(
 
 
 /** Green: identified and stable; blue: identified; faint white: outline rejected or match too weak. */
-private fun outlineColor(live: LiveState, camera: CameraColors): Color = when {
+internal fun outlineColor(live: LiveState, camera: CameraColors): Color = when {
     live.outdated -> camera.faint
     live.stable -> camera.done
     else -> camera.reading
+}
+
+/** Both diagnostics and tilt capture use the same frame size, format and recognition worker. */
+internal fun LabViewModel.analysisCamera(context: android.content.Context, photos: Boolean): LifecycleCameraController {
+    val fourThree = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+    return LifecycleCameraController(context).apply {
+        setEnabledUseCases(CameraController.IMAGE_ANALYSIS or if (photos) CameraController.IMAGE_CAPTURE else 0)
+        previewResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()
+        imageAnalysisResolutionSelector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(fourThree)
+            .setResolutionStrategy(
+                ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+            )
+            .build()
+        imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+        imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
+        imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+        setImageAnalysisAnalyzer(worker, this@analysisCamera::analyze)
+        // Same optics as Scan (#197, #199): zoom and focus fitted to the guide, a tap refocuses on its centre.
+        isTapToFocusEnabled = false
+        isPinchToZoomEnabled = false
+    }
 }

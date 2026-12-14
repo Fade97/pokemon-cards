@@ -2,7 +2,7 @@
 <resources>
     <string name="capture_lab">Capture lab</string>
     <string name="capture_diagnostics">Recognition diagnostics</string>
-    <string name="capture_local">Photos and labels stay on this device. They are separate from your collection and training contributions.</string>
+    <string name="capture_local">Photos, bursts and labels stay on this device. They are separate from your collection and training contributions.</string>
     <string name="capture_labels">Labels</string>
     <string name="capture_photo_labels">Photo labels</string>
     <string name="capture_type">Card type</string>
@@ -51,4 +51,19 @@
         <item quantity="one">%1$d photo</item>
         <item quantity="other">%1$d photos</item>
     </plurals>
+    <string name="capture_photo">Photo</string>
+    <string name="tilt_mode">Tilt burst</string>
+    <string name="tilt_labels">Tilt burst labels</string>
+    <string name="tilt_label_note">Choose Standard, Holo or Reverse holo. Remove any grading case.</string>
+    <string name="tilt_room">Room light</string>
+    <string name="tilt_daylight">Daylight</string>
+    <string name="tilt_torch">Torch</string>
+    <string name="tilt_pack">Install a card language in Settings, then reopen the lab.</string>
+    <string name="tilt_hold">Hold one card steady inside the frame.</string>
+    <string name="tilt_ready">%1$s · %2$s\nTap record, then tilt the card slowly.</string>
+    <string name="tilt_record">Record tilt burst</string>
+    <string name="tilt_progress">Tilt slowly · %1$d of %2$d frames</string>
+    <string name="tilt_return">Bring %1$s back into the frame.</string>
+    <string name="tilt_saved">Tilt burst saved · %1$s</string>
+    <string name="tilt_saved_count">Bursts saved this session · %1$d</string>
 </resources>

@@ -45,9 +45,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import de.fabianduerkop.cardindex.R
+import de.fabianduerkop.cardindex.recognition.ScanGuide
 import de.fabianduerkop.cardindex.ui.LocalLibraryTools
 import de.fabianduerkop.cardindex.ui.collections.StatusBarIcons
 import de.fabianduerkop.cardindex.ui.components.TextAction
@@ -70,17 +73,31 @@ internal fun CaptureLabScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm:
     LaunchedEffect(vm) {
         vm.notices.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
-    val exit = { if (vm.selected != null) vm.discard() else onBack() }
-    BackHandler(enabled = vm.selected != null || vm.busy) { if (!vm.busy) exit() }
+    var tilt by rememberSaveable { mutableStateOf(false) }
+    // Load the engine only when tilt capture is requested. Photo-only sessions need no packs.
+    val recorder = if (tilt) viewModel<LabViewModel>() else null
+    val burst = recorder?.burst?.collectAsStateWithLifecycle()?.value
+    val recording = burst?.recording != null
+    val exit: () -> Unit = {
+        when {
+            recording -> recorder.cancelBurst()
+            vm.selected != null -> vm.discard()
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = vm.selected != null || vm.busy || recording) { if (!vm.busy) exit() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(camera.background).statusBarsPadding().displayCutoutPadding()) {
         val landscape = maxWidth > maxHeight && maxWidth >= 540.dp
         val dock: @Composable (Modifier) -> Unit = { modifier ->
-            CaptureDock(vm, modifier, onLabels = { panel = CapturePanel.LABELS }, onSession = { panel = CapturePanel.SESSION })
+            CaptureDock(vm, modifier, onLabels = { panel = CapturePanel.LABELS },
+                onSession = { panel = CapturePanel.SESSION }, burst = burst) {
+                if (recorder != null && burst != null) TiltStatus(recorder, burst, vm.labels)
+            }
         }
         val cameraPane: @Composable (Modifier) -> Unit = { modifier ->
             CameraPane(
-                vm, modifier, onBack = exit, onOptions = { panel = CapturePanel.OPTIONS },
+                vm, modifier, recorder, recording, onTilt = { tilt = it }, onBack = exit, onOptions = { panel = CapturePanel.OPTIONS },
                 onPick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             )
         }
@@ -109,7 +126,7 @@ internal fun CaptureLabScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm:
                     Text(stringResource(R.string.capture_local), Modifier.padding(vertical = Spacing.md))
                     TextAction(stringResource(R.string.capture_diagnostics), { close(); onDiagnostics() }, alignToText = true)
                 }
-                CapturePanel.LABELS -> LabelEditor(vm.labels, vm.photos, null, close) {
+                CapturePanel.LABELS -> LabelEditor(vm.labels, vm.photos, null, close, tilt = tilt) {
                     vm.selectLabels(it)
                     close()
                 }
@@ -136,6 +153,9 @@ internal fun CaptureLabScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm:
 private fun CameraPane(
     vm: CaptureViewModel,
     modifier: Modifier,
+    recorder: LabViewModel?,
+    recording: Boolean,
+    onTilt: (Boolean) -> Unit,
     onBack: () -> Unit,
     onOptions: () -> Unit,
     onPick: () -> Unit,
@@ -149,21 +169,31 @@ private fun CameraPane(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = allowed() }
     val picked = vm.selected
     val live = granted && picked == null
-    val controller = remember(live) {
-        if (live) LifecycleCameraController(context).apply {
+    val controller = remember(live, recorder) {
+        if (!live) null
+        else if (recorder != null) recorder.analysisCamera(context, photos = false)
+        else LifecycleCameraController(context).apply {
             setEnabledUseCases(CameraController.IMAGE_CAPTURE)
             imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
             isTapToFocusEnabled = false
-        } else null
+        }
     }
     var failed by remember(controller) { mutableStateOf(false) }
     var torch by remember(controller) { mutableStateOf(false) }
     var hasFlash = false
     var ready = false
-    if (controller != null) {
+    if (controller != null) key(controller) {
+        if (recorder != null) {
+            LifecycleStartEffect(controller) {
+                onStopOrDispose { recorder.stopBurstPreview() }
+            }
+        }
         DisposableEffect(controller, owner) {
             controller.bindToLifecycle(owner)
-            onDispose { controller.unbind() }
+            onDispose {
+                if (recorder != null) controller.clearImageAnalysisAnalyzer()
+                controller.unbind()
+            }
         }
         val info = CameraProblemWatcher(controller, owner) { failed = it != null }
         GuideCamera(controller, info, owner)
@@ -184,11 +214,12 @@ private fun CameraPane(
             IconButton(onClick = onBack, enabled = !vm.busy, modifier = Modifier.background(camera.chip, CircleShape)) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.action_back), tint = camera.content)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Icon(painterResource(R.drawable.ic_capture_lab), null, Modifier.size(20.dp), tint = camera.reading)
+            if (picked == null) {
+                CaptureModeSwitch(recorder != null, !recording && !vm.busy, onTilt)
+            } else {
                 Text(stringResource(R.string.capture_lab), color = camera.content, style = MaterialTheme.typography.titleMedium)
             }
-            IconButton(onClick = onOptions, enabled = !vm.busy, modifier = Modifier.background(camera.chip, CircleShape)) {
+            IconButton(onClick = onOptions, enabled = !vm.busy && !recording, modifier = Modifier.background(camera.chip, CircleShape)) {
                 Icon(painterResource(R.drawable.ic_more), stringResource(R.string.scan_options), tint = camera.content)
             }
         }
@@ -208,29 +239,33 @@ private fun CameraPane(
                         Text(stringResource(R.string.scan_camera_allow))
                     }
                 }
-                else -> LiveFrame(controller, vm.labels)
+                else -> key(controller) { LiveFrame(controller, vm.labels, recorder) }
             }
         }
         Row(
             Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            CameraTool(R.drawable.ic_capture_gallery, R.string.scan_lab_gallery, !vm.busy, onPick)
-            val enabled = !vm.busy && !vm.loadFailed && (ready || picked != null)
-            val label = stringResource(if (picked != null) R.string.capture_import else R.string.capture_shutter)
-            Box(
-                Modifier.size(72.dp).focusRing(CircleShape).clip(CircleShape)
-                    .border(3.dp, if (enabled) camera.content else camera.faint, CircleShape)
-                    .clickable(enabled, role = Role.Button) { vm.capture(controller) }
-                    .semantics { contentDescription = label }.padding(7.dp)
-                    .background(if (enabled) camera.content else camera.faint, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (vm.busy) CircularProgressIndicator(Modifier.size(28.dp), color = camera.content)
-                else if (picked != null) Icon(painterResource(R.drawable.ic_check), null, tint = camera.background)
+            if (recorder != null) {
+                TiltShutter(recorder, vm.labels, ready && !vm.busy && !vm.loadFailed, torch)
+            } else {
+                CameraTool(R.drawable.ic_capture_gallery, R.string.scan_lab_gallery, !vm.busy, onPick)
+                val enabled = !vm.busy && !vm.loadFailed && (ready || picked != null)
+                val label = stringResource(if (picked != null) R.string.capture_import else R.string.capture_shutter)
+                Box(
+                    Modifier.size(72.dp).focusRing(CircleShape).clip(CircleShape)
+                        .border(3.dp, if (enabled) camera.content else camera.faint, CircleShape)
+                        .clickable(enabled, role = Role.Button) { vm.capture(controller) }
+                        .semantics { contentDescription = label }.padding(7.dp)
+                        .background(if (enabled) camera.content else camera.faint, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (vm.busy) CircularProgressIndicator(Modifier.size(28.dp), color = camera.content)
+                    else if (picked != null) Icon(painterResource(R.drawable.ic_check), null, tint = camera.background)
+                }
             }
             if (picked != null) CameraTool(R.drawable.ic_close, R.string.capture_discard, !vm.busy, vm::discard)
-            else CameraTool(R.drawable.ic_flash, if (torch) R.string.scan_light_off else R.string.scan_light, hasFlash && !vm.busy) {
+            else CameraTool(R.drawable.ic_flash, if (torch) R.string.scan_light_off else R.string.scan_light, hasFlash && !vm.busy && !recording) {
                 controller?.enableTorch(!torch)
             }
         }
@@ -238,7 +273,7 @@ private fun CameraPane(
 }
 
 @Composable
-private fun CameraTool(icon: Int, label: Int, enabled: Boolean, click: () -> Unit) {
+internal fun CameraTool(icon: Int, label: Int, enabled: Boolean, click: () -> Unit) {
     val camera = LumifoilTheme.colors.camera
     val color = if (enabled) camera.content else camera.faint
     Column(
@@ -251,7 +286,7 @@ private fun CameraTool(icon: Int, label: Int, enabled: Boolean, click: () -> Uni
 }
 
 @Composable
-private fun LiveFrame(controller: LifecycleCameraController, labels: PhotoLabels) {
+private fun LiveFrame(controller: LifecycleCameraController, labels: PhotoLabels, recorder: LabViewModel?) {
     val camera = LumifoilTheme.colors.camera
     var taps by remember { mutableIntStateOf(0) }
     AndroidView(
@@ -264,10 +299,19 @@ private fun LiveFrame(controller: LifecycleCameraController, labels: PhotoLabels
         },
         modifier = Modifier.fillMaxSize(),
     )
+    if (recorder != null) {
+        val live by recorder.live.collectAsStateWithLifecycle()
+        if (live.frameWidth > 0) {
+            FrameOverlay(
+                live.frameWidth, live.frameHeight, ScanGuide.forFrame(live.frameWidth, live.frameHeight).box,
+                live.outline?.quad, outlineColor(live, camera), scanner = true,
+            )
+        }
+    }
     Canvas(Modifier.fillMaxSize().pointerInput(controller) {
         detectTapGestures { controller.focusOnGuide(); taps++ }
     }) {
-        if (labels.subject == CardSubject.NO_CARD) return@Canvas
+        if (recorder != null || labels.subject == CardSubject.NO_CARD) return@Canvas
         val ratio = if (labels.part == SplitPart.TOGETHER) 126f / 88 else 63f / 88
         val h = minOf(size.height, size.width / ratio) * .85f
         val w = h * ratio
