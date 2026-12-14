@@ -39,14 +39,19 @@ Every Pearl text style scales with its iOS text style (`PearlTextModifier`). At 
 - The set grid's cells grow with the text (up to 2.2×), so numbers stay legible and the grid does not turn into tiny squares.
 - Sheets scroll (`SheetScroll`); the copy sheet's grade field takes the line.
 
-Not changed on purpose: the bottom tab bar's labels shrink to 12 pt on one line (`AppNavigationBar`, owned by the app shell;
-the system tab bar caps its labels the same way).
+- The bottom bar and the iPad sidebar rows grow up to the largest regular size (`xxxLarge`, `NavigationLabelSizing.cap`)
+  and stay there at the accessibility sizes, as the system tab bar does; a long press shows the icon and the whole label in
+  the large content viewer (`accessibilityShowsLargeContentViewer`, task d5b). Up to `xxxLarge` the bar scales as Android's
+  does, its label shrinking to fit down to 12 pt; the sidebar label shrinks to fit (75 %) instead of ending in "…".
 
 ## Keyboard and focus (iPad with hardware keyboard)
 
 - Focus order follows the layout: app bar first, content, bottom bar (Android #120). The bar is a container that comes first in the scaffolds' `VStack`.
 - `focusRing(shape, gap:)` draws Pearl's 2 pt ring. It must be applied **inside the button's label** (the button's own focus is
   not visible outside it); the system focus effect is switched off wherever the ring is used.
+- Review's footer draws its buttons first at the accessibility sizes (so the summary is the part that scrolls), but
+  VoiceOver reads it in the default order: what Confirm saves, "Edit copy", the target, then the buttons
+  (`accessibilitySortPriority`, task d5b).
 - Escape closes sheets (`escapeDismisses()`, a hidden `keyboardShortcut(.cancelAction)` button in the sheet content) and the card viewer
   (`onKeyPress`).
 
@@ -57,7 +62,7 @@ the system tab bar caps its labels the same way).
 | Reduce Motion | `pearlAnimation` / `withPearlAnimation` snap; viewer zoom, page turn and slide-away snap; reveal halo and focus cue omitted; the foil light stays still; scroll jumps do not animate |
 | Reduce Transparency | Camera scrims (`cameraScrim`) and the viewer bar gradient become opaque |
 | Increase Contrast | Quiet roles (`outline`, `outlineVariant`, `onSurfaceVariant`, `missingSlotOutline`) move toward the text colour (`Pearl.role(contrastBlend:)`) |
-| Bold Text | Pearl text is one step heavier (+150 on the wght axis, `PearlTextStyle.boldTextStep`) |
+| Bold Text | Pearl text is one step heavier (+150 on the wght axis, `PearlTextStyle.boldTextStep`), also the strong runs of Review's "151, German" line, the set slot titles and the collector number |
 
 ## Audit
 
@@ -96,12 +101,24 @@ What remains, and why it does not fail the test:
 Exclusions in the test (`exclusions`): a bare currency amount flagged "not human-readable", and "Potentially inaccessible
 text" found by the audit's text recognition on the iPad.
 
+### Contrast findings checked pixel by pixel (task d5b)
+
+Every contrast finding of run 49194276473 (`audit-*-summary.txt`, artifact `ui-flow`) was cropped out of its screenshot at
+the element's frame and measured (darkest glyph colour against the dominant background, WCAG ratio). None is a Pearl pair
+below 4.5:1 at rest; nothing in the tokens changed.
+
+| Finding | Measured | Verdict |
+|---|---|---|
+| Tab labels "Collections", "Search", "Settings" | ink #26353C / sea-glass #475E62 on #FAFBFC: 12.2:1 / 6.7:1 | false positive (the audit samples the pill and icon); the labels now stop growing at `xxxLarge` |
+| "Sets", "Binders", "Wishlist" (view switch), "3 sets", "All cards, 13 copies", "€146.60" | frames under the tab bar, off screen or at another scroll position than the shot (card art, bar pixels) | false positive: the element is clipped by the scroll view or not on screen when audited. The tokens there: onSurface 12:1, primary on surfaceContainer 5.3:1, onSurfaceVariant on surfaceContainer 4.9:1 |
+| "12 of 13 copies priced in EUR…", "1 copy in your collection", licence text | onSurfaceVariant #5E6A72 on #FAFBFC: 5.4:1 | false positive |
+| "151, German" on Review | the line under the footer's scroll fade (#221) | by design: the fade marks more content; the line is at full contrast once scrolled up |
+| "006" (card detail), "025" (search rows) | the card image's label over the card art | false positive: no text is drawn, the art is the image |
+| "Live · on device", the viewer title | grey on the 75 % camera / viewer scrim: 5.6:1 / 5.2:1 | pass |
+
 ## Open items
 
 - **iPad, AX5, landscape**: the app's main thread stays busy for minutes when XCUITest asks the Collections list to scroll a set
   card (taller than the screen) into view (`Scroll element to visible`); the same happened before this task's changes. The
   AX5 iPad flow therefore leaves out set → card → viewer → copy sheet. A swipe by hand scrolls the list normally. Needs its own
   investigation (the lazy list with one very tall featured card).
-- The tab bar's labels and the iPad sidebar's rows (`App/`) are one line and shrink or end in an ellipsis at AX5.
-- Bold Text applies to `pearlText` and the collector number; `style.font(scaledSize:)` users (Review's run text, set slot titles)
-  still draw at their regular weight.

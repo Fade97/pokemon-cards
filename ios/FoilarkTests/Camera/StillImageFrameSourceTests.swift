@@ -53,7 +53,8 @@ final class StillImageFrameSourceTests: XCTestCase {
         var frames = inbox.frames.makeAsyncIterator()
         for _ in 0..<3 {
             try await source.tickUntilOffered()
-            received.append(try XCTUnwrap(await frames.next()).width)
+            let next = await frames.next()
+            received.append(try XCTUnwrap(next).width)
         }
         // The missing file is left out; the two images take turns.
         XCTAssertEqual(received, [120, 160, 120])
@@ -82,7 +83,8 @@ final class StillImageFrameSourceTests: XCTestCase {
         source.setPaused(false)
         XCTAssertTrue(source.tick())
         var frames = inbox.frames.makeAsyncIterator()
-        let frame = try XCTUnwrap(await frames.next())
+        let next = await frames.next()
+        let frame = try XCTUnwrap(next)
         XCTAssertEqual(frame.width, 480)
         XCTAssertEqual(frame.height, 640)
         source.stop()
@@ -110,13 +112,15 @@ final class StillImageFrameSourceTests: XCTestCase {
         }
         var frames = inbox.frames.makeAsyncIterator()
         XCTAssertTrue(source.tick())
-        _ = try XCTUnwrap(await frames.next())
+        let delivered = await frames.next()
+        XCTAssertNotNil(delivered)
         // The first frame's analysis is suspended: every tick now is refused, however many come.
         for _ in 0..<20 { XCTAssertFalse(source.tick()) }
         XCTAssertEqual(count.withLock { $0 }, 1)
         release.yield(())
         try await source.tickUntilOffered()
-        _ = try XCTUnwrap(await frames.next())
+        let second = await frames.next()
+        XCTAssertNotNil(second)
         XCTAssertEqual(count.withLock { $0 }, 2)
     }
 

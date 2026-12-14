@@ -24,7 +24,7 @@ final class SheetsScreenshotTests: XCTestCase {
         SheetPreviewFrame {
             CopySheet(
                 model: model, title: "Venusaur ex · 003/165", prints: SheetFixtures.prints, collections: collections,
-                photo: photo, onDelete: deletable ? {} : nil, onCreateCollection: { _, _ in }
+                photo: photo, onDelete: deletable ? { @MainActor in } : nil, onCreateCollection: { _, _ in }
             )
         }
     }
