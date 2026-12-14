@@ -12,6 +12,7 @@ import {
   historyKey,
   HISTORY_VERSION,
   shardOf,
+  snapshotKey,
   type CardHistory,
   type DailyCents,
   type PriceHistoryFile,
@@ -49,8 +50,49 @@ export function columns<const K extends string>(table: Table, names: readonly K[
 }
 
 /** Euros or dollars to cents; no price, 0 and junk become null (a 0 in the guide means no price). */
-function cents(value: unknown): number | null {
+export function cents(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value * 100) : null;
+}
+
+/** One mapped card of a snapshot with its raw headline prices (Cardmarket trend, TCGplayer market). */
+export interface SnapshotCard {
+  id: string;
+  /** Missing when the card has no Cardmarket product or the guide has no row for it. */
+  cardmarket?: { normal: unknown; holo: unknown };
+  /** One entry per TCGplayer printing the day has a row for. */
+  tcgplayer: { printing: string; market: unknown }[];
+}
+
+/**
+ * Visits every mapping row of a snapshot with the headline prices of that day, the one place that reads the
+ * snapshot tables for history (Pro), the week-ago direction and the free week (#270).
+ */
+export function eachSnapshotCard(day: Snapshot, visit: (card: SnapshotCard) => void): void {
+  const m = columns(day.mapping, ["tcgdexId", "cardmarketId", "tcgplayerId"] as const);
+  const cm = columns(day.cardmarket, ["idProduct", "trend", "holoTrend"] as const);
+  const tp = columns(day.tcgplayer, ["productId", "subType", "market"] as const);
+
+  const cardmarket = new Map<number, unknown[]>();
+  for (const row of day.cardmarket.rows) cardmarket.set(row[cm.idProduct] as number, row);
+  const tcgplayer = new Map<number, unknown[][]>();
+  for (const row of day.tcgplayer.rows) {
+    const id = row[tp.productId] as number;
+    const rows = tcgplayer.get(id);
+    if (rows) rows.push(row);
+    else tcgplayer.set(id, [row]);
+  }
+
+  for (const row of day.mapping.rows) {
+    const cardmarketId = row[m.cardmarketId] as number | null;
+    const guide = cardmarketId === null ? undefined : cardmarket.get(cardmarketId);
+    const tcgplayerId = row[m.tcgplayerId] as number | null;
+    const variants = (tcgplayerId === null ? undefined : tcgplayer.get(tcgplayerId)) ?? [];
+    visit({
+      id: row[m.tcgdexId] as string,
+      cardmarket: guide ? { normal: guide[cm.trend], holo: guide[cm.holoTrend] } : undefined,
+      tcgplayer: variants.map((v) => ({ printing: v[tp.subType] as string, market: v[tp.market] })),
+    });
+  }
 }
 
 /**
@@ -72,22 +114,7 @@ export class HistoryMonthBuilder {
     const series = (owner: Record<string, DailyCents>, key: string): DailyCents =>
       (owner[key] ??= new Array<number | null>(n).fill(null));
 
-    const m = columns(day.mapping, ["tcgdexId", "cardmarketId", "tcgplayerId"] as const);
-    const cm = columns(day.cardmarket, ["idProduct", "trend", "holoTrend"] as const);
-    const tp = columns(day.tcgplayer, ["productId", "subType", "market"] as const);
-
-    const cardmarket = new Map<number, unknown[]>();
-    for (const row of day.cardmarket.rows) cardmarket.set(row[cm.idProduct] as number, row);
-    const tcgplayer = new Map<number, unknown[][]>();
-    for (const row of day.tcgplayer.rows) {
-      const id = row[tp.productId] as number;
-      const rows = tcgplayer.get(id);
-      if (rows) rows.push(row);
-      else tcgplayer.set(id, [row]);
-    }
-
-    for (const row of day.mapping.rows) {
-      const id = row[m.tcgdexId] as string;
+    eachSnapshotCard(day, ({ id, cardmarket, tcgplayer }) => {
       const shard = shardOf(id);
       let file = this.files.get(shard);
       if (!file) {
@@ -104,22 +131,19 @@ export class HistoryMonthBuilder {
       }
       const card: CardHistory = (file.cards[id] ??= {});
 
-      const cardmarketId = row[m.cardmarketId] as number | null;
-      const price = cardmarketId === null ? undefined : cardmarket.get(cardmarketId);
-      if (price) {
+      if (cardmarket) {
         const market = (card.cardmarket ??= Object.create(null)) as Record<string, DailyCents>;
-        const normal = cents(price[cm.trend]);
-        const holo = cents(price[cm.holoTrend]);
+        const normal = cents(cardmarket.normal);
+        const holo = cents(cardmarket.holo);
         if (normal !== null) series(market, "normal")[i] = normal;
         if (holo !== null) series(market, "holo")[i] = holo;
       }
 
-      const tcgplayerId = row[m.tcgplayerId] as number | null;
-      for (const variant of (tcgplayerId === null ? undefined : tcgplayer.get(tcgplayerId)) ?? []) {
-        const market = cents(variant[tp.market]);
-        if (market !== null) series((card.tcgplayer ??= Object.create(null)), variant[tp.subType] as string)[i] = market;
+      for (const variant of tcgplayer) {
+        const market = cents(variant.market);
+        if (market !== null) series((card.tcgplayer ??= Object.create(null)), variant.printing)[i] = market;
       }
-    }
+    });
   }
 
   /** The files by shard. Cards and markets without a single price in the month are dropped. */
@@ -176,6 +200,18 @@ async function snapshotFiles(filesDir: string, month: string): Promise<{ date: s
     .filter((f) => /^\d{2}\.json\.gz$/.test(f))
     .sort()
     .map((f) => ({ date: `${month}-${f.slice(0, 2)}`, path: join(dir, f) }));
+}
+
+/** The snapshot of `date` (UTC day) below `filesDir`, parsed; null when that day has none. */
+export async function readSnapshot(filesDir: string, date: Date): Promise<Snapshot | null> {
+  let gzipped: Buffer;
+  try {
+    gzipped = await readFile(join(filesDir, snapshotKey(date)));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+  return parseSnapshot(gzipped);
 }
 
 async function readdirOrEmpty(dir: string): Promise<string[]> {

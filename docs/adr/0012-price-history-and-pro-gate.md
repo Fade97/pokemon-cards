@@ -1,6 +1,6 @@
 # 0012. Price history from the snapshots, Pro gated by test tokens until billing
 
-Status: accepted (2026-11-18), for #17; amended 2026-11-19 for #186 (free week-ago price)
+Status: accepted (2026-11-18), for #17; amended 2026-11-19 for #186 and 2026-12-14 for #270
 
 ## Context
 
@@ -20,12 +20,15 @@ device (ADR 0006), so the server can't compute a user's portfolio. Sign-in and b
   replaces both implementations.
 - Price alerts are a separate issue (#76): checked on the device they'd only be a soft gate, which needs a decision.
 - **Free week-ago price (2026-11-19, #186):** the free price files (`current/<set>.json`) also carry each printing's
-  price of 7 days ago (`weekAgo`, carried over from at most 3 days earlier), read from the same snapshots. It is a single
-  price per printing, not a series, so free users get the weekly *direction* (ADR 0010, amendment) while the daily
-  amounts, the weekly change in money and every chart stay behind the history API and `Entitlements`. The field is
-  optional, so older apps and files without it keep working. One week-old price per printing is public in the free
-  API, so hiding the weekly amount from free users is a display choice in the app, not a server gate; the gated value
-  is the series.
+  price of 7 days ago (`weekAgo`, carried over from at most 3 days earlier), read from the same snapshots.
+  Lists use this for weekly percentage changes. The comparison value is public for compatibility with existing clients.
+- **Free card chart (2026-12-14, #270):** the current price response also includes a fixed seven-day
+  window per printing and market. Use the existing snapshots and today's quote. The app caches the
+  window separately from the monthly history, so a previous Pro session cannot extend the free chart.
+  Single-card views start on 7D and use the public week even with a local Pro entitlement. A refused
+  monthly request cannot block the week. Portfolio history still uses the protected monthly data.
+  Scrubbing reveals daily prices. Longer ranges, changes in currency units, portfolio history
+  and alerts remain Pro. External archives are candidates for a separate, provenance-checked backfill.
 
 ## Alternatives considered
 

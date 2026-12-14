@@ -16,7 +16,7 @@ Status: design agreed on 2026-11-15, nothing implemented yet. Each decision has 
 
 ## Non-goals (v1)
 
-- Cloud sync, price history charts and price alerts. These form the later **Pro** tier.
+- Cloud sync, price charts beyond seven days and price alerts. These form the later **Pro** tier.
 - eBay prices. Its API shows only active listings, sold data is closed, and calls are rate-limited.
 - Per-language Cardmarket prices. The free price guide mixes all languages.
 - An F-Droid build. It needs an open OCR engine first.
@@ -57,7 +57,7 @@ Offline: training on the RTX 3080 (detector, embeddings, later the OCR model)
    (holo-only rares, ex/V/full arts, from the pack's `printings`, #143) gets that finish instead. Unsure hits go to
    a **review queue** with a top-3 picker and variant chips. Normal and reverse holo can't be told apart reliably
    from a photo, so the variant is always editable.
-   Scans land in All Cards; a "Scanning into" chip on the Scan screen adds them to one custom collection as well
+   Scans land in All Cards. The binder selector above the frame can also send them to one custom collection
    (kept until changed; a deleted collection falls back to All Cards only).
 6. **Reveal** (#168): an added card worth **€20 / $20 or more** gets a brief light halo around it in the frame, a
    double-pulse haptic and the hint "Worth €20 or more. Added." The test is the hit's own price (for its finish and
@@ -111,7 +111,8 @@ own scan can stand in as the card's image.
 
 ## Pro tier (after the MVP)
 
-Pro covers cloud sync across devices, price history and portfolio charts, and price alerts. It's sold as a
+Card details include a free seven-day price chart. Pro covers cloud sync across devices, longer price
+history, portfolio charts and price alerts. It's sold as a
 cheap subscription plus a lifetime option through Play Billing, with sign-in through Google Sign-In
 (Credential Manager). Pro features are server-side, so the open-source code doesn't weaken them. Price history comes from
 per-set monthly files derived from the daily snapshots; until billing exists, Pro is gated by tester tokens
