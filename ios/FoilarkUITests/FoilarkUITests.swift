@@ -189,7 +189,15 @@ class FoilarkUIFlowCase: XCTestCase {
         for identifier in ["tab.\(route)", "sidebar.\(route)"] {
             let candidate = element(identifier)
             if candidate.waitForExistence(timeout: 3) {
-                tap(candidate)
+                // A tap on a busy CI simulator is sometimes lost (the destination never changed, twice in 14 runs):
+                // the row says it is selected once the destination is shown, so tap again until it does.
+                for attempt in 0..<3 {
+                    tap(candidate)
+                    let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: candidate)
+                    if XCTWaiter.wait(for: [selected], timeout: 4) == .completed { return }
+                    print("TAB \(route): not selected after tap \(attempt + 1)")
+                }
+                XCTFail("the \(label) tab did not open")
                 return
             }
         }
