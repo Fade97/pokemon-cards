@@ -21,7 +21,7 @@ test). Contrast, clipped text and Dynamic Type are logged and attached but do no
 | `contentDescription`, `clearAndSetSemantics` on rows (collector number, name, set, language, price, owned) | One element per row with the same summary: `accessibilityElement(children: .ignore)` + `accessibilityLabel(...)` from the shared label helpers (`SearchLabels.spoken`, `CollectionsHome.setDescription`, `SetDetailLabels.slotDescription`, `CollectorNumber`) |
 | `heading()` | `.accessibilityAddTraits(.isHeader)` (`SectionHeader`, `AppBarTitle`, `SheetTitle`) |
 | `selectable(role = Tab/RadioButton)`, `toggleable(role = Switch/Checkbox)` | `.isSelected`, `.isToggle` with `a11y_switch_on/off` values |
-| `progressBarRangeInfo` | `CompletionBar` value in percent |
+| `progressBarRangeInfo` | `CompletionBar` value in percent, on a 48 pt tall element over the 3 pt bar (the audit flagged the bar's hit area, task d5b) |
 | `customActions` on the card viewer (zoom, pan) | `accessibilityAction` in `ViewerAccessibility`, escape gesture closes the viewer |
 | `liveRegion = Polite` (scan reading and latest row, search count, review undo, copy sheet note, set detail, share) | `AccessibilityNotification.Announcement` (SwiftUI has no live regions). Scan: `ScanAnnouncements` — added, saved for review, wanted, valuable (said in words, #168), taken back, save failed |
 | Chart summary | `accessibilityChartDescriptor` on the price history |
