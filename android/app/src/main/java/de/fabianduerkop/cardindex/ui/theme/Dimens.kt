@@ -6,15 +6,15 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Pearl corner radii (ADR 0014), from the study: slots 5, chips and card images 7, buttons and fields 10, the
- * featured set cover and cards 14, sheets 22.
+ * Sunprint corner radii (ADR 0014), from the study: slots 5, card images 7, chips, buttons and fields 16, the
+ * featured set cover and cards 20, sheets 26.
  */
-internal val PearlShapes = Shapes(
+internal val SunprintShapes = Shapes(
     extraSmall = RoundedCornerShape(5.dp),
     small = RoundedCornerShape(7.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(14.dp),
-    extraLarge = RoundedCornerShape(22.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 /**

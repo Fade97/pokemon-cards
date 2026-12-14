@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package de.fabianduerkop.cardindex.data.prices
 
+import de.fabianduerkop.cardindex.data.db.CachedPriceEntity
 import de.fabianduerkop.cardindex.data.db.OwnedCopyEntity
 import de.fabianduerkop.cardindex.data.db.PriceHistoryEntity
 import de.fabianduerkop.cardindex.model.Edition
@@ -13,13 +14,33 @@ import java.time.YearMonth
 /** One day's price. */
 data class PricePoint(val date: LocalDate, val amountMinor: Long)
 
+/** Days in the free API's `week` series (#270): UTC today minus 6 through today. */
+const val WEEK_DAYS = 7
+
+/**
+ * This printing's daily prices from the free API's `week` (#270), ascending: only the days from [today] minus 6
+ * through [today] that had a price. No interpolation; a missing or malformed series gives nothing.
+ */
+fun CachedPriceEntity.weekPoints(today: LocalDate): List<PricePoint> {
+    val start = weekStart ?: return emptyList()
+    val slots = weekMinor?.split(',')?.takeIf { it.size == WEEK_DAYS } ?: return emptyList()
+    val from = today.minusDays(WEEK_DAYS - 1L)
+    return slots.mapIndexedNotNull { i, slot ->
+        val date = start.plusDays(i.toLong())
+        val amount = slot.toLongOrNull()?.takeIf { it > 0 }
+        if (amount == null || date < from || date > today) null else PricePoint(date, amount)
+    }
+}
+
 /** One day of the portfolio chart: today's copies valued with that day's prices. */
 data class PortfolioPoint(val date: LocalDate, val valueMinor: Long, val pricedCopies: Int)
 
-/** The chart ranges. A year is the most the app keeps (see [PriceHistoryRepository]). */
+/** The chart ranges, shortest first (7D 1M 3M 6M 1Y). A year is the most the app keeps (see [PriceHistoryRepository]). */
 enum class HistoryRange(val days: Long) {
+    WEEK(7),
     MONTH(30),
     QUARTER(90),
+    HALF_YEAR(180),
     YEAR(365),
     ;
 
@@ -84,19 +105,27 @@ object PriceHistorySelection {
      * Value of [copies] on each day from [from] on, in [source]'s currency: today's holdings with that day's prices.
      * A copy's last known price carries over days without one (the market skipped a day, or a month isn't loaded
      * yet); before its first price the copy counts as unpriced. Copies [source] doesn't price in their language are
-     * left out, as in [PriceSelection.total].
+     * left out, as in [PriceSelection.total]. When comparing with a current value, supply [currentPrices]
+     * so that a fallback printing's history cannot stand in for the printing used by the quote.
      */
     fun portfolio(
         copies: List<OwnedCopyEntity>,
         historyByCard: Map<String, List<PriceHistoryEntity>>,
         source: PriceSource,
         from: LocalDate,
+        currentPrices: Map<String, List<CachedPriceEntity>>? = null,
     ): List<PortfolioPoint> {
         // Copies of the same card and printing share one series.
         val groups = copies.filter { source.prices(it.cardLanguage) }
             .groupBy { Triple(it.cardId, it.finish, it.edition) }
-            .map { (key, group) ->
-                series(historyByCard[key.first].orEmpty(), source, key.second, key.third) to group.sumOf { it.quantity }
+            .mapNotNull { (key, group) ->
+                val rows = historyByCard[key.first].orEmpty()
+                val matching = if (currentPrices == null) rows else {
+                    val quote = PriceSelection.quote(currentPrices[key.first].orEmpty(), source, group.first())
+                        ?: return@mapNotNull null
+                    rows.filter { it.variant == quote.variant }
+                }
+                series(matching, source, key.second, key.third) to group.sumOf { it.quantity }
             }
             .filter { it.first.isNotEmpty() }
         val dates = groups.flatMap { (points, _) -> points.map { it.date } }.filter { !it.isBefore(from) }.toSortedSet()

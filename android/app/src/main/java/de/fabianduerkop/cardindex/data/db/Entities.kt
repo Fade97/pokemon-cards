@@ -201,4 +201,11 @@ data class CachedPriceEntity(
      */
     val weekAgoMinor: Long? = null,
     val weekAgoDate: LocalDate? = null,
+    /**
+     * The free API's `week` (#270): this printing's daily price for the seven days starting [weekStart] (UTC today
+     * minus 6 through today when fetched), as seven comma-separated minor amounts, empty where the market had none
+     * (`120,,125,130,130,,140`). Null in responses without `week`. Read it with `weekPoints` in data.prices.
+     */
+    val weekStart: LocalDate? = null,
+    val weekMinor: String? = null,
 )

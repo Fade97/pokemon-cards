@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Binder, set and copy sheet rework (docs/research/android-screen-audit.md). -->
+<resources>
+    <!-- Binder detail -->
+    <string name="binder_add_owned">Add owned copies</string>
+    <string name="binder_empty">This binder is empty. Scan cards into it, or add copies you already own.</string>
+    <string name="binder_all_empty">No cards yet. Scan your first card to start your collection.</string>
+
+    <!-- Add owned copies sheet -->
+    <string name="binder_add_copies_title">Add to %1$s</string>
+    <string name="binder_add_copies_hint">Copies you already own. They join this binder and stay in any others; nothing is duplicated.</string>
+    <string name="binder_add_copies_search">Name, number or set</string>
+    <string name="binder_add_copies_none">Every copy you own is already in this binder.</string>
+    <string name="binder_add_copies_no_match">No owned copy matches.</string>
+    <string name="binder_add_copies_action_none">Add copies</string>
+    <plurals name="binder_add_copies_action">
+        <item quantity="one">Add %d copy</item>
+        <item quantity="other">Add %d copies</item>
+    </plurals>
+
+    <!-- Guarded deletion -->
+    <string name="delete_confirm">Delete</string>
+    <string name="binder_delete_confirm_title">Delete “%1$s”?</string>
+    <string name="binder_delete_confirm_text">Only the binder goes. Every copy in it stays in your collection and in its other binders.</string>
+    <string name="copy_delete_confirm_title">Delete this copy?</string>
+    <string name="copy_delete_confirm_text">It leaves your collection and every binder, with its scan. This can’t be undone.</string>
+
+    <!-- Copy sheet -->
+    <string name="copy_more_options">More options</string>
+    <string name="copy_fewer_options">Fewer options</string>
+    <string name="copy_more_options_hint">Edition, grading, purchase and photos</string>
+
+    <!-- Set detail -->
+    <string name="set_collected">collected</string>
+    <string name="set_main_secret">Main %1$d/%2$d · Secret %3$d/%4$d</string>
+    <string name="set_main_secret_description">%1$d of %2$d main cards, %3$d of %4$d secret rares</string>
+</resources>

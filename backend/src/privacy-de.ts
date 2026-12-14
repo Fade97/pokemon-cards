@@ -10,9 +10,9 @@ export const privacyDe: PrivacyText = {
   updated: "Stand:",
   body: (c) => `
 <p>Diese Erklärung beschreibt, welche personenbezogenen Daten die Android-App <strong>${c.app}</strong> („die App“) und
-ihr Server verarbeiten, wozu, und welche Rechte du hast. Kurz gesagt: Die App hat kein Konto, keine Werbung und keine
-eigene Analyse. Deine Sammlung bleibt auf deinem Handy. Bilder verlassen das Handy nur, wenn du „Contribute my scans“
-(Scans beitragen) einschaltest.</p>
+ihr Server verarbeiten, wozu, und welche Rechte du hast. Kurz gesagt: Die App hat kein Konto und keine Werbung. Deine
+Sammlung bleibt auf deinem Handy. Bilder verlassen das Handy nur, wenn du „Contribute my scans“ (Scans beitragen)
+einschaltest, und Nutzungsstatistiken werden nur gesendet, wenn du sie einschaltest (Abschnitt 7).</p>
 
 <h2>1. Verantwortlicher</h2>
 <p>Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO):</p>
@@ -33,8 +33,9 @@ gespeicherte Preise und deine Einstellungen.</li>
 die ausgewählten Fotos, keinen Zugriff auf deine Galerie.</li>
 <li><strong>Exporte</strong> (JSON/CSV) werden dort gespeichert, wo du es auswählst.</li>
 </ul>
-<p>Die Sammlungsdatenbank und die Einstellungen sind Teil der Android-Sicherung und der Geräteübertragung deines
-Handys, wenn du diese eingeschaltet hast. Diese Sicherung ist ein Dienst von Google (oder des Herstellers deines
+<p>Eine Kopie deiner Sammlung und die Einstellungen sind Teil der Android-Sicherung und der Geräteübertragung deines
+Handys, wenn du diese eingeschaltet hast. Deine Einwilligung zum Beitragen von Scans und die Widerrufsschlüssel deiner
+Beiträge (Abschnitt 6) gehören nicht dazu: Sie bleiben auf dem Handy, auf dem sie entstanden sind. Diese Sicherung ist ein Dienst von Google (oder des Herstellers deines
 Handys) unter deinem Konto und deren Bedingungen; wir haben keinen Zugriff darauf. Eigene Fotos und Kartenbilder sind
 nicht enthalten.</p>
 <p>Wenn du die App deinstallierst, wird all das vom Handy gelöscht, außer Exporten, die du außerhalb der App
@@ -81,7 +82,7 @@ entfernt den Teil des SDK, der diese Daten sendet: Das SDK löscht sie auf dem H
 sie.</p>
 
 <h2>6. Scans beitragen (freiwillig)</h2>
-<p>Du kannst beim Training der Kartenerkennung helfen, indem du <strong>Settings → Improve recognition → Contribute
+<p>Du kannst beim Training der Kartenerkennung helfen, indem du <strong>Settings → Privacy → Contribute
 my scans</strong> einschaltest. Das ist standardmäßig aus und beginnt erst, wenn du dem Einwilligungstext in der App
 zustimmst.</p>
 <h3>Was gesendet wird</h3>
@@ -90,6 +91,8 @@ zustimmst.</p>
 in der Prüfliste bestätigt hast), das zugeschnittene und entzerrte Bild der Karte als JPEG. Alle Metadaten (EXIF,
 Standort, Kameradaten) werden auf dem Handy und noch einmal auf dem Server entfernt;</li>
 <li>die ID der Karte und die Sprache der gedruckten Karte, so wie sie erkannt oder bestätigt wurden;</li>
+<li>wenn du eine andere Karte gewählt hast als den ersten Vorschlag des Scanners: ID und Sprache dieses Vorschlags,
+damit die Erkennung aus dem Fehler lernt;</li>
 <li>die Version des Einwilligungstextes, dem du zugestimmt hast;</li>
 <li>eine zufällige ID und ein zufälliger geheimer Schlüssel (Widerrufsschlüssel), die die App für jedes Bild erzeugt.
 Der Server speichert nur einen Hash des Schlüssels.</li>
@@ -104,35 +107,65 @@ Finger. Achte bitte darauf, dass nur die Karte zu sehen ist.</p>
 <p>Die Bilder dienen nur dazu, die Modelle der Kartenerkennung der App zu trainieren und zu testen. Sie werden nicht
 veröffentlicht: Die Kartenmotive darauf gehören The Pokémon Company. Als Open Source veröffentlicht wird, was die
 Modelle aus den Bildern lernen (die Modellgewichte und der Referenzindex), nicht die Bilder. Rechtsgrundlage ist deine
-Einwilligung, Art. 6 Abs. 1 lit. a DSGVO. Unter 16 braucht die Einwilligung deine Eltern oder Erziehungsberechtigten
-(Art. 8 DSGVO); die App lässt dich bestätigen, dass du mindestens 16 bist oder sie zugestimmt haben.</p>
+Einwilligung, Art. 6 Abs. 1 lit. a DSGVO. Beitragen können nur Personen ab 16 Jahren, weil die Einwilligung unter 16
+deine Eltern oder Erziehungsberechtigten bräuchte (Art. 8 DSGVO); die App lässt dich bestätigen, dass du mindestens
+16 bist.</p>
 <h3>Empfänger</h3>
-<p>Die Bilder werden nicht öffentlich bei unserem Hosting-Anbieter Cloudflare gespeichert (Abschnitt 7) und nur von
+<p>Die Bilder werden nicht öffentlich bei unserem Hosting-Anbieter Cloudflare gespeichert (Abschnitt 8) und nur von
 uns auf eigenen Rechnern zum Trainieren und Testen genutzt. Bevor ein Bild genutzt wird, sehen wir es uns an: Ein
 abgelehntes Bild (keine Karte, falsche Karte, mehr als die Karte zu sehen) löschen wir und behalten nur den Eintrag
 ohne Bild wie nach einem Widerruf.</p>
 <h3>Widerruf und Speicherdauer</h3>
 <ul>
-<li>Du kannst deine Einwilligung jederzeit widerrufen, für ein Bild oder für alle, unter <strong>Settings → My
-contributions</strong>. Ein widerrufenes Bild wird sofort von unserem Server gelöscht und nicht mehr zum Training
-genutzt. Der Widerruf berührt nicht die Rechtmäßigkeit der Verarbeitung bis dahin (Art. 7 Abs. 3
+<li>Du kannst deine Einwilligung jederzeit widerrufen, für ein Bild oder für alle, unter <strong>Settings → Privacy → My
+contributions</strong>. Die App sendet den Widerruf, wenn dein Handy online ist; unser Server löscht das Bild dann sofort, und es wird nicht mehr
+zum Training genutzt. Der Widerruf berührt nicht die Rechtmäßigkeit der Verarbeitung bis dahin (Art. 7 Abs. 3
 DSGVO).</li>
 <li><strong>Modelle, die vor dem Widerruf trainiert wurden, behalten, was sie aus dem Bild gelernt haben.</strong> Das
 Bild selbst lässt sich aus einem Modell nicht zurückgewinnen.</li>
 <li>Schaltest du die Funktion aus, werden die Bilder gelöscht, die noch auf das Senden warten. Bereits gesendete Bilder
 bleiben, bis du sie widerrufst.</li>
 <li>Ansonsten wird ein Bild gespeichert, solange wir die Erkennung damit trainieren und testen. Nach einem Widerruf behalten wir nur
-einen Eintrag ohne Bild (ID, Hash des Widerrufsschlüssels, Karten-ID, Sprache, Version der Einwilligung, Dateityp,
+einen Eintrag ohne Bild (ID, Hash des Widerrufsschlüssels, Karten-IDs und Sprachen, Version der Einwilligung, Dateityp,
 -größe und Bildmaße, Prüfsumme und Zeitpunkte),
 damit ein widerrufenes Bild nie wieder genutzt und ein noch laufendes Hochladen abgewiesen wird.</li>
-<li><strong>Wichtig:</strong> Nur die App auf deinem Handy weiß, welche Bilder von dir sind. Deinstallierst du die App
-(oder löschst ihre Daten), ohne sie aus einer Sicherung wiederherzustellen, können wir nicht mehr erkennen, welche
-Bilder du gesendet hast, weil wir kein Konto, keine IP-Adresse und keine Gerätedaten dazu speichern (Art. 11 DSGVO).
-Widerrufe die Bilder in der App, bevor du sie deinstallierst.</li>
+<li><strong>Wichtig:</strong> Nur die App auf deinem Handy weiß, welche Bilder von dir sind. Deinstallierst du die App,
+löschst ihre Daten oder wechselst du das Handy, können wir nicht mehr erkennen, welche Bilder du gesendet hast, weil
+wir kein Konto, keine IP-Adresse und keine Gerätedaten dazu speichern (Art. 11 DSGVO) und die Android-Sicherung die
+Widerrufsschlüssel nicht enthält. Widerrufe die Bilder in der App und warte, bis sie nicht mehr als „being withdrawn“ angezeigt werden (dafür muss das
+Handy online sein), bevor du sie deinstallierst oder das Handy wechselst.</li>
 </ul>
 
 
-<h2>7. Hosting: Cloudflare</h2>
+<h2>7. Nutzungsstatistiken (freiwillig)</h2>
+<p>Nutzungsstatistiken sind <strong>aus</strong>, bis du <strong>Settings → Privacy → Share usage statistics</strong>
+(Nutzungsstatistiken teilen) einschaltest und auf dem folgenden Bildschirm zustimmst. Vorher richtet die App die
+Statistik-Bibliothek nicht ein und speichert dafür nichts auf deinem Handy.</p>
+<h3>Was gesendet wird</h3>
+<p>Wenige Ereignisse: Die App wurde installiert, aktualisiert, geöffnet oder geschlossen; eine gescannte Karte wurde
+hinzugefügt oder kam in die Prüfung (Review); eine Sprache wurde hinzugefügt; eine Sammlung wurde angelegt. Jedes
+Ereignis enthält eine zufällige ID, die die App beim Einschalten erzeugt, die Uhrzeit, eine Sitzungs-ID, die
+App-Version, Hersteller und Modell des Handys, die Android-Version und die Sprache des Handys, bei Scans und Sprachen
+außerdem die Kartensprache (zum Beispiel „de“). <strong>Nicht gesendet:</strong> welche Karten du besitzt oder scannst,
+Preise, Namen von Sammlungen, Bilder, Standort, Kontakte, ein Konto, der Bildschirm oder was du eingibst.</p>
+<h3>Zweck und Rechtsgrundlage</h3>
+<p>Wir wollen sehen, welche Funktionen genutzt werden, wie oft ein Scan in die Prüfung muss und welche Sprachen wichtig
+sind, damit wir wissen, was wir verbessern sollen. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO,
+für das Speichern der ID auf deinem Handy § 25 Abs. 1 TDDDG). Nur Personen ab 16 Jahren können die
+Nutzungsstatistiken einschalten (Art. 8 DSGVO).</p>
+<h3>Empfänger</h3>
+<p>PostHog Inc., 2261 Market St. #4008, San Francisco, CA 94114, USA, verarbeitet die Ereignisse in unserem Auftrag auf
+Grundlage eines Auftragsverarbeitungsvertrags (Art. 28 DSGVO) und speichert sie in seiner EU-Cloud (Frankfurt,
+Deutschland). Wir haben PostHog so eingestellt, dass die IP-Adresse verworfen und kein Standort daraus abgeleitet wird.
+Es werden keine Personenprofile angelegt. PostHog ist ein US-Unternehmen und nach dem EU-US Data Privacy Framework
+zertifiziert (Art. 45 DSGVO); der Auftragsverarbeitungsvertrag enthält zusätzlich die EU-Standardvertragsklauseln
+(Art. 46 DSGVO).</p>
+<h3>Widerruf und Speicherdauer</h3>
+<p>Du kannst den Schalter jederzeit ausschalten. Die App sendet dann sofort nichts mehr und löscht die zufällige ID und
+noch nicht gesendete Ereignisse auf deinem Handy (Art. 7 Abs. 3 DSGVO). Ohne die ID können wir nicht mehr erkennen,
+welche Ereignisse von dir stammen. Ereignisse werden höchstens 12 Monate gespeichert und dann gelöscht.</p>
+
+<h2>8. Hosting: Cloudflare</h2>
 <p>Unser Server läuft auf Cloudflare Workers, die Daten liegen in Cloudflare R2 und D1. Anbieter ist Cloudflare, Inc.,
 101 Townsend St., San Francisco, CA 94107, USA. Cloudflare verarbeitet die in den Abschnitten 3 und 6 genannten Daten
 in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags (Art. 28 DSGVO). Cloudflare betreibt ein
@@ -140,7 +173,7 @@ weltweites Netz, daher können Daten auch außerhalb der EU verarbeitet werden, 
 EU-US Data Privacy Framework zertifiziert (Angemessenheitsbeschluss, Art. 45 DSGVO); der Auftragsverarbeitungsvertrag
 enthält zusätzlich die EU-Standardvertragsklauseln (Art. 46 DSGVO).</p>
 
-<h2>8. Google Play und Links</h2>
+<h2>9. Google Play und Links</h2>
 <ul>
 <li>Wenn du die App über Google Play installierst, verarbeitet Google Daten zum Download und, wenn du es erlaubst,
 Absturz- und Leistungsdaten (Android Vitals) in eigener Verantwortung. Wir sehen nur zusammengefasste Statistiken.</li>
@@ -148,11 +181,11 @@ Absturz- und Leistungsdaten (Android Vitals) in eigener Verantwortung. Wir sehen
 Seiten verantwortlich.</li>
 </ul>
 
-<h2>9. Was wir nicht tun</h2>
+<h2>10. Was wir nicht tun</h2>
 <p>Keine Werbung, kein Verkauf von Daten, kein Profiling, kein Tracking über Apps oder Websites hinweg, keine
 automatisierten Entscheidungen mit rechtlicher Wirkung (Art. 22 DSGVO). Alle Verbindungen der App nutzen HTTPS.</p>
 
-<h2>10. Deine Rechte</h2>
+<h2>11. Deine Rechte</h2>
 <p>Nach der DSGVO hast du das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung
 der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und darauf, eine Einwilligung jederzeit mit Wirkung für die
 Zukunft zu widerrufen (Art. 7 Abs. 3).</p>
@@ -163,7 +196,7 @@ Nur die App weiß, welche Bilder von dir sind (Abschnitt 6). Außerdem kannst du
 Datenschutz-Aufsichtsbehörde beschweren, insbesondere in dem EU-Land, in dem du wohnst oder arbeitest
 (Art. 77 DSGVO).</p>
 
-<h2>11. Änderungen</h2>
+<h2>12. Änderungen</h2>
 <p>Wir passen diese Erklärung an, wenn App oder Server anders mit Daten umgehen, zum Beispiel bevor Konten oder
 Synchronisierung eingeführt werden. Das Datum oben zeigt den aktuellen Stand. Braucht eine Änderung deine
 Einwilligung, fragt die App erneut danach.</p>

@@ -10,6 +10,8 @@ import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.fabianduerkop.cardindex.data.appContainer
+import de.fabianduerkop.cardindex.data.analytics.PROP_LANGUAGE
+import de.fabianduerkop.cardindex.data.analytics.UsageEvent
 import de.fabianduerkop.cardindex.data.collections.Milestone
 import de.fabianduerkop.cardindex.data.db.CardIndexDatabase
 import de.fabianduerkop.cardindex.data.db.CollectionEntity
@@ -132,6 +134,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     val tray: StateFlow<ScanTray> = _tray.asStateFlow()
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
+    /**
+     * Ids of the scans still waiting in Review (#275), so session rows can say which ones are resolved; null until
+     * the queue is read, when every queued row still counts as waiting.
+     */
+    val pendingReview: StateFlow<Set<Long>?> = reviewQueue.observeItems()
+        .map { items -> items.mapTo(HashSet()) { it.entity.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val reviewCount: StateFlow<Int> = reviewQueue.observeCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -158,6 +168,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val packs = application.appContainer.packs
     private val prices = application.appContainer.prices
+    private val usageStats = application.appContainer.usageStats
     private val settings = application.appContainer.settings
 
     /** Chosen languages still on their way while none is installed (first run), for the no-languages message. */
@@ -292,6 +303,18 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Main-thread writes, analyzer reads. Never combine frames from opposite sides of a modal.
+    @Volatile private var covered = false
+    @Volatile private var interruption = 0L
+    private var lastInterruption = 0L
+
+    /** Stop reading behind scanner sheets and other destinations without undoing a manual pause. */
+    fun setCovered(value: Boolean) {
+        if (value == covered) return
+        covered = value
+        if (value) interruption++
+    }
+
     fun setPaused(value: Boolean) {
         _paused.value = value
         // After a pause the card in view is a new situation; don't let an old track decide it.
@@ -302,9 +325,15 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     fun analyze(image: ImageProxy) {
         val e = engine
         val now = SystemClock.elapsedRealtime()
-        if (e == null || _paused.value || now - lastFrameAt < frameIntervalMs) {
+        if (e == null || covered || _paused.value || now - lastFrameAt < frameIntervalMs) {
             image.close()
             return
+        }
+        val generation = interruption
+        if (lastInterruption != generation) {
+            decider.interruptReading()
+            previousDetection = null
+            lastInterruption = generation
         }
         lastFrameAt = now
         val bitmap = image.use { upright(it.toBitmap(), it.imageInfo.rotationDegrees) }
@@ -342,6 +371,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+            // The panel may have opened while OCR was in progress.
+            if (covered || _paused.value || generation != interruption) return
             val event = decider.onFrame(now, signal)
             val key = (signal as? FrameSignal.Identified)?.key
             if (event != null && goesToReview(event)) queuedKeys += event.payload.best.card.key
@@ -388,6 +419,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 runCatching { scans.addHit(card, scanTarget.uuid, sessionId) }
                     .onSuccess { hit ->
                         val id = hit.copyId
+                        usageStats.capture(UsageEvent.CARD_ADDED, mapOf(PROP_LANGUAGE to card.lang))
                         // An auto-added card counts as confirmed (issue #14); Undo below withdraws it again.
                         val contribution = runCatching { contributions.contribute(card.cardId, card.lang, jpeg(result.crop)) }
                             .onFailure { Log.e(TAG, "queueing the contribution failed", it) }
@@ -430,6 +462,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                         reviewQueue.enqueue(jpeg(result.crop), result.reranked, result.reading, reason, checkVariant)
                     }
                         .onSuccess { itemId ->
+                            usageStats.capture(UsageEvent.SCAN_TO_REVIEW, mapOf(PROP_LANGUAGE to card.lang))
                             _tray.update { it.record(LastScan.Queued(card, reason, itemId)) }
                             markIntroSeen()
                         }

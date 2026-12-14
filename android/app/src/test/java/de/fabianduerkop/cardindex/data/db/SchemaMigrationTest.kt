@@ -378,6 +378,37 @@ class SchemaMigrationTest {
         }
     }
 
+    /** v11 → v12 (#270): cached prices stay and have no week series until their next refresh writes one. */
+    @Test
+    fun migration11To12_keepsCachedPrices_withoutAWeekSeries() {
+        val name = databasePath("migration-11-12.db")
+        helper.createDatabase(name, 11).apply {
+            execSQL(
+                "INSERT INTO cached_prices (cardId, source, variant, currency, trendMinor, lowMinor, avgMinor, priceDate, fetchedAt, productId, weekAgoMinor, weekAgoDate) " +
+                    "VALUES ('sv03.5-025', 'CARDMARKET', 'NORMAL', 'EUR', 120, NULL, NULL, NULL, 0, 712345, 100, '2026-12-07')",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(name, 12, true, CardIndexDatabase.MIGRATION_11_12).close()
+
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), CardIndexDatabase::class.java, name)
+            .addMigrations(*CardIndexDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                val row = db.catalogDao().prices("sv03.5-025").single()
+                assertEquals(Triple(120L, 100L, null), Triple(row.trend, row.weekAgoMinor, row.weekMinor))
+                assertEquals(null, row.weekStart)
+                val week = row.copy(weekStart = LocalDate.parse("2026-12-08"), weekMinor = "100,,110,,120,,130")
+                db.catalogDao().replacePrices(listOf(row.cardId), listOf(week))
+                assertEquals(week, db.catalogDao().prices("sv03.5-025").single())
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     /** Absolute: with a bare name, Room's driver check fails on Windows hosts (backslash paths). */
     private fun databasePath(name: String): String =
         ApplicationProvider.getApplicationContext<Context>().getDatabasePath(name).absolutePath

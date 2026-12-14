@@ -4,20 +4,30 @@ package de.fabianduerkop.cardindex.ui.collections
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.fabianduerkop.cardindex.data.settings.AppSettings
+import de.fabianduerkop.cardindex.data.settings.Appearance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Sets / Binders / Wishlist switch on the Collections home (#164) remembers the last view. */
+/** Stored view names stay compatible with the original manager (#164). */
 @RunWith(AndroidJUnit4::class)
 class CollectionsViewTest {
     @Test
-    fun switchOrderIsSetsBindersWishlist() {
-        assertEquals(
-            listOf(CollectionsView.SETS, CollectionsView.BINDERS, CollectionsView.WISHLIST),
-            CollectionsView.entries.toList(),
-        )
+    fun legacyViewNamesStillOpenTheCorrespondingLibraryPage() {
+        assertEquals(LibraryPage.COLLECTIONS, libraryPageFor(CollectionsView.fromStored("BINDERS")))
+        assertEquals(LibraryPage.SAVED, libraryPageFor(CollectionsView.fromStored("WISHLIST")))
+        assertEquals(LibraryPage.OWNED, libraryPageFor(CollectionsView.fromStored("OWNED")))
+    }
+
+    @Test
+    fun appearanceSurvivesRestart() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val settings = AppSettings(context)
+        assertEquals(Appearance.SYSTEM, settings.appearance)
+        settings.appearance = Appearance.DARK
+        assertEquals(Appearance.DARK, AppSettings(context).appearance)
+        settings.appearance = Appearance.SYSTEM
     }
 
     @Test

@@ -314,7 +314,7 @@ interface CollectionDao {
     suspend fun insert(collection: CollectionEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun addCopy(ref: CollectionCopyCrossRef)
+    suspend fun addCopy(ref: CollectionCopyCrossRef): Long
 
     @Update
     suspend fun update(collection: CollectionEntity)

@@ -23,6 +23,8 @@ class CardIndexApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         UiLocale.init(this)
+        // Opt-in usage statistics (#263): the SDK starts only if the user agreed; otherwise nothing is set up.
+        container.usageStats.startIfEnabled()
         // After a restore to a new phone, the collection comes from the backup snapshot (AndroidBackup), not the
         // database, which isn't backed up. Runs once per install.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

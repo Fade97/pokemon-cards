@@ -22,8 +22,7 @@ import androidx.compose.ui.unit.dp
 import de.fabianduerkop.cardindex.R
 
 /**
- * Pearl's choice chip (ADR 0014): selected is a sea-glass outline on the selection tint with sea-glass text, not
- * selected is a quiet outline. No check mark, so a row of chips keeps its width. Used for language filters and
+ * Sunprint choice chip: solid ink for the selection and a quiet outline for the rest. Used for language filters and
  * finish, edition and condition choices. Material keeps the touch target at 48 dp. A chip that opens a choice of its
  * own is a [MenuChip].
  */
@@ -38,7 +37,7 @@ fun ChoiceChip(
     contentDescription: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -49,10 +48,10 @@ fun ChoiceChip(
         enabled = enabled,
         shape = shape,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.background,
+            containerColor = colors.surfaceContainerLow,
             labelColor = colors.onSurface,
-            selectedContainerColor = colors.secondaryContainer,
-            selectedLabelColor = colors.primary,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
@@ -81,7 +80,7 @@ fun MenuChip(
     @DrawableRes trailingIcon: Int = R.drawable.ic_expand_more,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
     AssistChip(
         onClick = onClick,
         label = { Text(label) },

@@ -106,6 +106,77 @@ class PricesTest {
     }
 
     @Test
+    fun parse_readsTheWeekSeriesPerPrinting() {
+        // #270: the card's top-level `week`, seven integer-cent slots per market and printing.
+        val card = JSONObject(example).put(
+            "week",
+            JSONObject(
+                """{"start":"2026-12-08",
+                   "cardmarket":{"normal":[100,null,110,0,120,null,130],"holo":[200,201,202]},
+                   "tcgplayer":{"Normal":[null,null,null,null,null,null,null],"1st Edition Holofoil":[5000,5001,5002,5003,5004,5005,5006]}}""",
+            ),
+        )
+        val rows = PriceJson.parseCard("sv03.5-025", card, fetchedAt).associateBy { it.source to it.variant }
+
+        val cmNormal = rows.getValue(PriceSource.CARDMARKET to PriceVariant.NORMAL)
+        assertEquals(LocalDate.parse("2026-12-08"), cmNormal.weekStart)
+        assertEquals("100,,110,,120,,130", cmNormal.weekMinor) // a 0 is no price
+        // Not seven slots, or no price at all: no series.
+        assertNull(rows.getValue(PriceSource.CARDMARKET to PriceVariant.REVERSE_HOLO).weekMinor)
+        assertNull(rows.getValue(PriceSource.CARDMARKET to PriceVariant.REVERSE_HOLO).weekStart)
+        assertNull(rows.getValue(PriceSource.TCGPLAYER to PriceVariant.NORMAL).weekMinor)
+        assertEquals("5000,5001,5002,5003,5004,5005,5006", rows.getValue(PriceSource.TCGPLAYER to PriceVariant.FIRST_EDITION_HOLO).weekMinor)
+        // The current prices are unchanged.
+        assertEquals(rows().map { it.trend }, PriceJson.parseCard("sv03.5-025", card, fetchedAt).map { it.trend })
+    }
+
+    @Test
+    fun parse_ignoresAMalformedWeek() {
+        val old = rows()
+        assertTrue(old.all { it.weekStart == null && it.weekMinor == null })
+        for (week in listOf(
+            """{"start":"soon","cardmarket":{"normal":[1,2,3,4,5,6,7]}}""",
+            """{"cardmarket":{"normal":[1,2,3,4,5,6,7]}}""",
+            """{"start":"2026-12-08","cardmarket":{"normal":[1,2,"x",4,5,6,7]}}""",
+            """{"start":"2026-12-08","cardmarket":{"normal":[1,2,3.5,4,5,6,7]}}""",
+            """{"start":"2026-12-08","cardmarket":{"normal":{"0":1}}}""",
+        )) {
+            assertEquals(week, old, PriceJson.parseCard("sv03.5-025", JSONObject(example).put("week", JSONObject(week)), fetchedAt))
+        }
+        assertEquals(old, PriceJson.parseCard("sv03.5-025", JSONObject(example).put("week", "broken"), fetchedAt))
+    }
+
+    @Test
+    fun weekPoints_keepsTheLastSevenDaysWithAPrice() {
+        val row = rows().first().copy(weekStart = LocalDate.parse("2026-12-08"), weekMinor = "100,,110,,120,,130")
+        val today = LocalDate.parse("2026-12-14")
+
+        assertEquals(
+            listOf(PricePoint(LocalDate.parse("2026-12-08"), 100), PricePoint(LocalDate.parse("2026-12-10"), 110),
+                PricePoint(LocalDate.parse("2026-12-12"), 120), PricePoint(LocalDate.parse("2026-12-14"), 130)),
+            row.weekPoints(today),
+        )
+        // A day later the oldest slot falls out; nothing is carried over or interpolated.
+        assertEquals(listOf(110L, 120L, 130L), row.weekPoints(today.plusDays(1)).map { it.amountMinor })
+        // Slots after today (a clock behind the server) are left out.
+        assertEquals(listOf(100L, 110L), row.weekPoints(LocalDate.parse("2026-12-11")).map { it.amountMinor })
+        assertEquals(emptyList<PricePoint>(), row.weekPoints(today.plusDays(7)))
+    }
+
+    @Test
+    fun weekPoints_isEmptyWithoutAWellFormedSeries() {
+        val today = LocalDate.parse("2026-12-14")
+        val start = LocalDate.parse("2026-12-08")
+        val row = rows().first()
+        assertEquals(emptyList<PricePoint>(), row.weekPoints(today))
+        assertEquals(emptyList<PricePoint>(), row.copy(weekMinor = "1,2,3,4,5,6,7").weekPoints(today))
+        assertEquals(emptyList<PricePoint>(), row.copy(weekStart = start, weekMinor = "1,2,3").weekPoints(today))
+        assertEquals(emptyList<PricePoint>(), row.copy(weekStart = start, weekMinor = "1,2,3,4,5,6,7,8").weekPoints(today))
+        // A malformed slot is skipped like a day without a price.
+        assertEquals(listOf(1L, 7L), row.copy(weekStart = start, weekMinor = "1,x,,-4,0,,7").weekPoints(today).map { it.amountMinor })
+    }
+
+    @Test
     fun parse_keepsTheProductIdOfAMarketWithoutPrices() {
         val rows = PriceJson.parseCard(
             "x",
@@ -229,6 +300,19 @@ class PriceRepositoryTest {
     }
 
     private fun repo(api: PriceApi) = PriceRepository(db.catalogDao(), api, clock, Duration.ofHours(12)) { sleeps += it }
+
+    @Test
+    fun detailReplacesAFreshPreWeekQuoteOnlyOnce() = runTest {
+        val old = row("sv03.5-006", PriceVariant.NORMAL, 827).copy(weekAgoMinor = 810)
+        db.catalogDao().upsertPrices(listOf(old))
+        val current = old.copy(weekStart = LocalDate.of(2026, 12, 8), weekMinor = "807,812,812,796,827,827,827")
+        val api = FakeApi(mutableListOf({ PriceBatch(mapOf(old.cardId to listOf(current)), emptyList()) }))
+        val repository = repo(api)
+        assertEquals(RefreshResult.Updated(1), repository.refreshDetail(old.cardId))
+        assertEquals(RefreshResult.Updated(0), repository.refreshDetail(old.cardId))
+        assertEquals(current.weekMinor, repository.cached(old.cardId).single().weekMinor)
+        assertEquals(1, api.calls.size)
+    }
 
     @Test
     fun refresh_asksInBatchesOfAtMost100_andOnlyForStaleCards() = runTest {

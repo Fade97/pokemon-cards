@@ -7,6 +7,12 @@ import androidx.compose.runtime.Composable
 import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -33,7 +39,9 @@ fun FrameOverlay(
     guideColor: Color = LumifoilTheme.colors.camera.guide,
     halo: () -> Float = { 0f },
     haloColor: Color = LumifoilTheme.colors.camera.content,
+    scanner: Boolean = false,
 ) {
+    val camera = LumifoilTheme.colors.camera
     Canvas(modifier.fillMaxSize()) {
         val fw = frameWidth.toFloat()
         val fh = frameHeight.toFloat()
@@ -42,15 +50,29 @@ fun FrameOverlay(
         val oy = (size.height - fh * s) / 2
         fun map(q: Quad) = q.map { Offset(ox + it.x.toFloat() * s, oy + it.y.toFloat() * s) }
         guide?.let {
-            val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
-            drawQuad(map(it), guideColor, Stroke(width = 2.dp.toPx(), pathEffect = dash))
+            val points = map(it)
+            if (scanner) {
+                val window = Rect(points[0], points[2])
+                val radius = CornerRadius(minOf(14.dp.toPx(), window.width / 8))
+                val mask = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    addRect(Rect(Offset.Zero, size))
+                    addRoundRect(RoundRect(window, radius))
+                }
+                drawPath(mask, camera.background.copy(alpha = 0.56f))
+                drawRoundRect(camera.faint, window.topLeft, window.size, radius, style = Stroke(1.dp.toPx()))
+                drawScanCorners(window, if (outline != null && outlineColor != camera.faint) outlineColor else camera.content)
+            } else {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
+                drawQuad(points, guideColor, Stroke(width = 2.dp.toPx(), pathEffect = dash))
+            }
         }
         outline?.let {
             val pts = map(it)
             val h = halo().coerceIn(0f, 1f)
             if (h > 0f) drawQuad(pts, haloColor.copy(alpha = HALO_ALPHA * h), Stroke(width = 12.dp.toPx()))
             drawQuad(pts, outlineColor, Stroke(width = 3.dp.toPx()))
-            drawCircle(outlineColor, radius = 5.dp.toPx(), center = pts[0])
+            if (!scanner) drawCircle(outlineColor, radius = 5.dp.toPx(), center = pts[0])
         }
     }
 }
@@ -67,3 +89,21 @@ private fun DrawScope.drawQuad(pts: List<Offset>, color: Color, stroke: Stroke) 
     drawPath(path, color, style = stroke)
 }
 
+
+/** Inset brackets share the detector's exact boundary. Only the lab marks individual corner points. */
+internal fun DrawScope.drawScanCorners(window: Rect, color: Color) {
+    val r = minOf(14.dp.toPx(), window.width / 8)
+    val arm = minOf(33.dp.toPx(), window.width / 4)
+    val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+    listOf(window.topLeft, window.topRight, window.bottomRight, window.bottomLeft).forEachIndexed { index, corner ->
+        rotate(index * 90f, pivot = corner) {
+            val bracket = Path().apply {
+                moveTo(corner.x, corner.y + arm)
+                lineTo(corner.x, corner.y + r)
+                arcTo(Rect(corner.x, corner.y, corner.x + 2 * r, corner.y + 2 * r), 180f, 90f, false)
+                lineTo(corner.x + arm, corner.y)
+            }
+            drawPath(bracket, color, style = stroke)
+        }
+    }
+}

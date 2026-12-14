@@ -78,6 +78,7 @@ object PriceJson {
      * row without amounts, so the card keeps its product id for the deep link.
      */
     fun parseCard(id: String, card: JSONObject, fetchedAt: Instant): List<CachedPriceEntity> = buildList {
+        val weekSeries = Week.of(card)
         card.optJSONObject("cardmarket")?.let { market ->
             val productId = market.optLongOrNull("productId")
             val date = market.optInstant("priceDate")
@@ -86,12 +87,14 @@ object PriceJson {
             val week = WeekAgo.of(market)
             add(
                 row(id, PriceSource.CARDMARKET, PriceVariant.NORMAL, "EUR", productId, normal, "trend", "low", "avg", date, fetchedAt)
-                    .withWeekAgo(week, "normal"),
+                    .withWeekAgo(week, "normal")
+                    .withWeek(weekSeries, "cardmarket", "normal"),
             )
             if (holo != null) {
                 add(
                     row(id, PriceSource.CARDMARKET, PriceVariant.REVERSE_HOLO, "EUR", productId, holo, "trend", "low", "avg", date, fetchedAt)
-                        .withWeekAgo(week, "holo"),
+                        .withWeekAgo(week, "holo")
+                        .withWeek(weekSeries, "cardmarket", "holo"),
                 )
             }
         }
@@ -104,6 +107,7 @@ object PriceJson {
                 val variant = PriceVariant.fromTcgplayerSubType(subType) ?: return@mapNotNull null
                 row(id, PriceSource.TCGPLAYER, variant, "USD", productId, variants.getJSONObject(subType), "market", "low", "mid", date, fetchedAt)
                     .withWeekAgo(week, subType)
+                    .withWeek(weekSeries, "tcgplayer", subType)
             }.distinctBy { it.variant }.toList()
             if (rows.isEmpty()) {
                 add(row(id, PriceSource.TCGPLAYER, PriceVariant.NORMAL, "USD", productId, null, "market", "low", "mid", date, fetchedAt))
@@ -151,6 +155,42 @@ object PriceJson {
                 return WeekAgo(date, week.optJSONObject("prices") ?: return null)
             }
         }
+    }
+
+    /**
+     * The card's `week` (#270): per market and printing seven daily prices in integer cents, oldest first, from [start]
+     * (UTC today minus 6 when written) through that day. Keyed like `weekAgo`. A malformed `week` or series is ignored.
+     */
+    private class Week(val start: LocalDate, val week: JSONObject) {
+        fun series(market: String, key: String): String? {
+            val array = week.optJSONObject(market)?.optJSONArray(key) ?: return null
+            if (array.length() != WEEK_DAYS) return null
+            val slots = List(WEEK_DAYS) { i -> cents(array.opt(i)) ?: return null }
+            if (slots.none { it.isNotEmpty() }) return null
+            return slots.joinToString(",")
+        }
+
+        /** "" for no price (null or not above 0), the amount as text, or null when the slot is malformed. */
+        private fun cents(value: Any?): String? = when {
+            value == null || value == JSONObject.NULL -> ""
+            value is Int || value is Long -> (value as Number).toLong().let { if (it > 0) it.toString() else "" }
+            value is Number -> value.toDouble().takeIf { it.isFinite() && it == Math.floor(it) && Math.abs(it) < 1e15 }
+                ?.toLong()?.let { if (it > 0) it.toString() else "" }
+            else -> null
+        }
+
+        companion object {
+            fun of(card: JSONObject): Week? {
+                val week = card.optJSONObject("week") ?: return null
+                val start = runCatching { LocalDate.parse(week.getString("start")) }.getOrNull() ?: return null
+                return Week(start, week)
+            }
+        }
+    }
+
+    private fun CachedPriceEntity.withWeek(week: Week?, market: String, key: String): CachedPriceEntity {
+        val series = week?.series(market, key) ?: return this
+        return copy(weekStart = week.start, weekMinor = series)
     }
 
     private fun CachedPriceEntity.withWeekAgo(week: WeekAgo?, key: String): CachedPriceEntity {

@@ -68,6 +68,8 @@ class PackManager(
     private val importer: PackCatalogImporter,
     /** Schedules [sync] in the background (WorkManager in the app, nothing in tests). */
     private val requestSync: () -> Unit = {},
+    /** Languages the user just added, for the opt-in usage statistics (#263). */
+    private val onLanguagesAdded: (Collection<String>) -> Unit = {},
     private val clock: () -> Instant = Instant::now,
 ) {
     private val mutex = Mutex()
@@ -110,11 +112,13 @@ class PackManager(
 
     /** Adds languages to the wanted set and schedules their download. */
     fun addLanguages(languages: Collection<String>) {
+        val added = languages - prefs.wanted
         prefs.wanted = prefs.wanted + languages
         _wanted.value = prefs.wanted
         // A new request: an earlier sync's failure must not hide that this one is waiting for a network.
         _state.update { it.copy(failed = false) }
         requestSync()
+        if (added.isNotEmpty()) onLanguagesAdded(added)
     }
 
     /** Removes a language and its pack right away. Its cards stay in the catalog: owned copies point to them. */

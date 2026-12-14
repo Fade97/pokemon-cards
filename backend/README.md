@@ -35,7 +35,7 @@ skipped, so one broken set or group never costs the whole night.
 | 2 | `tcgdex-set` → `tcgdex-cards` | Splits a set into chunks of 25 cards; each chunk fetches the full card records and stores the card and its Cardmarket/TCGplayer IDs from `variants_detailed[].thirdParty` (the plain standard print, not stamped or special-foil ones). |
 | 3 | `cardmarket` | Streams the ~16 MB `price_guide_6.json` item by item and upserts the rows of mapped products. A `0` in the guide counts as no price. |
 | 3 | `tcgcsv-groups` → `tcgcsv-group` | One job per TCGplayer group (EN Pokémon, category 3): fills missing TCGplayer IDs by set code + collector number (the name decides ties), then upserts the prices of mapped products. |
-| 4 | publish | Reads the week-ago prices from the local snapshots of 7–10 days back (skipped with a log line when there are none or they fail), then writes `current/<set>.json` per set, the daily snapshot and `current/meta.json` (last) to every sink: the local `files/` directory always, R2 when credentials are set. |
+| 4 | publish | Builds the free seven-day series from the past six snapshots and current prices. Reads the week-ago comparison from snapshots 7–10 days back (skipped with a log line when there are none or they fail), then writes `current/<set>.json` per set, the daily snapshot and `current/meta.json` (last) to every sink: the local `files/` directory always, R2 when credentials are set. |
 | 5 | history | Rebuilds `history/<set>/YYYY-MM.json` for the current month (and the previous one on the 1st–3rd) from the snapshots in `files/snapshots/`, to the same sinks. See [Price history](#price-history-pro). |
 
 Mapping priority per market: a row in `mapping_overrides`, then TCGdex's own ID, then a set + number match. A match
@@ -95,6 +95,11 @@ cards only), and `holo` is `null` when the guide has no foil price.
     "productId": 501234, "currency": "USD", "priceDate": "2026-11-15T20:00:00Z",
     "variants": { "Normal": { "low": 0.4, "mid": 0.9, "high": 5.0, "market": 0.8, "directLow": null } },
     "weekAgo": { "date": "2026-11-09", "prices": { "Normal": 0.75 } }
+  },
+  "week": {
+    "start": "2026-11-10",
+    "cardmarket": { "normal": [118, 119, null, 123, 123, 120, 120], "holo": [239, 234, 237, 247, 241, 238, 240] },
+    "tcgplayer": { "Normal": [75, 79, 82, 81, null, 79, 80] }
   }
 }
 ```
@@ -103,15 +108,19 @@ cards only), and `holo` is `null` when the guide has no foil price.
 TCGplayer `market` per sub type) a week before the file was written, read from the daily snapshots of 7 to 10 days
 back (`importer/week-ago.ts`): a printing without a price on `date` takes the last one at most 3 days earlier. It is
 missing when no such snapshot prices the market, and older apps ignore it. The app compares it with today's price and
-shows only the direction to free users; amounts over time stay Pro (history files below, ADR 0010 and 0012).
+shows the direction in lists.
+
+`week` (#270) is optional. Its seven slots per market and printing hold integer cents in chronological
+order from `start` through the UTC publication day inclusive. A missing observation is `null`.
+The importer reads the previous six snapshots locally and appends the current headline price. There is
+no date parameter on either current-price route. Longer series require the Pro endpoint below.
 
 ### Limits
 
 - Every route is rate-limited to 120 requests per minute per client IP (Workers Rate Limiting binding).
 - `GET /v1/prices/:id` answers are kept in Cloudflare's edge cache for an hour (Cache API).
-- A request reads one R2 file per set it touches; a set file is up to ~120 KB (plus ~50–80 bytes per card for
-  `weekAgo`). That keeps a 100-card batch well
-  inside the free plan's CPU budget when the cards come from a few sets.
+- A request reads one R2 file per set it touches. With `week` the largest file on 2026-12-14 measured
+  311 KB uncompressed. Keep mobile batches grouped by set to limit Worker CPU time.
 
 ## Price history (Pro)
 
@@ -156,7 +165,7 @@ no history for those months until its app data is cleared.
 
 Issue #14, ADR 0016. Opt-in uploads of the rectified card crop to train and test the recognition; they are never
 published. The app shows the consent text, the backend only accepts versions it knows (`CONSENT_VERSIONS` in
-[`src/contributions.ts`](src/contributions.ts): `train-1`, and `cc0-1` from older debug builds).
+[`src/contributions.ts`](src/contributions.ts): `train-2`, plus `train-1` and `cc0-1` from older builds).
 
 | Request | Answer |
 |---|---|

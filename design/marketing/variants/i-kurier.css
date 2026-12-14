@@ -1,0 +1,90 @@
+/* Variant I "Kurier": newsprint white, a Fraktur masthead between hairlines, Anton for the shouting headline,
+   PT Serif for the article, tabloid red for the flag and the ticker. */
+@font-face { font-family: "UnifrakturMaguntia"; src: url("../assets/fonts/UnifrakturMaguntia-Book.ttf"); }
+@font-face { font-family: "Anton"; src: url("../assets/fonts/Anton-Regular.ttf"); }
+@font-face { font-family: "PT Serif"; src: url("../assets/fonts/PTSerif-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "PT Serif"; src: url("../assets/fonts/PTSerif-Bold.ttf"); font-weight: 700; }
+
+.v-kurier {
+  --paper: #f6f4ee;
+  --news: #141414;
+  --red: #d4001a;
+  --yellow: #ffe500;
+  position: relative;
+  width: 100cqw;
+  height: 100cqh;
+  padding: 4.6cqw 5cqw 3.4cqw;
+  background: var(--paper);
+  color: var(--news);
+  font-family: "PT Serif", Georgia, serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.v-kurier > * { flex-shrink: 0; }
+.mast { border-bottom: 0.7cqw double var(--news); padding-bottom: 0.6cqw; }
+.dateline { display: flex; justify-content: space-between; font-size: 2.2cqw; padding: 0.6cqw 0; border-top: 0.25cqw solid var(--news);
+  border-bottom: 0.25cqw solid var(--news); text-transform: uppercase; letter-spacing: 0.08em; }
+h1 { font-family: "UnifrakturMaguntia", serif; font-weight: 400; font-size: 11.2cqw; line-height: 1.05; text-align: center;
+  margin-top: 0.6cqw; letter-spacing: 0.01em; }
+
+.flag {
+  align-self: flex-start;
+  margin-top: 2cqw;
+  padding: 0.6cqw 2.4cqw;
+  background: var(--red);
+  color: #fff;
+  font-family: "Anton", sans-serif;
+  font-size: 4.2cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: skewX(-10deg);
+}
+h2 {
+  margin-top: 1.2cqw;
+  font-family: "Anton", sans-serif;
+  font-weight: 400;
+  font-size: 11.6cqw;
+  line-height: 0.98;
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+}
+.deck { margin-top: 1.4cqw; font-size: 3.3cqw; font-weight: 700; line-height: 1.2; }
+
+.story-row { display: grid; grid-template-columns: 52cqw 1fr; gap: 3cqw; margin-top: 2cqw; }
+.photo { position: relative; }
+.photo img { display: block; width: 100%; height: 31cqw; object-fit: cover; object-position: 50% 22%; filter: contrast(1.12); }
+.photo figcaption { margin-top: 0.6cqw; font-size: 1.9cqw; font-style: italic; color: #555; }
+.article { font-size: 2.5cqw; line-height: 1.3; hyphens: auto; text-align: justify; }
+.article p + p { margin-top: 1cqw; }
+.drop { float: left; font-family: "Anton", sans-serif; font-size: 8.8cqw; line-height: 0.82; margin: 0.4cqw 1cqw 0 0; color: var(--red); }
+.article b { font-weight: 700; }
+
+.join {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  padding: 1.8cqw;
+  background: var(--yellow);
+  border: 0.5cqw solid var(--news);
+}
+.join .qr { width: 19cqw; height: 19cqw; flex: none; padding: 1cqw; background: #fff; }
+.kicker { font-family: "Anton", sans-serif; font-size: 5.2cqw; line-height: 1; text-transform: uppercase; }
+.join ol { margin: 0.8cqw 0 0 3.6cqw; font-size: 2.8cqw; font-weight: 700; line-height: 1.22; }
+.url { margin-top: 0.6cqw; font-family: "Anton", sans-serif; font-size: 4cqw; letter-spacing: 0.02em; color: var(--red); }
+
+.ticker { margin-top: 1.2cqw; padding: 0.5cqw 1.2cqw; background: var(--red); color: #fff; font-family: "Anton", sans-serif;
+  font-size: 2.6cqw; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+footer { margin-top: 1.2cqw; font-size: 2cqw; line-height: 1.3; color: #555; }
+
+.bleed .page { background: #f6f4ee; }
+
+/* Join card: a full-width photo and a bigger box. */
+.story .v-kurier { padding-top: 7cqw; }
+.story h2 { font-size: 12.4cqw; }
+.story .story-row { grid-template-columns: 1fr; }
+.story .photo img { height: 39cqw; object-position: 50% 26%; }
+.story .article { columns: 2; column-gap: 3.4cqw; font-size: 2.7cqw; }
+.story .join .qr { width: 25cqw; height: 25cqw; }
+.story .kicker { font-size: 6cqw; }

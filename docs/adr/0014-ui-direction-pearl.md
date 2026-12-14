@@ -81,3 +81,39 @@ is left out.
   daylight use.
 - **Archive**: warm paper and serif headings. Most tactile, but serif type limits small labels.
 - **Keep Index**: the blue palette no longer fits the Lumifoil name and its foil idea.
+
+## Amendment — Sunprint for Android (2026-12-14, #264)
+
+Fabian selected [Sunprint](../../design/mockups/sunprint/index.html) after comparing three studies. The key
+task is to check the exact print and its value. This amendment supersedes the visual rules above where they
+differ. The study's holdings, prices, scans and Pro data are illustrative only.
+
+- Paper `#FFFCF8` and ink `#281E29` by day, plum `#241E28` and light ink `#FFF5EE` at night. Use coral for
+  the in-app mark and tab underline, deeper contrast for small text and progress. Keep Schibsted Grotesk,
+  48 dp touch targets, system font scaling, the separate focus ring and solid/hollow checklist slots.
+- Collection opens first. Keep the total and fan of owned cards above a Collections tab. Lead with the
+  user’s binders, including empty ones, followed by owned sets with the featured set first. Each row opens
+  the corresponding detail. Align binder values with set values and show price coverage for partial totals.
+  The plus button creates a binder.
+- Owned and Saved keep individual prints one tap away, sortable by value, name, number and newest.
+  The total counts each copy in the preferred currency, regardless of how many binders include it.
+- The binder button and the total open Sets and binders, including the existing collection manager,
+  wishlist and recaps. The bottom bar holds Collection, Scan and Search. Appearance and Settings are in
+  the Collection and Search headers. The search results use the same print rows as the collection.
+- Scan opens full screen for continuous batches (#271). Keep the 63:88 guide clear of text and
+  controls. The target binder sits above the camera, with status and Pause below it. A paper
+  panel keeps the session count, value, global Review queue and latest decision in reach.
+  In landscape the panel moves beside the camera. Tap the count for the session breakdown,
+  recent decisions and receipt. Keep the collector number alongside the name in the result.
+- Open a card from either list to browse its prints in the displayed order. Swiping replaces the current
+  detail so Back returns to the list. A confirmed scan can also open a card and return to Scan. The
+  detail backdrop reuses the decoded image on Android 12 and later. Earlier versions and missing images
+  use a tinted surface. Keep the viewer, own photos, wishlist eligibility and copy workflow.
+- Put the card name and number on the rounded sheet above the market quote. Market selection stays
+  local to the card. The source sheet and expandable details preserve price dates, printing, condition
+  caveats, mixed-language labels and offer links. Keep Add and the alert bell within reach at the bottom.
+- Free accounts get a seven-day interactive chart on each card and weekly percentage changes on lists.
+  With Pro, include a selector for 7, 30, 90, 180 or 365 days. The chart follows
+  the displayed market and printing.
+  The bell opens alert management for Pro and explains availability otherwise. The app ships without
+  the study's sample cards or prices.

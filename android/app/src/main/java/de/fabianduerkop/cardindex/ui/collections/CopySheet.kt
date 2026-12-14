@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.selection.toggleable
@@ -72,8 +73,10 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * The copy sheet from the mockup ("Edit copy"): it edits a copy or, for a new [copy] (id 0), adds one. Turning on
- * Graded swaps the condition for grader and grade. [prints] are the languages the card can be switched to.
+ * The copy sheet from the mockup ("Edit copy"): it edits a copy or, for a new [copy] (id 0), adds one. Quantity,
+ * binder, language, finish and condition come first; edition, grading, purchase details and [extraContent] sit behind
+ * More options (screen audit). Turning on Graded swaps the condition for grader and grade. [prints] are the languages
+ * the card can be switched to. Deleting asks first.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,6 +96,12 @@ internal fun CopySheet(
     val initialPrice = remember(copy.uuid) { copy.purchasePriceCents?.let { Money.formatPlain(it) }.orEmpty() }
     var priceText by rememberSaveable(copy.uuid) { mutableStateOf(initialPrice) }
     var pickingDate by remember { mutableStateOf(false) }
+    var moreOpen by rememberSaveable(copy.uuid) {
+        mutableStateOf(
+            copy.edition != Edition.UNLIMITED || copy.grader != null || copy.purchasePriceCents != null || copy.purchaseDate != null,
+        )
+    }
+    var confirmingDelete by rememberSaveable(copy.uuid) { mutableStateOf(false) }
     val graded = draft.grader != null
     val priceValid = priceText.isBlank() || Money.parseMinor(priceText) != null
     // An edit of a saved copy says so above the buttons, so leaving with Cancel or Back is a clear choice.
@@ -131,6 +140,30 @@ internal fun CopySheet(
                     )
                 }
 
+                if (collections.isNotEmpty()) {
+                    FieldLabel(stringResource(R.string.copy_collections))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        ChoiceChip(
+                            selected = chosenCollections.isEmpty(),
+                            onClick = { chosenCollections = emptySet() },
+                            label = stringResource(R.string.collections_only_all_cards),
+                        )
+                        collections.forEach { collection ->
+                            ChoiceChip(
+                                selected = collection.id in chosenCollections,
+                                onClick = {
+                                    chosenCollections = if (collection.id in chosenCollections) {
+                                        chosenCollections - collection.id
+                                    } else {
+                                        chosenCollections + collection.id
+                                    }
+                                },
+                                label = collection.name,
+                            )
+                        }
+                    }
+                }
+
                 if (prints.size > 1) {
                     FieldLabel(stringResource(R.string.copy_language))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -157,69 +190,7 @@ internal fun CopySheet(
                         )
                     }
                 }
-                FieldLabel(stringResource(R.string.copy_edition))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Edition.entries.forEach { edition ->
-                        ChoiceChip(
-                            selected = draft.edition == edition,
-                            onClick = { draft = draft.copy(edition = edition) },
-                            label = stringResource(edition.label()),
-                        )
-                    }
-                }
-
-                // The whole row toggles, so TalkBack reads "Graded" with the switch's state as one control (#131).
-                val gradedShape = MaterialTheme.shapes.medium
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = Spacing.sm)
-                        .focusRing(gradedShape)
-                        .toggleable(
-                            value = graded,
-                            role = Role.Switch,
-                            onValueChange = { on ->
-                                draft = if (on) {
-                                    draft.copy(grader = Grader.PSA, condition = null)
-                                } else {
-                                    draft.copy(grader = null, grade = null, condition = Condition.NEAR_MINT)
-                                }
-                            },
-                        )
-                        .heightIn(min = Spacing.touchTarget),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = Spacing.md)) {
-                        FieldLabel(stringResource(R.string.copy_graded))
-                        Text(
-                            stringResource(R.string.copy_graded_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = graded, onCheckedChange = null)
-                }
-                if (graded) {
-                    FieldLabel(stringResource(R.string.copy_grader))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Grader.entries.forEach { grader ->
-                            ChoiceChip(
-                                selected = draft.grader == grader,
-                                onClick = { draft = draft.copy(grader = grader) },
-                                label = grader.displayName(),
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = draft.grade.orEmpty(),
-                        onValueChange = { draft = draft.copy(grade = it.take(8)) },
-                        label = { Text(stringResource(R.string.copy_grade)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.width(140.dp),
-                    )
-                } else {
+                if (!graded) {
                     FieldLabel(stringResource(R.string.copy_condition))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Condition.entries.forEach { condition ->
@@ -230,59 +201,142 @@ internal fun CopySheet(
                             )
                         }
                     }
+                } else {
+                    // A graded copy names its grade here; changing it is under More options.
+                    FieldLabel(stringResource(R.string.copy_graded))
+                    Text(
+                        listOfNotNull(draft.grader?.displayName(), draft.grade?.takeIf { it.isNotBlank() }).joinToString(" "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
+                // Exceptional editions, grading, purchase details and photos wait behind one disclosure; it opens by
+                // itself when the copy already has any of them, or while one blocks saving (screen audit).
+                val showMore = moreOpen || (graded && draft.grade.isNullOrBlank()) || !priceValid
                 Row(
-                    Modifier.fillMaxWidth().padding(top = Spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.sm)
+                        .focusRing(MaterialTheme.shapes.medium)
+                        .toggleable(value = showMore, role = Role.Button, onValueChange = { moreOpen = it })
+                        .heightIn(min = Spacing.touchTarget),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = priceText,
-                        onValueChange = { priceText = it.take(12) },
-                        label = { Text(stringResource(R.string.copy_purchase_price)) },
-                        suffix = { Text(draft.purchaseCurrency ?: Money.localCurrency()) },
-                        isError = !priceValid,
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                    )
-                    SecondaryButton(
-                        draft.purchaseDate?.let(::formatDate) ?: stringResource(R.string.copy_bought_on),
-                        onClick = { pickingDate = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                if (collections.isNotEmpty()) {
-                    FieldLabel(stringResource(R.string.copy_collections))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        ChoiceChip(
-                            selected = chosenCollections.isEmpty(),
-                            onClick = { chosenCollections = emptySet() },
-                            label = stringResource(R.string.collections_only_all_cards),
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(if (showMore) R.string.copy_fewer_options else R.string.copy_more_options),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
                         )
-                        collections.forEach { collection ->
-                            ChoiceChip(
-                                selected = collection.id in chosenCollections,
-                                onClick = {
-                                    chosenCollections = if (collection.id in chosenCollections) {
-                                        chosenCollections - collection.id
-                                    } else {
-                                        chosenCollections + collection.id
-                                    }
-                                },
-                                label = collection.name,
+                        if (!showMore) {
+                            Text(
+                                stringResource(R.string.copy_more_options_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                    Icon(
+                        painterResource(R.drawable.ic_chevron_right),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp).rotate(if (showMore) 90f else 0f),
+                    )
+                }
+                if (showMore) {
+                    FieldLabel(stringResource(R.string.copy_edition))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Edition.entries.forEach { edition ->
+                            ChoiceChip(
+                                selected = draft.edition == edition,
+                                onClick = { draft = draft.copy(edition = edition) },
+                                label = stringResource(edition.label()),
+                            )
+                        }
+                    }
+
+                    // The whole row toggles, so TalkBack reads "Graded" with the switch's state as one control (#131).
+                    val gradedShape = MaterialTheme.shapes.medium
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = Spacing.sm)
+                            .focusRing(gradedShape)
+                            .toggleable(
+                                value = graded,
+                                role = Role.Switch,
+                                onValueChange = { on ->
+                                    draft = if (on) {
+                                        draft.copy(grader = Grader.PSA, condition = null)
+                                    } else {
+                                        draft.copy(grader = null, grade = null, condition = Condition.NEAR_MINT)
+                                    }
+                                },
+                            )
+                            .heightIn(min = Spacing.touchTarget),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = Spacing.md)) {
+                            FieldLabel(stringResource(R.string.copy_graded))
+                            Text(
+                                stringResource(R.string.copy_graded_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = graded, onCheckedChange = null)
+                    }
+                    if (graded) {
+                        FieldLabel(stringResource(R.string.copy_grader))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Grader.entries.forEach { grader ->
+                                ChoiceChip(
+                                    selected = draft.grader == grader,
+                                    onClick = { draft = draft.copy(grader = grader) },
+                                    label = grader.displayName(),
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = draft.grade.orEmpty(),
+                            onValueChange = { draft = draft.copy(grade = it.take(8)) },
+                            label = { Text(stringResource(R.string.copy_grade)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.width(140.dp),
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = Spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = priceText,
+                            onValueChange = { priceText = it.take(12) },
+                            label = { Text(stringResource(R.string.copy_purchase_price)) },
+                            suffix = { Text(draft.purchaseCurrency ?: Money.localCurrency()) },
+                            isError = !priceValid,
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                        SecondaryButton(
+                            draft.purchaseDate?.let(::formatDate) ?: stringResource(R.string.copy_bought_on),
+                            onClick = { pickingDate = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    extraContent(draft)
                 }
 
-                extraContent(draft)
-
                 if (onDelete != null) {
-                    TextAction(stringResource(R.string.copy_delete), onClick = onDelete, destructive = true)
+                    // Asks first: a deleted copy, its binders and scan can't be brought back.
+                    TextAction(stringResource(R.string.copy_delete), onClick = { confirmingDelete = true }, destructive = true)
                 }
             }
             HorizontalDivider(Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.outlineVariant)
@@ -317,6 +371,19 @@ internal fun CopySheet(
                 )
             }
         }
+    }
+
+    if (confirmingDelete && onDelete != null) {
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.copy_delete_confirm_title),
+            text = stringResource(R.string.copy_delete_confirm_text),
+            confirm = stringResource(R.string.delete_confirm),
+            onConfirm = {
+                confirmingDelete = false
+                onDelete()
+            },
+            onDismiss = { confirmingDelete = false },
+        )
     }
 
     if (pickingDate) {

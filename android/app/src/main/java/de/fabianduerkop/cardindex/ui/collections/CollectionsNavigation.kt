@@ -29,7 +29,6 @@ object CollectionsRoutes {
     const val SET = "collections/set/{$ARG_SET_ID}?$ARG_LANGUAGES={$ARG_LANGUAGES}"
     const val CARD = "collections/card/{$ARG_CARD_ID}/{$ARG_LANGUAGE}"
     const val COLLECTION = "collections/collection/{$ARG_COLLECTION_ID}"
-    const val WISHLIST = "collections/wishlist"
 
     fun set(setId: String, languages: Collection<String> = emptyList()): String {
         val base = "collections/set/${Uri.encode(setId)}"
@@ -40,27 +39,31 @@ object CollectionsRoutes {
 }
 
 /**
- * [onOpenScan] is the header shortcut on the Collections home (ADR 0014): it switches to the Scan tab; empty
- * collections use it too (#174). [onOpenSearch] switches to Search, from an empty wishlist.
+ * One Collection home (screen audit, 14 December 2026) replaces the Sets and binders manager and the standalone
+ * wishlist. [onOpenScan] switches to the Scan tab (empty collections, empty binders, #174). [onOpenSearch] switches to
+ * Search, for Find a card. [onReview] opens Review from the home's "N scans to check", shown only while scans wait.
  */
-fun NavGraphBuilder.collectionsGraph(navController: NavController, onOpenScan: () -> Unit, onOpenSearch: () -> Unit) {
+fun NavGraphBuilder.collectionsGraph(
+    navController: NavController,
+    onOpenScan: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onReview: () -> Unit = {},
+    onLanguages: () -> Unit,
+) {
     navigation(startDestination = CollectionsRoutes.HOME, route = TopLevelDestination.COLLECTIONS.route) {
         composable(CollectionsRoutes.HOME) {
-            CollectionsScreen(
-                onOpenSet = { id, languages -> navController.navigate(CollectionsRoutes.set(id, languages)) },
-                onOpenCollection = { navController.navigate(CollectionsRoutes.collection(it)) },
-                onOpenScan = onOpenScan,
-                onOpenWishlist = { navController.navigate(CollectionsRoutes.WISHLIST) },
-                onOpenCard = { id, language -> navController.navigate(CollectionsRoutes.card(id, language)) },
-                onOpenSearch = onOpenSearch,
-            )
-        }
-        composable(CollectionsRoutes.WISHLIST) {
-            WishlistScreen(
-                onBack = { navController.popBackStack() },
-                onOpenCard = { id, language -> navController.navigate(CollectionsRoutes.card(id, language)) },
-                onOpenSearch = onOpenSearch,
-            )
+            BrowseSource {
+                LibraryScreen(
+                    // The set opens in the languages chosen on the home, so its count and value match the row (#218).
+                    onOpenSet = { id, languages -> navController.navigate(CollectionsRoutes.set(id, languages)) },
+                    onOpenCollection = { navController.navigate(CollectionsRoutes.collection(it)) },
+                    onSearch = onOpenSearch,
+                    onScan = onOpenScan,
+                    onReview = onReview,
+                    onLanguages = onLanguages,
+                    onOpenCard = { id, language -> navController.navigate(CollectionsRoutes.card(id, language)) },
+                )
+            }
         }
         composable(
             CollectionsRoutes.SET,
@@ -81,8 +84,8 @@ fun NavGraphBuilder.collectionsGraph(navController: NavController, onOpenScan: (
         composable(
             CollectionsRoutes.CARD,
             deepLinks = listOf(navDeepLink { uriPattern = PriceAlertNotifications.CARD_URI_PATTERN }),
-        ) {
-            CardDetailScreen(onBack = { navController.popBackStack() })
+        ) { entry ->
+            BrowseDetail(navController, entry, CollectionsRoutes::card)
         }
         composable(CollectionsRoutes.COLLECTION) {
             CollectionDetailScreen(
