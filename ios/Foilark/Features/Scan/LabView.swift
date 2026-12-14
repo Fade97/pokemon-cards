@@ -24,6 +24,7 @@ struct LabView: View {
                 guard let manager else { throw LabEngineError.noPacks }
                 return try await manager.loadLabEngine()
             },
+            packsKey: manager?.installedKey,
             onBack: { router?.popBack() }
         )
         // The packs arrive after the first frame: a lab built for the old ones starts over.

@@ -34,17 +34,12 @@ struct CollectionStoreSearchSource: SearchSource {
         packs.observeInstalledLanguages()
     }
 
+    /// The store's throwing search (review d5b): a catalog that can't be read ends the stream with the error, which the
+    /// screen shows as `search_failed`, instead of finishing as if nothing matched.
     func observeSearch(
         _ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?
     ) -> AsyncThrowingStream<SearchPage, Error> {
-        let pages = store.observeSearch(terms, languages: languages, limit: limit, query: query)
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                for await page in pages { continuation.yield(page) }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        store.observeSearchThrowing(terms, languages: languages, limit: limit, query: query)
     }
 }
 

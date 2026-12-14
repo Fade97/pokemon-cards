@@ -68,6 +68,16 @@ final class LabViewModelTests: XCTestCase {
         XCTAssertEqual(model.minScore, defaultMinOutlineScore, accuracy: 1e-9)
     }
 
+    func testANewPackSnapshotLoadsTheEngineAgain() async throws {
+        let model = try makeModel()
+        await model.start(packsKey: "en-1")
+        await model.start(packsKey: "en-1")
+        XCTAssertEqual(loads, 1)
+        // A language added while the Lab is open.
+        await model.start(packsKey: "en-1,de-1")
+        XCTAssertEqual(loads, 2)
+    }
+
     func testAFailedLoadIsShown() async throws {
         let model = try makeModel(failing: true)
         await model.start()

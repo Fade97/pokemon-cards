@@ -47,6 +47,8 @@ enum LabLabelsError: Error, Equatable, CustomStringConvertible {
     case notAnObject
     case badEntry(file: String)
     case badKey(file: String, key: String)
+    /// Not the name of an image directly in the folder: a path (`../x.jpg`, `sub/x.jpg`), a hidden file or no image.
+    case badFileName(file: String)
     case noPhotos
     case missingLabels
 
@@ -56,6 +58,7 @@ enum LabLabelsError: Error, Equatable, CustomStringConvertible {
         case .notAnObject: "labels.json must be an object: file name → [\"de/30th:008\", …]"
         case let .badEntry(file): "\(file): expected a key or a list of keys"
         case let .badKey(file, key): "\(file): \"\(key)\" is not <lang>/<set id>:<collector number>"
+        case let .badFileName(file): "\(file): not the name of an image in this folder"
         case .noPhotos: "labels.json lists no photos"
         case .missingLabels: "the folder has no labels.json"
         }
@@ -86,6 +89,7 @@ struct LabPhotoFolder: Equatable, Sendable {
         guard let dictionary = object as? [String: Any] else { throw LabLabelsError.notAnObject }
         var entries: [LabLabelEntry] = []
         for name in dictionary.keys.sorted() {
+            guard isImageFileName(name) else { throw LabLabelsError.badFileName(file: name) }
             let raw: [String]
             switch dictionary[name] {
             case let list as [String]: raw = list
@@ -102,6 +106,26 @@ struct LabPhotoFolder: Equatable, Sendable {
         }
         guard !entries.isEmpty else { throw LabLabelsError.noPhotos }
         return entries
+    }
+
+    /// Image types the decoder reads; `labels.json` may only name files of these.
+    static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "webp", "tif", "tiff", "bmp", "gif"]
+
+    /// A file directly in the chosen folder (review d5b): no path separators, no `.`/`..`, not hidden, an image
+    /// extension. `labels.json` comes from the user's Files; it must not reach outside the folder they picked.
+    static func isImageFileName(_ name: String) -> Bool {
+        guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains("\\"), !name.contains("\0"),
+              !name.contains(":") else { return false }
+        let ext = (name as NSString).pathExtension.lowercased()
+        return imageExtensions.contains(ext)
+    }
+
+    /// The photo's file in the folder, or nil when `name` would leave it.
+    func fileURL(_ name: String) -> URL? {
+        guard Self.isImageFileName(name) else { return nil }
+        let file = url.appendingPathComponent(name, isDirectory: false).standardizedFileURL
+        guard file.deletingLastPathComponent().standardizedFileURL.path == url.standardizedFileURL.path else { return nil }
+        return file
     }
 
     /// Reads `labels.json` of `url` (the caller holds the security scope of a folder picked in Files).
@@ -273,8 +297,8 @@ enum LabEvaluator {
         var skipped: [String] = []
         for (index, entry) in folder.labels.enumerated() {
             try Task.checkCancellation()
-            let url = folder.url.appendingPathComponent(entry.file)
-            if let image = decode(url, options.maxSide), let frame = engine.makeFrame(cgImage: image) {
+            if let url = folder.fileURL(entry.file), let image = decode(url, options.maxSide),
+               let frame = engine.makeFrame(cgImage: image) {
                 let area = ScanGuide.forFrame(width: frame.width, height: frame.height).searchArea
                 for config in configs {
                     try Task.checkCancellation()

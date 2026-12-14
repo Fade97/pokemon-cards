@@ -100,7 +100,12 @@ final class PackSyncEngine: Sendable {
     }
 
     /// The `SyncOutcome` reason of a failed card catalog import.
-    static func catalogImportReason(_ error: Error) -> String { "Card catalog import failed: \(message(error))" }
+    static func catalogImportReason(_ error: Error) -> String { "\(catalogImportPrefix): \(message(error))" }
+
+    static let catalogImportPrefix = "Card catalog import failed"
+
+    /// Whether a sync's reason is a failed card catalog import, which no catalog notice explains.
+    static func isCatalogImportReason(_ reason: String) -> Bool { reason.hasPrefix(catalogImportPrefix) }
 
     private func run(_ catalog: PackCatalog, wanted: Set<String>, report: PackSyncReporter) async throws -> SyncOutcome {
         let now = store.installed

@@ -62,6 +62,15 @@ final class CollectionStoreTests: XCTestCase {
         XCTAssertEqual(stored.condition, .nearMint)
     }
 
+    func testSaveCopy_leavesOutACollectionDeletedWhileTheSheetWasOpen() async throws {
+        let binder = try await store.createCollection(name: "Trade binder", description: nil)
+        let gone = try await store.createCollection(name: "Gone", description: nil)
+        try await store.deleteCollection(id: gone)
+        let id = try await store.saveCopy(copy("sv03.5-001", "en"), collectionIds: [binder, gone])
+        let ids = try await first(store.observeCollectionIdsOf(copyId: id))
+        XCTAssertEqual(ids, [binder])
+    }
+
     func testSaveCopy_putsTheCopyIntoExactlyTheChosenCollections() async throws {
         let binder = try await store.createCollection(name: "Trade binder", description: nil)
         let wishlist = try await store.createCollection(name: " Wishlist ", description: "  ")

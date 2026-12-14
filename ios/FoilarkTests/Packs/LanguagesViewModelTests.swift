@@ -144,6 +144,34 @@ final class LanguagesStateTests: XCTestCase {
         XCTAssertTrue(broken.modelBroken)
     }
 
+    // MARK: Failures (review d5b)
+
+    func testAFailedCatalogImportIsShownEvenWhenTheCatalogIsUnreachable() throws {
+        var installed = languagesInstalled(["en": 1, "de": 1])
+        installed.catalogFilled = ["en": "en"]
+        let reason = PackSyncEngine.catalogImportReason(CocoaError(.fileReadCorruptFile))
+        let offline = LanguagesUiState.build(
+            installed: installed, sync: PackSyncState(error: reason), catalog: nil, status: .unavailable(reason: "offline"),
+            wanted: ["en", "de"]
+        )
+        XCTAssertEqual(offline.shownSyncError, reason)
+        XCTAssertEqual(offline.shownCatalogPending, ["de"])
+
+        // An ordinary sync failure stays behind the catalog notice, as on Android.
+        let unreachable = LanguagesUiState.build(
+            installed: installed, sync: PackSyncState(error: "No connection"), catalog: nil, status: .unavailable(reason: "offline"),
+            wanted: ["en", "de"]
+        )
+        XCTAssertNil(unreachable.shownSyncError)
+
+        // While a sync runs, a fresh install is still being imported: no notice yet.
+        let running = LanguagesUiState.build(
+            installed: installed, sync: PackSyncState(running: true, error: reason), catalog: nil, status: .loading, wanted: ["en", "de"]
+        )
+        XCTAssertNil(running.shownSyncError)
+        XCTAssertEqual(running.shownCatalogPending, [])
+    }
+
     // MARK: Rows
 
     func testRowsFollowThePickerOrderThenInstalledThenWanted() throws {

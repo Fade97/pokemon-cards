@@ -46,9 +46,10 @@ struct CopySheetRequest {
     var prints: [CardEntity]
     var collections: [CollectionSummary]
     var initialCollectionIds: Set<Int64>
-    var onSave: @MainActor (OwnedCopyEntity, Set<Int64>) -> Void
-    /// Nil for a copy not stored yet.
-    var onDelete: (@MainActor () -> Void)?
+    /// Stores the copy; the sheet waits for it and stays open with the error when it throws (review d5b).
+    var onSave: @MainActor (OwnedCopyEntity, Set<Int64>) async throws -> Void
+    /// Nil for a copy not stored yet. Awaited like `onSave`.
+    var onDelete: (@MainActor () async throws -> Void)?
     var onCreateCollection: @MainActor (_ name: String, _ description: String?) -> Void
     /// The copy's own photo (#166); nil for a new copy: photos belong to saved copies only, so a cancelled new copy
     /// leaves no file behind.

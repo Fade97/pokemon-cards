@@ -186,6 +186,18 @@ final class MemoryCollectionStore: CollectionStore, @unchecked Sendable {
     func collection(uuid: String) async throws -> CollectionEntity? { nil }
     func observeCollection(uuid: String) -> AsyncStream<CollectionEntity?> { nothing() }
     func observeSearch(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?) -> AsyncStream<SearchPage> { nothing() }
+
+    /// Makes the throwing search end with this error (a catalog that can't be read).
+    var searchError: (any Error)?
+
+    func observeSearchThrowing(_ terms: SearchTerms, languages: Set<String>, limit: Int, query: String?)
+        -> AsyncThrowingStream<SearchPage, Error>
+    {
+        let error = searchError
+        return AsyncThrowingStream { continuation in
+            if let error { continuation.finish(throwing: error) }
+        }
+    }
     func observeWishlist() -> AsyncStream<[WantedWithCard]> { nothing() }
     func observeWishlistCount() -> AsyncStream<Int> { nothing() }
     func observeWanted(_ print: CardKey) -> AsyncStream<Bool> { nothing() }

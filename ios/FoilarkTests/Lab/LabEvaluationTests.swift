@@ -59,6 +59,27 @@ final class LabEvaluationTests: XCTestCase {
         XCTAssertEqual(parse("{\"a.jpg\": [\"de-30th-008\"]}"), .badKey(file: "a.jpg", key: "de-30th-008"))
     }
 
+    /// `labels.json` comes from the user's Files: it may only name images directly in the picked folder (review d5b).
+    func testOnlyImagesDirectlyInTheFolderAreAccepted() {
+        func parse(_ name: String) -> LabLabelsError? {
+            let json = try! JSONSerialization.data(withJSONObject: [name: "de/30th:008"])
+            do {
+                _ = try LabPhotoFolder.parseLabels(json)
+                return nil
+            } catch {
+                return error as? LabLabelsError
+            }
+        }
+        XCTAssertNil(parse("IMG_0001.JPG"))
+        XCTAssertNil(parse("photo 2.heic"))
+        for name in ["../secret.jpg", "sub/a.jpg", "/etc/a.png", ".hidden.jpg", "..", "notes.txt", "a.jpg/..", "a\\b.jpg", "noextension"] {
+            XCTAssertEqual(parse(name), .badFileName(file: name), name)
+        }
+        let folder = LabPhotoFolder(url: URL(fileURLWithPath: "/tmp/photos"), labels: [], missing: [])
+        XCTAssertEqual(folder.fileURL("a.jpg")?.path, "/tmp/photos/a.jpg")
+        XCTAssertNil(folder.fileURL("../a.jpg"))
+    }
+
     func testFolderListsWhatIsMissing() throws {
         let directory = try labTemporaryDirectory(self)
         try Data("x".utf8).write(to: directory.appendingPathComponent("a.jpg"))
