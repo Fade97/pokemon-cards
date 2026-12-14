@@ -93,7 +93,7 @@ internal fun TiltShutter(vm: LabViewModel, labels: PhotoLabels, ready: Boolean, 
     val recording = burst.recording != null
     val enabled = recording || (ready && selected != null && live.stable && !live.outdated)
     val label = stringResource(if (recording) R.string.scan_lab_burst_cancel else R.string.tilt_record)
-    val savedMessage = stringResource(R.string.tilt_saved, burst.card)
+    val savedMessage = stringResource(R.string.tilt_saved, burst.card.orEmpty())
     var lastSaved by remember { mutableIntStateOf(burst.saved) }
     LaunchedEffect(burst.saved, burst.error) {
         if (burst.saved > lastSaved) {
