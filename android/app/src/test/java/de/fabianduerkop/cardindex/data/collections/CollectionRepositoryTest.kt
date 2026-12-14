@@ -94,6 +94,24 @@ class CollectionRepositoryTest {
     }
 
     @Test
+    fun addExistingCopiesPreservesOtherBindersAndOnlyStampsRealChanges() = runTest {
+        db.seedCatalog()
+        val first = repository.createCollection("First", null)
+        val second = repository.createCollection("Second", null)
+        val id = repository.saveCopy(copy("sv03.5-001", "en", quantity = 2), setOf(first))
+        val created = db.collectionDao().byId(second)!!.updatedAt
+        clock.advance(10)
+        repository.addCopiesToBinder(second, setOf(id, Long.MAX_VALUE))
+        val changed = db.collectionDao().byId(second)!!.updatedAt
+        assertTrue(changed > created)
+        clock.advance(10)
+        repository.addCopiesToBinder(second, setOf(id))
+        assertEquals(changed, db.collectionDao().byId(second)!!.updatedAt)
+        assertEquals(setOf(first, second), repository.observeCollectionIdsOf(id).first())
+        assertEquals(2, repository.observeAllCopies().first().single().copy.quantity)
+    }
+
+    @Test
     fun deleteCollection_keepsItsCopiesInAllCards() = runTest {
         db.seedCatalog()
         val binder = repository.createCollection("Binder", null)

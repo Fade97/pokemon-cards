@@ -61,8 +61,9 @@ android {
         // Pro test token for debug builds (#17) until sign-in and billing exist (#16); empty in release builds. Set
         // `cardindex.proTestToken=…` in ~/.gradle/gradle.properties, never in the repo. backend/README.md, "Price history".
         buildConfigField("String", "PRO_TEST_TOKEN", "\"\"")
-        // The privacy policy the Play listing links to, served by the same Worker (#70).
-        buildConfigField("String", "PRIVACY_POLICY_URL", "\"${api.trimEnd('/')}/privacy\"")
+        // The privacy policy the Play listing links to (#70), on the app's website next to the imprint (#253). The
+        // Worker serves it on every host, but the address users see should be the one the listing and imprint use.
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://foilark.app/privacy\"")
         // Opt-in usage statistics (#263, ADR 0017). Without a project token the build has no switch and sends nothing.
         // Set `foilark.posthogToken=phc_…` (PostHog's public project token) in ~/.gradle/gradle.properties or pass -P.
         val posthogToken = providers.gradleProperty("foilark.posthogToken").getOrElse("").trim()
@@ -100,6 +101,15 @@ android {
             // OpenCV ships ~180 MB of native code for four ABIs; debug builds need only phones and the emulator.
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
+        create("develop") {
+            // Installable alongside both stable and debug. Do not copy debug's local Pro token.
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".develop"
+            versionNameSuffix = "-develop"
+            matchingFallbacks += "debug"
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -123,7 +133,14 @@ android {
 
     // MigrationTestHelper reads the exported schemas as assets. Robolectric unit tests only see the app's merged
     // assets (test source-set assets are ignored), so the schemas go into debug builds. Release builds stay clean.
-    sourceSets { getByName("debug").assets.directories.add("$projectDir/schemas") }
+    sourceSets {
+        getByName("debug").assets.directories.add("$projectDir/schemas")
+        getByName("develop") {
+            kotlin.directories.add("$projectDir/src/debug/java")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
+            assets.directories.add("$projectDir/schemas")
+        }
+    }
 }
 
 room { schemaDirectory("$projectDir/schemas") }

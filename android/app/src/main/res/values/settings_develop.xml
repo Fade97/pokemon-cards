@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dev_packs">Install and update card catalogs</string>
+    <string name="dev_prices">Main market, updates and price alerts</string>
+    <string name="dev_style">Theme and card images</string>
+    <string name="dev_files">Export or import your collection</string>
+    <string name="dev_privacy">Privacy</string>
+    <string name="dev_sharing">Scan contributions and withdrawals</string>
+    <string name="dev_legal">Feedback, privacy policy and licenses</string>
+    <string name="dev_developer">Developer tools</string>
+    <string name="dev_tools">Sample data, scanner lab and Pro testing</string>
+    <string name="dev_system">Follow system</string>
+    <string name="dev_light">Light</string>
+    <string name="dev_dark">Dark</string>
+    <string name="dev_preview">Review import</string>
+    <string name="dev_merge">Copies\n%1$d new · %2$d updated · %3$d unchanged · %4$d skipped\n\nBinders\n%5$d new · %6$d updated\n\n%7$d new wishes · %8$d new alerts\n\nImport merges these records with your collection. Newer details can replace existing ones.</string>
+    <string name="dev_sample">Adds example cards and a trade binder to this installation. Running it again adds more copies.</string>
+    <string name="dev_alert_remove">Stop watching the price at %1$s?</string>
+    <string name="dev_photo_remove">The photo of this copy will be removed from this device.</string>
+    <string name="dev_first_pack">Download a card language to start scanning or searching. You can also create a binder now.</string>
+</resources>

@@ -44,7 +44,7 @@ abstract class CardIndexDatabase : RoomDatabase() {
 
     companion object {
         /** Bump together with a new entry in [MIGRATIONS]; the build exports `schemas/…/<VERSION>.json`. */
-        const val VERSION = 11
+        const val VERSION = 12
 
         /** v2 (#17): the Pro price-history cache. Only new tables, so nothing to copy. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -174,10 +174,21 @@ abstract class CardIndexDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v12 (#270): each cached price's daily prices of the last seven days, from the free API's `week`. New nullable
+         * columns: cached rows get them on their next refresh (at most 12 hours), until then they have no week series.
+         */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cached_prices` ADD COLUMN `weekStart` TEXT")
+                db.execSQL("ALTER TABLE `cached_prices` ADD COLUMN `weekMinor` TEXT")
+            }
+        }
+
         /** Every migration since v1. SchemaMigrationTest runs each exported version through these. */
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
         )
 
         private const val NAME = "cardindex.db"

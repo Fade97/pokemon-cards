@@ -12,9 +12,9 @@ planned F-Droid build would get the "Tracking" anti-feature for a non-optional S
 
 ## Decision
 
-- **Off by default, consent first.** Settings → Usage statistics opens a consent screen (version `stats-1`) with the
+- **Off by default, consent first.** Settings → Privacy → Share usage statistics opens a consent screen (version `stats-1`) with the
   16+ checkbox, as for contributions. `PostHogAndroid.setup` runs only after "I agree" (and at later app starts while
-  the consent holds), so nothing is stored before consent.
+  the consent holds), so nothing is stored before consent. Both consent choices stay out of Android backups.
 - **PostHog EU cloud** (`https://eu.i.posthog.com`), SDK `posthog-android` 3.77.1. 4.x was under two weeks old.
 - **As little as possible:** `personProfiles = NEVER`, no default person properties, no session replay, autocapture,
   screen views, deep links, push, surveys, feature flags, remote config, error tracking or GeoIP. App lifecycle events
