@@ -187,7 +187,7 @@ fun CardDetailScreen(
                     listState.firstVisibleItemScrollOffset > with(density) { (stage - bandHeight - FaceOverlap).toPx() }
             }
         }
-        StatusBarIcons(darkIcons = !(scrolled && dark))
+        StatusBarIcons(darkIcons = !(scrolled && dark), restore = !dark)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // First in placement, so keyboard focus and TalkBack reach back and heart before the page; drawn on top.

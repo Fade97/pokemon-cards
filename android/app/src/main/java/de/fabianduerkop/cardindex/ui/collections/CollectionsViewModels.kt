@@ -358,8 +358,8 @@ class CollectionsViewModel(
 
     /** Pro (#17): every copy, as in the value header, valued with each day's prices. Null without Pro. */
     val portfolio: StateFlow<HistoryUiState?> = portfolioChart.state { from ->
-        combine(repository.observeAllCopies(), history.observeAll(from), primarySource) { copies, rows, source ->
-            PriceHistorySelection.portfolio(copies.map { it.copy }, rows, source, from)
+        combine(repository.observeAllCopies(), history.observeAll(from), primarySource, prices.observeAll()) { copies, rows, source, current ->
+            PriceHistorySelection.portfolio(copies.map { it.copy }, rows, source, from, current)
                 .map { PricePoint(it.date, it.valueMinor) } to source
         }
     }.stateIn(this, null)

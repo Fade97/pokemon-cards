@@ -348,7 +348,7 @@ internal fun LibraryEntry(
                     Text(
                         it,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(640)),
-                        color = LumifoilTheme.colors.mark,
+                        color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }

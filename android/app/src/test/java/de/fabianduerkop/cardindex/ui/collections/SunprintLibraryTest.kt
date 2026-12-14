@@ -6,6 +6,7 @@ import de.fabianduerkop.cardindex.data.db.CardEntity
 import de.fabianduerkop.cardindex.data.db.OwnedCopyEntity
 import de.fabianduerkop.cardindex.model.Finish
 import de.fabianduerkop.cardindex.data.prices.PriceHistoryCodec
+import de.fabianduerkop.cardindex.data.prices.CollectionValue
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.model.PriceVariant
 import java.time.Instant
@@ -56,6 +57,37 @@ class SunprintLibraryTest {
         return LibraryPrices(
             source, mapOf(print.id to listOf(cached)), mapOf(print.id to listOf(series)), today,
         ).row(print, 165, 1, null)
+    }
+
+    @Test
+    fun monthlyTrendFollowsTheCurrentlyPricedPrinting() {
+        val tcg = PriceSource.TCGPLAYER
+        val holo = OwnedCopyEntity(cardId = print.id, cardLanguage = "en", finish = Finish.HOLO, createdAt = Instant.EPOCH)
+        val current = cached.copy(source = tcg, currency = "USD", variant = PriceVariant.HOLO, trend = 10_000,
+            weekAgoMinor = 9_000, weekAgoDate = today.minusDays(7))
+        val start = today.minusDays(30)
+        fun change(variant: PriceVariant, quote: CachedPriceEntity = current): LibraryChange? {
+            val rows = listOf(start to 100L, today to 200L).map { point ->
+                PriceHistoryCodec.entity(print.id, tcg, variant, YearMonth.from(point.first), listOf(point))
+            }
+            val prices = LibraryPrices(tcg, mapOf(print.id to listOf(quote)), mapOf(print.id to rows), today)
+            return prices.change(listOf(holo), CollectionValue(10_000, tcg, unpricedCopies = 0, pricedCopies = 1))
+        }
+        val fallback = change(PriceVariant.NORMAL) as LibraryChange.Week
+        assertEquals(9_000L, fallback.trend.startMinor)
+        assertNull(change(PriceVariant.NORMAL, current.copy(weekAgoMinor = null)))
+        assertEquals(LibraryChange.Amount(100, 200, "USD", start), change(PriceVariant.HOLO))
+    }
+
+    @Test
+    fun matchingCopyCountsCannotSubstituteAnUnpricedCardForAPricedOne() {
+        val owned = OwnedCopyEntity(cardId = print.id, cardLanguage = "en", createdAt = Instant.EPOCH)
+        val other = owned.copy(cardId = "set-10")
+        val past = listOf(today.minusDays(30) to 100L, today to 200L).map { point ->
+            PriceHistoryCodec.entity(other.cardId, source, variant, YearMonth.from(point.first), listOf(point))
+        }
+        val prices = LibraryPrices(source, mapOf(print.id to listOf(cached)), mapOf(other.cardId to past), today)
+        assertNull(prices.change(listOf(owned, other), CollectionValue(100, source, unpricedCopies = 1, pricedCopies = 1)))
     }
 
     @Test

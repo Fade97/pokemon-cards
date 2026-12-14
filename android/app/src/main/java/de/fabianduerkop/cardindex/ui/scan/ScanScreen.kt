@@ -2,9 +2,7 @@
 package de.fabianduerkop.cardindex.ui.scan
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -79,7 +77,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -91,7 +88,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
@@ -100,6 +96,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.fabianduerkop.cardindex.R
+import de.fabianduerkop.cardindex.ui.LocalLibraryTools
+import de.fabianduerkop.cardindex.ui.collections.StatusBarIcons
 import de.fabianduerkop.cardindex.data.collections.Milestone
 import de.fabianduerkop.cardindex.data.db.CollectionSummary
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
@@ -164,7 +162,7 @@ fun ScanScreen(
     val packWait by viewModel.packWait.collectAsStateWithLifecycle()
 
     BackHandler(onBack = onClose)
-    LightStatusBarIcons()
+    StatusBarIcons(darkIcons = false, restore = !LocalLibraryTools.current.dark)
     Box(
         modifier.fillMaxSize().background(LumifoilTheme.colors.camera.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
@@ -242,25 +240,6 @@ private fun PackWaitNotice(wait: PackWait) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
-}
-
-/** Light status bar icons while this is shown, then back to what they were. */
-@Composable
-private fun LightStatusBarIcons() {
-    val view = LocalView.current
-    val window = view.context.findActivity()?.window
-    DisposableEffect(window, view) {
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 private fun hasCameraPermission(context: Context): Boolean =

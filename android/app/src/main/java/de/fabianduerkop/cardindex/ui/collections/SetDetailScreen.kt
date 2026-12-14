@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -368,13 +369,12 @@ private fun SetHeader(
         } else {
             progressDescription(progress)
         }
-        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.xs)) {
-            Column {
+        val counts: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
                 Text(
                     text = if (split) {
                         buildAnnotatedString {
                             append(progressText(owned, total))
-                            // A smaller word, so the count keeps the size and one line at large fonts.
                             withStyle(
                                 SpanStyle(
                                     fontSize = MaterialTheme.typography.titleMedium.fontSize,
@@ -386,7 +386,6 @@ private fun SetHeader(
                         progressText(progress.base, progress.printedTotal)
                     },
                     style = MaterialTheme.typography.displayMedium,
-                    maxLines = 1,
                     modifier = Modifier.semantics { contentDescription = description },
                 )
                 val secretLine = if (split) {
@@ -405,11 +404,14 @@ private fun SetHeader(
                     )
                 }
             }
+        }
+        val price: @Composable (Modifier, Boolean) -> Unit = { modifier, stacked ->
+            val align = if (stacked) TextAlign.Start else TextAlign.End
             val priced = value?.takeIf { it.amountMinor > 0 }
             if (priced != null) {
                 Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs),
+                    horizontalAlignment = if (stacked) Alignment.Start else Alignment.End,
+                    modifier = modifier.padding(top = Spacing.xs),
                 ) {
                     // Above a partial sum, so it never reads as the set's whole worth, as on Collections (#221).
                     if (priced.unpricedCopies > 0) {
@@ -417,7 +419,7 @@ private fun SetHeader(
                             stringResource(R.string.collections_priced_copies),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
+                            textAlign = align,
                         )
                     }
                     Text(Money.format(priced.amountMinor, priced.currency), style = MaterialTheme.typography.titleMedium)
@@ -439,7 +441,7 @@ private fun SetHeader(
                         listOfNotNull(stringResource(priced.source.valueBasisName()), date),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
+                        textAlign = align,
                         separator = ", ",
                     )
                     coverage?.let {
@@ -447,7 +449,7 @@ private fun SetHeader(
                             it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
+                            textAlign = align,
                         )
                     }
                 }
@@ -457,9 +459,22 @@ private fun SetHeader(
                     stringResource(R.string.collections_not_priced, stringResource(source.marketName())),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs),
+                    textAlign = align,
+                    modifier = modifier.padding(top = Spacing.xs),
                 )
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
+            if (isNarrowRow(maxWidth, LocalDensity.current.fontScale)) {
+                Column {
+                    counts(Modifier.fillMaxWidth())
+                    price(Modifier.fillMaxWidth(), true)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    counts(Modifier.weight(1.6f))
+                    price(Modifier.weight(1f), false)
+                }
             }
         }
         // The bar fills with the count it sits under. Milestones count the main set, so their marks show only while the

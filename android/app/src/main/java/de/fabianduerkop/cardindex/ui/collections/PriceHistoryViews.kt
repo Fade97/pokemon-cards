@@ -68,6 +68,7 @@ import de.fabianduerkop.cardindex.data.prices.PricePoint
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.ui.UiLocale
+import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import java.math.BigDecimal
@@ -145,7 +146,7 @@ internal fun TrendBadge(text: String, direction: PriceDirection, description: St
     }
 }
 
-/** The change over a range of real points: the pill text ("+12.6%") and the spoken line ("+€1.20 (+12.6%) since …"). */
+/** The change over a range of real points: the percentage pill and its companion currency amount. */
 internal data class RangeChange(val direction: PriceDirection, val sign: String, val amount: String, val percent: String?)
 
 internal fun rangeChange(first: PricePoint, last: PricePoint, currency: String): RangeChange {
@@ -159,16 +160,24 @@ internal fun rangeChange(first: PricePoint, last: PricePoint, currency: String):
     return RangeChange(direction, sign, Money.format(abs(delta), currency), trendPercent(first.amountMinor, last.amountMinor))
 }
 
+/** The monetary delta remains visible to Pro users alongside the percentage. */
+@Composable
+internal fun HistoryAmount(start: Long, end: Long, currency: String) {
+    if (start <= 0) return // RangeBadge already shows the amount without a percentage baseline.
+    val delta = end - start
+    val amount = (if (delta > 0) "+" else "") + Money.format(delta, currency)
+    Text(amount, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** The pill of [rangeChange]: the signed percentage, or the signed amount when there is none. */
 @Composable
-internal fun RangeBadge(points: List<PricePoint>, currency: String, modifier: Modifier = Modifier, includeAmount: Boolean = true) {
+internal fun RangeBadge(points: List<PricePoint>, currency: String, modifier: Modifier = Modifier) {
     val change = rangeChange(points.first(), points.last(), currency)
     val short = change.percent ?: (change.sign + change.amount)
-    val spoken = if (includeAmount) change.sign + change.amount + change.percent?.let { " ($it)" }.orEmpty() else short
     TrendBadge(
         text = short,
         direction = change.direction,
-        description = stringResource(R.string.history_change, spoken, formatDate(points.first().date)),
+        description = stringResource(R.string.history_change, short, formatDate(points.first().date)),
         modifier = modifier,
     )
 }
@@ -254,16 +263,21 @@ private fun HistoryNote(text: String) {
 internal fun PriceHistoryBlock(state: HistoryUiState, onRange: (HistoryRange) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) {
         val points = state.points
+        var selected by remember(points, state.currency, state.range) { mutableStateOf<Int?>(null) }
         if (points.size >= 2) {
-            var selected by remember(points, state.currency) { mutableStateOf<Int?>(null) }
-            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 val pick = selected?.let(points::getOrNull)
                 if (pick == null) {
                     RangeBadge(points, state.currency)
+                    Box(Modifier.padding(start = Spacing.sm)) {
+                        HistoryAmount(points.first().amountMinor, points.last().amountMinor, state.currency)
+                    }
                 } else {
-                    Text(
-                        formatDate(pick.date) + " · " + Money.format(pick.amountMinor, state.currency),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    val reading = formatDate(pick.date) + " · " + Money.format(pick.amountMinor, state.currency)
+                    TextAction(
+                        reading + " ×",
+                        onClick = { selected = null },
+                        contentDescription = stringResource(R.string.history_clear_selection, reading),
                     )
                 }
             }
@@ -272,7 +286,7 @@ internal fun PriceHistoryBlock(state: HistoryUiState, onRange: (HistoryRange) ->
         } else {
             PlotPlaceholder(stringResource(state.status.note()))
         }
-        RangeSelector(state.range, onRange, Modifier.padding(top = Spacing.xs))
+        RangeSelector(state.range, { selected = null; onRange(it) }, Modifier.padding(top = Spacing.xs))
     }
 }
 
@@ -341,7 +355,7 @@ internal fun HistoryPlot(
         Money.format(max, currency),
     )
     val reading = formatDate(points[current].date) + ", " + Money.format(points[current].amountMinor, currency)
-    val step: (Int) -> Unit = { to -> onSelect(to.coerceIn(0, last).takeIf { it != last }) }
+    val step: (Int) -> Unit = { to -> onSelect(to.coerceIn(0, last)) }
     val firstDay = points.first().date.toEpochDay()
     val midDate = LocalDate.ofEpochDay(firstDay + (points.last().date.toEpochDay() - firstDay) / 2)
     Column(modifier.fillMaxWidth()) {
@@ -358,6 +372,7 @@ internal fun HistoryPlot(
                         Key.DirectionRight -> step(current + 1)
                         Key.MoveHome -> step(0)
                         Key.MoveEnd -> step(last)
+                        Key.Escape -> onSelect(null)
                         else -> return@onPreviewKeyEvent false
                     }
                     true
@@ -373,11 +388,11 @@ internal fun HistoryPlot(
                 }
                 .focusable()
                 .pointerInput(points) {
-                    detectTapGestures(onPress = { onSelect(closestIndex(points, it.x / size.width).takeIf { i -> i != points.lastIndex }) })
+                    detectTapGestures(onPress = { onSelect(closestIndex(points, it.x / size.width)) })
                 }
                 .pointerInput(points) {
                     detectHorizontalDragGestures { change, _ ->
-                        onSelect(closestIndex(points, change.position.x / size.width).takeIf { i -> i != points.lastIndex })
+                        onSelect(closestIndex(points, change.position.x / size.width))
                     }
                 },
         ) {

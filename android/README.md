@@ -178,7 +178,7 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
 
 ## Recognition lab (debug builds)
 
-Debug builds expose **Lab** in the scanner’s options menu. The lab is a test bench for the recognition models from
+Debug builds expose **Lab** under **Settings → Developer tools**. The lab is a test bench for the recognition models from
 [`ml/`](../ml/) (issues #7, #8) that shows every intermediate result. It runs the pipeline of `ml/pipeline.py` on
 the phone (on the CPU, like the parity tests):
 
@@ -354,7 +354,7 @@ its preference with **Settings → Appearance**. Closing Scan returns to the scr
   box shows (same `PriceVariant.candidates` rule); the collections screen shows the portfolio under the value header:
   today's copies valued with each day's prices, a copy's last price carried over gaps, copies without a price in the
   main market left out (as in the total). Choose 7, 30, 90, 180 or 365 days. Touch the line to read the
-  nearest recorded day. Tap the last point or a range to return to the current quote.
+  nearest recorded day, including the last point. Tap the selected date to return to the current quote.
 
 ## Pro: price alerts (issue #76)
 

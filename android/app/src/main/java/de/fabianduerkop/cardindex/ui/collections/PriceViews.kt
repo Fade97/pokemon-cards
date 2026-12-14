@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -247,6 +250,16 @@ internal fun PriceBox(
     if (first == null) {
         Column(modifier.fillMaxWidth()) {
             NoPriceNotice(noPrice(prices, load), onRetry)
+            if (history != null) {
+                history.source?.let { market ->
+                    Text(
+                        stringResource(market.label()) + " · " + history.currency,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(vertical = Spacing.sm),
+                    )
+                }
+                PriceHistoryBlock(history, onRange)
+            }
             OfferLinks(prices, primary, cardLanguage, Modifier.padding(top = Spacing.xs))
         }
         return
@@ -270,7 +283,7 @@ internal fun PriceBox(
 
         SourceRow(first, onOpen = { choosing = true })
         Row(
-            Modifier.fillMaxWidth().padding(top = Spacing.xxs),
+            Modifier.fillMaxWidth().padding(top = Spacing.xxs).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -279,16 +292,26 @@ internal fun PriceBox(
                 style = MaterialTheme.typography.displayMedium,
                 modifier = Modifier.weight(1f),
             )
-            when {
-                // While a day is picked, the pill gives way to that day's date, as in the mockup.
-                picked != null -> Text(
-                    formatDate(picked.date),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clearAndSetSemantics {},
+            if (picked != null) {
+                val date = formatDate(picked.date)
+                TextAction(
+                    "$date ×",
+                    onClick = { scrub = null },
+                    contentDescription = stringResource(R.string.history_clear_selection, date),
                 )
-                weekly != null -> TrendBadge(weeklyChangeShortText(weekly), weekly.direction, weeklyChangeDescription(weekly))
-                points != null -> RangeBadge(points, first.currency, includeAmount = history != null)
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    when {
+                        weekly != null -> {
+                            TrendBadge(weeklyChangeShortText(weekly), weekly.direction, weeklyChangeDescription(weekly))
+                            if (history != null) HistoryAmount(weekly.startMinor, weekly.endMinor, first.currency)
+                        }
+                        points != null -> {
+                            RangeBadge(points, first.currency)
+                            if (history != null) HistoryAmount(points.first().amountMinor, points.last().amountMinor, first.currency)
+                        }
+                    }
+                }
             }
         }
         val firstDate = PriceFreshness.of(first, now)
@@ -554,7 +577,10 @@ private fun SourceSheet(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val quotes = listOfNotNull(first, second)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg)) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg),
+        ) {
             Text(
                 stringResource(R.string.library_price_source),
                 style = MaterialTheme.typography.titleLarge,

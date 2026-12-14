@@ -84,7 +84,7 @@ internal class LibraryPrices(
      */
     fun change(copies: List<OwnedCopyEntity>, value: CollectionValue): LibraryChange? {
         if (history.isNotEmpty()) {
-            val days = PriceHistorySelection.portfolio(copies, history, source, today.minusDays(MONTH_DAYS))
+            val days = PriceHistorySelection.portfolio(copies, history, source, today.minusDays(MONTH_DAYS), prices)
             val first = days.firstOrNull()
             val last = days.lastOrNull()
             if (first != null && last != null && first.date != last.date && first.valueMinor > 0 &&

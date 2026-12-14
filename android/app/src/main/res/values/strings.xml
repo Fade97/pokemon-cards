@@ -249,6 +249,7 @@
     <string name="history_range_year">1 year</string>
     <!-- %1$s: "+1,20 € (+12 %)", %2$s: the first date of the range -->
     <string name="history_change">%1$s since %2$s</string>
+    <string name="history_clear_selection">%1$s. Clear selected day</string>
     <!-- Screen-reader text for a price chart -->
     <string name="history_chart_description">Price chart from %1$s to %2$s: %3$s to %4$s, lowest %5$s, highest %6$s</string>
     <string name="history_loading">Loading price history…</string>

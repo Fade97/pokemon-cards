@@ -9,6 +9,7 @@ import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.collections.StatusBarIcons
 import androidx.compose.runtime.LaunchedEffect
 import de.fabianduerkop.cardindex.ui.collections.CardDetailScreen
+import de.fabianduerkop.cardindex.ui.collections.SetDetailScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -107,11 +108,12 @@ private fun AppContent(navController: NavHostController) {
         ) {
             // Scan opens above its caller. Saving just this graph keeps the batch when the camera is reopened.
             navigation(startDestination = SCAN_HOME_ROUTE, route = TopLevelDestination.SCAN.route) {
+                val openScanCard: (String, String) -> Unit = { id, language ->
+                    navController.navigate("scan/card/${Uri.encode(id)}/${Uri.encode(language)}")
+                }
                 composable(SCAN_HOME_ROUTE) {
                     ScanScreen(
-                        onOpenCard = { id, language ->
-                            navController.navigate("scan/card/${Uri.encode(id)}/${Uri.encode(language)}")
-                        },
+                        onOpenCard = openScanCard,
                         onOpenReview = { navController.navigate("review") },
                         onReviewItem = { id -> navController.navigate("review?itemId=$id") },
                         onClose = { navController.closeScan() },
@@ -127,9 +129,13 @@ private fun AppContent(navController: NavHostController) {
                             navController.navigateTopLevel(TopLevelDestination.COLLECTIONS)
                         },
                         onOpenSet = { setId ->
-                            navController.navigate(CollectionsRoutes.set(setId))
+                            navController.navigate("scan/set/${Uri.encode(setId)}")
                         },
                     )
+                }
+                // A milestone is a detour within the current session, including cards opened from its set.
+                composable(SCAN_SET_ROUTE) {
+                    SetDetailScreen(onBack = { navController.popBackStack() }, onOpenCard = openScanCard)
                 }
                 composable(SCAN_CARD_ROUTE) {
                     CardDetailScreen(onBack = { navController.popBackStack() })
@@ -228,6 +234,7 @@ private fun AppContent(navController: NavHostController) {
 /** The start screens of the Scan and Settings tabs, inside the tab graphs. */
 private const val SCAN_CARD_ROUTE = "scan/card/{${CollectionsRoutes.ARG_CARD_ID}}/{${CollectionsRoutes.ARG_LANGUAGE}}"
 private const val SCAN_HOME_ROUTE = "scan/home"
+private const val SCAN_SET_ROUTE = "scan/set/{${CollectionsRoutes.ARG_SET_ID}}"
 private const val SETTINGS_ROUTE = "settings"
 private const val LANGUAGES_ROUTE = "settings/languages"
 private const val SETTINGS_HOME_ROUTE = "settings/home"

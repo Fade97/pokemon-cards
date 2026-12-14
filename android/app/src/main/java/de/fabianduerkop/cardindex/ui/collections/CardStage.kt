@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.collections.CardDetail
 import de.fabianduerkop.cardindex.data.images.ImageQuality
@@ -456,20 +457,23 @@ internal fun RarityStar(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Dark status-bar icons while [darkIcons], restored on leave: the stage's light wash sits behind the status bar in
- * both themes.
- */
+/** Only a resumed destination can override the app theme. Outgoing cards may still be composed during navigation. */
 @Composable
-internal fun StatusBarIcons(darkIcons: Boolean) {
+internal fun StatusBarIcons(darkIcons: Boolean, restore: Boolean? = null) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(view, darkIcons) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = darkIcons
-        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
+    val window = view.context.findActivity()?.window ?: return
+    if (restore == null) {
+        DisposableEffect(view, darkIcons) {
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkIcons
+            onDispose {}
+        }
+    } else {
+        LifecycleResumeEffect(view, darkIcons, restore) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = darkIcons
+            onPauseOrDispose { controller.isAppearanceLightStatusBars = restore }
+        }
     }
 }
 

@@ -105,19 +105,27 @@ object PriceHistorySelection {
      * Value of [copies] on each day from [from] on, in [source]'s currency: today's holdings with that day's prices.
      * A copy's last known price carries over days without one (the market skipped a day, or a month isn't loaded
      * yet); before its first price the copy counts as unpriced. Copies [source] doesn't price in their language are
-     * left out, as in [PriceSelection.total].
+     * left out, as in [PriceSelection.total]. When comparing with a current value, supply [currentPrices]
+     * so that a fallback printing's history cannot stand in for the printing used by the quote.
      */
     fun portfolio(
         copies: List<OwnedCopyEntity>,
         historyByCard: Map<String, List<PriceHistoryEntity>>,
         source: PriceSource,
         from: LocalDate,
+        currentPrices: Map<String, List<CachedPriceEntity>>? = null,
     ): List<PortfolioPoint> {
         // Copies of the same card and printing share one series.
         val groups = copies.filter { source.prices(it.cardLanguage) }
             .groupBy { Triple(it.cardId, it.finish, it.edition) }
-            .map { (key, group) ->
-                series(historyByCard[key.first].orEmpty(), source, key.second, key.third) to group.sumOf { it.quantity }
+            .mapNotNull { (key, group) ->
+                val rows = historyByCard[key.first].orEmpty()
+                val matching = if (currentPrices == null) rows else {
+                    val quote = PriceSelection.quote(currentPrices[key.first].orEmpty(), source, group.first())
+                        ?: return@mapNotNull null
+                    rows.filter { it.variant == quote.variant }
+                }
+                series(matching, source, key.second, key.third) to group.sumOf { it.quantity }
             }
             .filter { it.first.isNotEmpty() }
         val dates = groups.flatMap { (points, _) -> points.map { it.date } }.filter { !it.isBefore(from) }.toSortedSet()

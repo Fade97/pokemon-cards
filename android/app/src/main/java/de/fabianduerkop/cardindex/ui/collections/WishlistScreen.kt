@@ -47,6 +47,7 @@ internal fun SavedEntry(row: LibraryRow, onClick: () -> Unit, onRemove: () -> Un
         // Wanted cards aren't in the value, so their prices never say "not in the total".
         totalCurrency = null,
         ownedMark = true,
+        showSet = true,
         divider = divider,
         note = if (row.quantity > 0) stringResource(R.string.wishlist_found) else null,
         onRemove = onRemove,

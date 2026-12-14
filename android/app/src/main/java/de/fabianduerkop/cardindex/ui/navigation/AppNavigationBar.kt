@@ -6,16 +6,20 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
@@ -48,9 +52,16 @@ fun AppNavigationBar(
                     Icon(painterResource(target.icon), null, Modifier.size(22.dp), tint = color)
                 }
                 val label: @Composable () -> Unit = {
+                    val style = if (scan) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
                     Text(
                         stringResource(if (target == TopLevelDestination.COLLECTIONS) R.string.library_title else target.label),
-                        style = if (scan) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                        style = style,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = minOf(with(LocalDensity.current) { 12.dp.toSp() }.value, style.fontSize.value).sp,
+                            maxFontSize = style.fontSize,
+                        ),
                         fontWeight = if (selected || scan) FontWeight.Bold else FontWeight.Medium,
                         color = color,
                     )
