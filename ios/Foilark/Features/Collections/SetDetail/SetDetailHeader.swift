@@ -16,7 +16,13 @@ struct SetDetailHeader: View {
     let priceDate: Instant?
     let source: PriceSource
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // At the accessibility sizes the value goes under the count: beside it, it wrapped to a few letters per line.
+        let countAndValue = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
         let progress = detail.progress
         let secretTotal = SetDetailLabels.secretTotal(detail)
         let series = detail.set.series.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -30,7 +36,7 @@ struct SetDetailHeader: View {
             // The count with its secret-rare line on the left, the value at the top right: the count stays right under
             // the series line, however many lines the value takes (#218). The count side keeps its natural width (it
             // never breaks); the value takes the rest and wraps in it.
-            HStack(alignment: .top, spacing: 0) {
+            countAndValue {
                 VStack(alignment: .leading, spacing: 0) {
                     NumberOverTotal(
                         number: String(progress.base),

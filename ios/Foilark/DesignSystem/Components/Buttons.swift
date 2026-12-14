@@ -36,6 +36,7 @@ private extension Color {
 struct PearlFilledButtonStyle: ButtonStyle {
     var fillWidth = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle.pearl(PearlShapes.medium)
@@ -44,7 +45,8 @@ struct PearlFilledButtonStyle: ButtonStyle {
             .foregroundStyle(content)
             .padding(.horizontal, buttonHorizontalPadding)
             .padding(.vertical, buttonVerticalPadding)
-            .frame(maxWidth: fillWidth ? CGFloat.infinity : nil)
+            // A button takes the line at the accessibility sizes, so its label wraps by words, not by letters.
+            .frame(maxWidth: fillWidth || typeSize.isAccessibilitySize ? CGFloat.infinity : nil)
             .frame(minHeight: Spacing.touchTarget)
             .background(isEnabled ? Pearl.primary : Color.pearlDisabledContainer, in: shape)
             .overlay(shape.fill(content.opacity(configuration.isPressed ? 0.12 : 0)))
@@ -56,6 +58,7 @@ struct PearlFilledButtonStyle: ButtonStyle {
 struct PearlOutlinedButtonStyle: ButtonStyle {
     var fillWidth = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle.pearl(PearlShapes.medium)
@@ -66,7 +69,8 @@ struct PearlOutlinedButtonStyle: ButtonStyle {
             .foregroundStyle(content)
             .padding(.horizontal, buttonHorizontalPadding)
             .padding(.vertical, buttonVerticalPadding)
-            .frame(maxWidth: fillWidth ? CGFloat.infinity : nil)
+            // A button takes the line at the accessibility sizes, so its label wraps by words, not by letters.
+            .frame(maxWidth: fillWidth || typeSize.isAccessibilitySize ? CGFloat.infinity : nil)
             .frame(minHeight: Spacing.touchTarget)
             .overlay(shape.strokeBorder(border, lineWidth: 1))
             .overlay(shape.fill(content.opacity(configuration.isPressed ? 0.12 : 0)))
@@ -281,6 +285,7 @@ struct PearlCapsuleOutlinedButtonStyle: ButtonStyle {
 /// Never a bare plus, which could mean "add manually", "new collection" or "scan".
 struct ScanShortcut: View {
     private let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(action: @escaping () -> Void) {
         self.action = action
@@ -290,11 +295,15 @@ struct ScanShortcut: View {
         Button(action: action) {
             HStack(spacing: Spacing.sm) {
                 PearlIconView(.navScan, size: 20)
-                Text(String(localized: "shortcut_scan")).pearlText(.labelLarge)
+                // At the accessibility sizes the word wrapped to "Sc / an" in the bar: the icon alone, still named.
+                if !typeSize.isAccessibilitySize {
+                    Text(String(localized: "shortcut_scan")).pearlText(.labelLarge)
+                }
             }
         }
         .buttonStyle(PearlCapsuleOutlinedButtonStyle())
         .focusEffectDisabled()
+        .accessibilityLabel(String(localized: "shortcut_scan"))
         .padding(.horizontal, Spacing.xs)
         .accessibilityIdentifier("scanShortcut")
     }

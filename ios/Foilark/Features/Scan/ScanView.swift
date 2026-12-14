@@ -304,22 +304,49 @@ private struct ScanLive<Preview: View>: View {
     @State private var sheet: ScanSheet?
     @State private var haptics = ScanHaptics()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GeometryReader { proxy in
-            VStack(spacing: 0) {
-                cameraArea
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .background(PearlCamera.background)
-                // Under the picture, not over it: over it, the buttons covered the guide's lower edge, where the
-                // collector number sits (#218).
-                buttonStrip
-                // The preview keeps at least about half the screen; a tall tray (large text) scrolls instead.
-                tray(maxHeight: proxy.size.height * 0.5)
+            if typeSize.isAccessibilitySize && scrollable {
+                // At the accessibility sizes the reading alone is taller than the screen: the camera keeps a share of
+                // it, and the reading, the buttons and the tray scroll under it, instead of squeezing each other out.
+                ScrollView {
+                    VStack(spacing: 0) {
+                        cameraArea(readings: false)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: max(proxy.size.height * 0.4, 200))
+                            .clipped()
+                            .background(PearlCamera.background)
+                        reading
+                            .padding(.horizontal, Spacing.gutter)
+                            .padding(.vertical, Spacing.md)
+                            .frame(maxWidth: .infinity)
+                            .background(PearlCamera.background)
+                        buttonStrip
+                        tray(maxHeight: 0, inline: true)
+                    }
+                }
+                .background(PearlCamera.background)
+            } else {
+                VStack(spacing: 0) {
+                    cameraArea(readings: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                        .background(PearlCamera.background)
+                    // Under the picture, not over it: over it, the buttons covered the guide's lower edge, where the
+                    // collector number sits (#218).
+                    buttonStrip
+                    // The preview keeps at least about half the screen; a tall tray (large text) scrolls instead.
+                    tray(maxHeight: proxy.size.height * 0.5)
+                }
             }
         }
-        .onChange(of: model.tray) { before, after in feel(before, after) }
+        .onChange(of: model.tray) { before, after in
+            feel(before, after)
+            // Android's live regions: a card added, saved for review, found valuable or taken back is said aloud.
+            if let text = ScanAnnouncements.text(before, after, primary: model.priceSource) { ScanAnnouncements.post(text) }
+        }
         .onChange(of: model.milestone) { before, after in
             // A set milestone (#169) gets its own, stronger feel, once per milestone.
             if let after, after != before { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
@@ -327,6 +354,7 @@ private struct ScanLive<Preview: View>: View {
         .task(id: haloDecision) { await playHalo(haloDecision) }
         .sheet(item: $sheet) { sheet in
             sheetContent(sheet)
+                .escapeDismisses()
                 .presentationDragIndicator(.visible)
                 .presentationDetents(sheet == .receipt ? [.large] : [.medium, .large])
         }
@@ -334,10 +362,21 @@ private struct ScanLive<Preview: View>: View {
 
     // MARK: Camera
 
-    private var cameraArea: some View {
+    /// The readings under the status chip, as the camera area stacks them.
+    private var reading: some View {
+        ScanCameraReading(
+            engine: model.engineState, viewfinder: model.viewfinder, hit: model.hit, priceSource: model.priceSource,
+            paused: model.paused, problem: camera.problem, onResume: { model.setPaused(false) }
+        )
+    }
+
+    /// `readings` false leaves the reading to the caller (it sits under the picture, not over it).
+    private func cameraArea(readings: Bool) -> some View {
         let viewfinder = model.viewfinder
         return ZStack {
+            // The picture itself says nothing a screen reader could use; the status, the reading and the tray do.
             preview()
+                .accessibilityHidden(true)
             if viewfinder.frameWidth > 0 {
                 ScanFrameOverlay(
                     frameWidth: viewfinder.frameWidth,
@@ -368,11 +407,10 @@ private struct ScanLive<Preview: View>: View {
             // The status chip, then the reading under it: stacked, so a larger font moves the reading down (#218).
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 ScanLiveStatus(paused: model.paused, ready: !model.engineState.isLoading, cameraOff: camera.problem != nil)
-                ScanCameraReading(
-                    engine: model.engineState, viewfinder: viewfinder, hit: model.hit, priceSource: model.priceSource,
-                    paused: model.paused, problem: camera.problem, onResume: { model.setPaused(false) }
-                )
-                .padding(.horizontal, Spacing.xs)
+                if readings {
+                    reading
+                        .padding(.horizontal, Spacing.xs)
+                }
             }
             .padding(.horizontal, Spacing.gutter)
             .padding(.vertical, Spacing.md)
@@ -381,7 +419,11 @@ private struct ScanLive<Preview: View>: View {
     }
 
     private var buttonStrip: some View {
-        HStack(spacing: Spacing.sm) {
+        // The buttons go under each other at the accessibility sizes: side by side, their words broke by letters.
+        let strip = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: Spacing.sm))
+        return strip {
             ScanCameraButton(
                 title: ScanLabels.string(model.paused ? "scan_resume" : "scan_pause"),
                 icon: model.paused ? .play : .pause
@@ -403,7 +445,9 @@ private struct ScanLive<Preview: View>: View {
 
     // MARK: Tray
 
-    private func tray(maxHeight: CGFloat) -> some View {
+    /// `inline`: laid out at its full height inside a scroll view of the screen's own.
+    private func tray(maxHeight: CGFloat, inline: Bool = false) -> some View {
+        let scrolls = scrollable && !inline
         let content = ScanTrayContent(
             model: model,
             onOpenReview: actions.openReview,
@@ -417,7 +461,7 @@ private struct ScanLive<Preview: View>: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: PearlShapes.extraLarge, topTrailingRadius: PearlShapes.extraLarge,
                                            style: .circular)
         return Group {
-            if scrollable {
+            if scrolls {
                 ViewThatFits(in: .vertical) {
                     content
                     ScrollView { content }
@@ -426,8 +470,8 @@ private struct ScanLive<Preview: View>: View {
                 content
             }
         }
-        .frame(maxHeight: scrollable ? maxHeight : nil)
-        .fixedSize(horizontal: false, vertical: !scrollable)
+        .frame(maxHeight: scrolls ? maxHeight : nil)
+        .fixedSize(horizontal: false, vertical: !scrolls)
         .background(Pearl.surface, in: shape)
         // The sheet's rounded top gets a hairline: in dark mode the page and the camera ground are nearly the same
         // (#221). Only the top, so it never doubles the tab bar's own line below.

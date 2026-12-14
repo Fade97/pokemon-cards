@@ -189,6 +189,7 @@ struct SetShareSheetContent: View {
 
     @State private var headerHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The smallest the share preview gets on a very short window: still a recognisable picture.
     private static let previewMin: CGFloat = 160
@@ -203,7 +204,7 @@ struct SetShareSheetContent: View {
                                 main(width: proxy.size.width, previewMax: previewMax(room: proxy.size.height - footerHeight))
                                     .onChange(of: model.numbersShown) { _, shown in
                                         // Opened, the numbers come into view at once instead of waiting below the fold (#250).
-                                        if shown { withAnimation { scroll.scrollTo(Self.numbersId, anchor: .top) } }
+                                        if shown { withPearlAnimation(reduced: reduceMotion) { scroll.scrollTo(Self.numbersId, anchor: .top) } }
                                     }
                                     .onChange(of: model.tab) { _, _ in scroll.scrollTo(Self.topId, anchor: .top) }
                             }

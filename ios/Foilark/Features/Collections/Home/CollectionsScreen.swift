@@ -54,6 +54,7 @@ struct CollectionsScreen: View {
         .sheet(isPresented: $recapShown, onDismiss: { model.closeRecap() }) {
             if let recap = model.recap {
                 CollectionsHome.RecapSheet(recap: recap, onDone: { model.closeRecap() })
+                    .escapeDismisses()
                     .presentationDetents([.large])
             }
         }
@@ -312,8 +313,16 @@ private struct HomeFeaturedSet: View {
     let change: (any WeeklyTrend)?
     let action: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let set = row.completion
+        // At the accessibility sizes the value goes under the count, left-aligned: beside it, it had a few letters of width.
+        let stacked = typeSize.isAccessibilitySize
+        let bottom = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        let valueAlignment: TextAlignment = stacked ? .leading : .trailing
         FoilCover(onClickLabel: CollectionsHome.text("collections_open_set"), action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 0) {
@@ -343,7 +352,7 @@ private struct HomeFeaturedSet: View {
                 HomeCardFan(cards: row.art, printedTotal: set.printedTotal)
                     .padding(.vertical, Spacing.md)
                 // Top-aligned: the count lines up with the value, not between it and its coverage line (#218).
-                HStack(alignment: .top, spacing: 0) {
+                bottom {
                     // "collected" and "+N secret" under the count, so the value column keeps its width (#221).
                     VStack(alignment: .leading, spacing: 0) {
                         CollectionsHome.progressText(row.progress.base, set.printedTotal)
@@ -360,13 +369,13 @@ private struct HomeFeaturedSet: View {
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     if let amount = CollectionsHome.amount(row) {
-                        VStack(alignment: .trailing, spacing: 0) {
+                        VStack(alignment: stacked ? .leading : .trailing, spacing: 0) {
                             // A partial value says so before its amount (#250).
                             if let coverage = CollectionsHome.valueCoverage(row) {
                                 Text(coverage)
                                     .pearlText(.bodySmall)
                                     .foregroundStyle(Pearl.onSurfaceVariant)
-                                    .multilineTextAlignment(.trailing)
+                                    .multilineTextAlignment(valueAlignment)
                             }
                             Text(verbatim: amount)
                                 .pearlText(.labelLarge)
@@ -376,26 +385,26 @@ private struct HomeFeaturedSet: View {
                                     parts: parts,
                                     style: .bodySmall,
                                     color: Pearl.onSurfaceVariant,
-                                    alignment: .trailing,
+                                    alignment: valueAlignment,
                                     separator: ", "
                                 )
                             }
                             // With the value it describes, right-aligned, not over the completion bar (#250).
                             if let change {
-                                CollectionsHome.WeeklyChangeLine(change: change, alignment: .trailing)
+                                CollectionsHome.WeeklyChangeLine(change: change, alignment: valueAlignment)
                                     .padding(.top, Spacing.xs)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.leading, Spacing.sm)
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
+                        .padding(.leading, stacked ? 0 : Spacing.sm)
                     } else if set.copies > 0 {
                         // Owned but unpriced: said here too, where a price would be.
                         Text(CollectionsHome.text("collections_not_priced", CollectionsHome.marketName(row.source)))
                             .pearlText(.bodySmall)
                             .foregroundStyle(Pearl.onSurfaceVariant)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.leading, Spacing.sm)
+                            .multilineTextAlignment(valueAlignment)
+                            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
+                            .padding(.leading, stacked ? 0 : Spacing.sm)
                     }
                 }
                 CompletionBar(owned: row.progress.base, total: set.printedTotal)
@@ -650,8 +659,10 @@ private struct HomeWantedRow: View {
                     .frame(minHeight: 56)
                     .padding(.vertical, Spacing.sm)
                     .contentShape(Rectangle())
+                    .focusRing(RoundedRectangle.pearl(PearlShapes.small), gap: -2)
                 }
                 .buttonStyle(PearlPlainButtonStyle())
+                .focusEffectDisabled()
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(CollectionsHome.text("collections_open_card"))
                 TextAction(

@@ -21,9 +21,14 @@ struct SetDetailScreen: View {
     var languageSheetShown = false
 
     @State private var languageSheet = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = model.state
+        // The bar's two words go under each other at the accessibility sizes: side by side, "Share" broke to "Shar / e".
+        let barActions = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
         DetailScaffold(
             title: state.detail?.set.name ?? "",
             onBack: {
@@ -32,6 +37,7 @@ struct SetDetailScreen: View {
             },
             actions: {
                 if state.detail != nil {
+                    barActions {
                     if let onShare {
                         TextAction(
                             String(localized: "set_share_action"),
@@ -49,6 +55,7 @@ struct SetDetailScreen: View {
                     )
                     // The bar pads its actions by 4 pt; this puts the word's end on the 20 pt gutter (#218).
                     .padding(.trailing, Spacing.xs)
+                    }
                 }
             },
             bottomBar: {
@@ -196,6 +203,7 @@ private struct SetDetailGrid: View {
                 selected: state.selectedLanguages,
                 onToggle: { model.toggleLanguage($0) }
             )
+            .escapeDismisses()
         }
     }
 
@@ -234,13 +242,19 @@ private struct SetDetailSlotGrid<Cell: View>: View {
         self.cell = cell
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
+
+    /// At the accessibility sizes the slots grow with the text (to at most 2.2×), so a number stays as large as it can
+    /// without the grid turning into one column; at the other sizes it is the fixed width of Compose's adaptive cells.
     private var minimumWidth: CGFloat {
-        switch (compact, regular) {
+        let base: CGFloat = switch (compact, regular) {
         case (true, false): 56
         case (true, true): 72
         case (false, false): 76
         case (false, true): 104
         }
+        return typeSize.isAccessibilitySize ? base * min(max(textScale, 1), 2.2) : base
     }
 
     private var horizontalSpacing: CGFloat { compact ? Spacing.xs : Spacing.sm }

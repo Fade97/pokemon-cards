@@ -47,7 +47,7 @@ struct CollectionDetailScreen: View {
             content: { content(state) }
         )
         .sheet(isPresented: $editing) {
-            if let collection = model.state.collection { editContent(collection) }
+            if let collection = model.state.collection { editContent(collection).escapeDismisses() }
         }
     }
 

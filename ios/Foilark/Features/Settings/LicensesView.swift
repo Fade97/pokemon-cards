@@ -37,6 +37,7 @@ private struct LicensesHost: View {
             .task { libraries = await source.load() }
             .sheet(item: $open) { library in
                 LicenseSheet(library: library, onClose: { open = nil })
+                    .escapeDismisses()
             }
             .toolbar(.hidden, for: .navigationBar)
     }

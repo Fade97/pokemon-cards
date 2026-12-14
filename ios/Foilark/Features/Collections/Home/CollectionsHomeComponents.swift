@@ -48,7 +48,11 @@ extension CollectionsHome {
         var trailing: AnyView? = nil
         let action: () -> Void
 
+        @Environment(\.dynamicTypeSize) private var typeSize
+
         var body: some View {
+            // At the accessibility sizes the trailing block (count and bar) sits under the texts instead of beside them.
+            let stacked = typeSize.isAccessibilitySize
             Button(action: action) {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -60,7 +64,7 @@ extension CollectionsHome {
                             Text(title)
                                 .pearlText(.titleMedium)
                                 .foregroundStyle(Pearl.onSurface)
-                                .lineLimit(2)
+                                .lineLimit(stacked ? nil : 2)
                                 .multilineTextAlignment(.leading)
                             if let subtitleLines {
                                 JoinedText(groups: subtitleLines, style: .bodySmall, color: Pearl.onSurfaceVariant, groupLines: true)
@@ -74,10 +78,15 @@ extension CollectionsHome {
                                     .padding(.top, Spacing.xxs)
                             }
                             below
+                            if stacked, let trailing {
+                                trailing
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, Spacing.sm)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Spacer().frame(width: Spacing.md)
-                        trailing
+                        if !stacked { trailing }
                         PearlIconView(.chevronRight, size: 20)
                             .foregroundStyle(Pearl.onSurfaceVariant)
                             .padding(.leading, Spacing.xs)
@@ -131,21 +140,25 @@ extension CollectionsHome {
         var body: some View {
             let priced = (value?.amountMinor ?? 0) > 0
             VStack(alignment: .leading, spacing: 0) {
-                if let label {
-                    Text(label).pearlText(.bodySmall).foregroundStyle(Pearl.onSurfaceVariant)
-                }
-                Group {
-                    if let value, priced {
-                        Text(verbatim: Money.format(value.amountMinor, currency: value.currency))
-                            .pearlText(.displayMedium)
-                            .foregroundStyle(Pearl.onSurface)
-                    } else {
-                        Text(CollectionsHome.text("collections_no_prices"))
-                            .pearlText(.headlineSmall)
-                            .foregroundStyle(Pearl.onSurfaceVariant)
+                // The market's name and the amount are one thing to VoiceOver: "Cardmarket trend, €152.50", not a bare amount.
+                VStack(alignment: .leading, spacing: 0) {
+                    if let label {
+                        Text(label).pearlText(.bodySmall).foregroundStyle(Pearl.onSurfaceVariant)
                     }
+                    Group {
+                        if let value, priced {
+                            Text(verbatim: Money.format(value.amountMinor, currency: value.currency))
+                                .pearlText(.displayMedium)
+                                .foregroundStyle(Pearl.onSurface)
+                        } else {
+                            Text(CollectionsHome.text("collections_no_prices"))
+                                .pearlText(.headlineSmall)
+                                .foregroundStyle(Pearl.onSurfaceVariant)
+                        }
+                    }
+                    .padding(.top, Spacing.xs)
                 }
-                .padding(.top, Spacing.xs)
+                .accessibilityElement(children: .combine)
                 let details = CollectionsHome.valueDetails(value: value, priceDate: priceDate)
                 if !details.isEmpty {
                     // One line while it fits, else each part on its own line: never a lone "·" at a line end.

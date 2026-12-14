@@ -12,8 +12,8 @@ enum Pearl {
     static let paper = role(\.background)
     static let raised = role(\.surfaceContainer)
     static let ink = role(\.onSurface)
-    static let sub = role(\.onSurfaceVariant)
-    static let line = role(\.outlineVariant)
+    static let sub = role(\.onSurfaceVariant, contrastBlend: 0.45)
+    static let line = role(\.outlineVariant, contrastBlend: 0.60)
     static let seaGlass = role(\.primary)
     static let selection = role(\.primaryContainer)
     static let onSelection = role(\.onPrimaryContainer)
@@ -38,15 +38,15 @@ enum Pearl {
     static let surface = role(\.surface)
     static let onSurface = role(\.onSurface)
     static let surfaceVariant = role(\.surfaceVariant)
-    static let onSurfaceVariant = role(\.onSurfaceVariant)
+    static let onSurfaceVariant = role(\.onSurfaceVariant, contrastBlend: 0.45)
     static let inverseSurface = role(\.inverseSurface)
     static let inverseOnSurface = role(\.inverseOnSurface)
     static let error = role(\.error)
     static let onError = role(\.onError)
     static let errorContainer = role(\.errorContainer)
     static let onErrorContainer = role(\.onErrorContainer)
-    static let outline = role(\.outline)
-    static let outlineVariant = role(\.outlineVariant)
+    static let outline = role(\.outline, contrastBlend: 0.55)
+    static let outlineVariant = role(\.outlineVariant, contrastBlend: 0.60)
     static let surfaceBright = role(\.surfaceBright)
     static let surfaceDim = role(\.surfaceDim)
     static let surfaceContainerLowest = role(\.surfaceContainerLowest)
@@ -69,7 +69,7 @@ enum Pearl {
     }
     static let ownedSlot = role(\.ownedSlot)
     static let onOwnedSlot = role(\.onOwnedSlot)
-    static let missingSlotOutline = role(\.missingSlotOutline)
+    static let missingSlotOutline = role(\.missingSlotOutline, contrastBlend: 0.50)
     static let onMissingSlot = role(\.onMissingSlot)
 
     // MARK: Helpers
@@ -81,8 +81,35 @@ enum Pearl {
         })
     }
 
-    private static func role(_ keyPath: KeyPath<PearlScheme, UInt32>) -> Color {
-        dynamic(light: PearlScheme.light[keyPath: keyPath], dark: PearlScheme.dark[keyPath: keyPath])
+    /// Like `dynamic`, and with Increase Contrast on (Settings → Accessibility → Display & Text Size) the colour moves
+    /// `contrastBlend` (0…1) of the way to `ink` in its appearance: the quiet roles (outlines, secondary text) get
+    /// stronger, the loud ones stay as they are.
+    static func dynamic(light: UInt32, dark: UInt32, lightInk: UInt32, darkInk: UInt32, contrastBlend: CGFloat) -> Color {
+        Color(uiColor: UIColor { traits in
+            let isDark = traits.userInterfaceStyle == .dark
+            let base = isDark ? dark : light
+            guard traits.accessibilityContrast == .high, contrastBlend > 0 else { return UIColor(hex: base) }
+            return UIColor(hex: blend(base, toward: isDark ? darkInk : lightInk, by: contrastBlend))
+        })
+    }
+
+    /// `from` moved `amount` of the way to `to`, per channel (`0xRRGGBB`).
+    static func blend(_ from: UInt32, toward to: UInt32, by amount: CGFloat) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            let a = CGFloat((from >> shift) & 0xFF), b = CGFloat((to >> shift) & 0xFF)
+            return UInt32((a + (b - a) * amount).rounded()) & 0xFF
+        }
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0)
+    }
+
+    /// `contrastBlend` is how far Increase Contrast moves the role toward the text colour; the quiet roles (outlines,
+    /// secondary text) pass one, the others stay as designed.
+    private static func role(_ keyPath: KeyPath<PearlScheme, UInt32>, contrastBlend: CGFloat = 0) -> Color {
+        dynamic(
+            light: PearlScheme.light[keyPath: keyPath], dark: PearlScheme.dark[keyPath: keyPath],
+            lightInk: PearlScheme.light.onSurface, darkInk: PearlScheme.dark.onSurface,
+            contrastBlend: contrastBlend
+        )
     }
 }
 

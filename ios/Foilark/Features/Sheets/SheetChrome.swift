@@ -57,6 +57,7 @@ private struct PearlSheetModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                 keyboardUp = false
             }
+            .escapeDismisses()
             .presentationDetents(detents)
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(PearlShapes.extraLarge)

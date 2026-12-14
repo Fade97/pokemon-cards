@@ -578,6 +578,9 @@ private struct ViewerBar: View {
     let foilHint: String?
     let onClose: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     /// The scrim under the bar fades out over this much padding below the bar's content.
     private static let scrimFade = Spacing.lg
 
@@ -599,7 +602,8 @@ private struct ViewerBar: View {
                 Text(verbatim: label)
                     .pearlText(.titleSmall)
                     .foregroundStyle(PearlCamera.content)
-                    .lineLimit(2)
+                    // The whole name at the accessibility sizes: the bar grows instead of cutting it.
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .truncationMode(.tail)
                     .accessibilityAddTraits(.isHeader)
                 ForEach([position, foilNote, foilHint].compactMap { $0 }, id: \.self) { line in
@@ -625,8 +629,8 @@ private struct ViewerBar: View {
                 let fadeFrom = height > 0 ? min(max((height - Self.scrimFade) / height, 0), 1) : 0
                 LinearGradient(
                     stops: [
-                        .init(color: PearlCamera.background.opacity(0.92), location: 0),
-                        .init(color: PearlCamera.background.opacity(0.85), location: fadeFrom),
+                        .init(color: PearlCamera.background.opacity(reduceTransparency ? 1 : 0.92), location: 0),
+                        .init(color: PearlCamera.background.opacity(reduceTransparency ? 1 : 0.85), location: fadeFrom),
                         .init(color: .clear, location: 1),
                     ],
                     startPoint: .top,

@@ -114,8 +114,9 @@ struct ScanLatest: View {
         .accessibilityElement(children: .combine)
 
         if let added = last.asAdded {
-            Button { onOpenCard(added.card) } label: { row }
+            Button { onOpenCard(added.card) } label: { row.focusRing(RoundedRectangle.pearl(PearlShapes.large)) }
                 .buttonStyle(PearlPlainButtonStyle())
+                .focusEffectDisabled()
                 .accessibilityHint(Text(ScanLabels.cardTitle(added.card)))
         } else {
             row

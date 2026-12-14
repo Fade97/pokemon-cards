@@ -43,6 +43,7 @@ struct NumberOverTotal: View {
     private let totalColor: Color
     @ScaledMetric private var size: CGFloat
     @ScaledMetric private var lineHeight: CGFloat
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     init(
         number: String,
@@ -61,12 +62,13 @@ struct NumberOverTotal: View {
     }
 
     var body: some View {
-        let font = style.font(scaledSize: size)
-        let extra = lineHeight - style.uiFont(scaledSize: size).lineHeight
+        let bold = legibilityWeight == .bold
+        let font = style.font(scaledSize: size, bold: bold)
+        let extra = lineHeight - style.uiFont(scaledSize: size, bold: bold).lineHeight
         let main = Text(number).font(font).foregroundStyle(color)
         let combined: Text
         if let total {
-            let totalFont = style.withWeight(500).font(scaledSize: size)
+            let totalFont = style.withWeight(500).font(scaledSize: size, bold: bold)
             combined = main + Text("/" + total).font(totalFont).foregroundStyle(totalColor)
         } else {
             combined = main
@@ -74,6 +76,9 @@ struct NumberOverTotal: View {
         return combined
             .tracking(style.tracking * size)
             .lineLimit(1)
+            // At the accessibility sizes "006/165" at the display size is wider than the screen: it shrinks to fit
+            // (never past 40 %), rather than ending in an ellipsis. The height follows the shrunk text.
+            .minimumScaleFactor(0.4)
             .padding(.vertical, extra / 2)
     }
 }

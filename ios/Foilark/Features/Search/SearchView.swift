@@ -302,6 +302,7 @@ private struct SearchField: View {
     var snapshot = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var focused: Bool { focus.wrappedValue || highlighted }
 
@@ -321,8 +322,11 @@ private struct SearchField: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                TextField("", text: $text)
+                // At the accessibility sizes the floating label would sit on the typed text: the label is the placeholder
+                // there instead, and shrinks to fit the line.
+                TextField(typeSize.isAccessibilitySize ? String(localized: "search_field") : "", text: $text)
                     .pearlText(.bodyLarge)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
                     .foregroundStyle(Pearl.onSurface)
                     .tint(Pearl.primary)
                     .focused(focus)
@@ -350,6 +354,7 @@ private struct SearchField: View {
         .onTapGesture { focus.wrappedValue = true }
         .overlay(shape.strokeBorder(focused ? Pearl.primary : Pearl.outline, lineWidth: focused ? 2 : 1))
         .overlay(alignment: .topLeading) {
+            if !typeSize.isAccessibilitySize {
             Text(String(localized: "search_field"))
                 .pearlText(floated ? .bodySmall : .bodyLarge)
                 .foregroundStyle(accent)
@@ -361,6 +366,7 @@ private struct SearchField: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .animation(reduceMotion ? nil : PearlMotion.quick, value: floated)
+            }
         }
     }
 }
@@ -550,9 +556,13 @@ private struct SearchResultRow: View {
     let keyboardShown: Bool
     let action: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var card: CardEntity { hit.card }
 
     var body: some View {
+        // Two lines each, until the text is large: then a name or a set is shown whole instead of cut.
+        let lines: Int? = typeSize.isAccessibilitySize ? nil : 2
         VStack(alignment: .leading, spacing: 0) {
             Button(action: action) {
                 HStack(alignment: .center, spacing: 0) {
@@ -568,13 +578,13 @@ private struct SearchResultRow: View {
                         Text(card.name)
                             .pearlText(.titleSmall)
                             .foregroundStyle(Pearl.onSurface)
-                            .lineLimit(2)
+                            .lineLimit(lines)
                             .truncationMode(.tail)
                         // "151, English" as on Review's candidates and the card's own screen (#250).
                         Text(SearchLabels.setAndLanguage(setName: hit.setName, language: card.language))
                             .pearlText(.bodySmall)
                             .foregroundStyle(Pearl.onSurfaceVariant)
-                            .lineLimit(2)
+                            .lineLimit(lines)
                             .truncationMode(.tail)
                         if hit.owned > 0 {
                             // Last, with the check, as on the card's own screen: number and name stay together at any
