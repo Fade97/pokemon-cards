@@ -19,7 +19,8 @@ internal enum class Sleeve(val title: Int) {
 }
 
 internal enum class Holder(val title: Int) {
-    NONE(R.string.capture_none), TOP_LOADER(R.string.capture_toploader), GRADING_CASE(R.string.capture_case),
+    NONE(R.string.capture_none), TOP_LOADER(R.string.capture_toploader),
+    GRADING_CASE(R.string.capture_case), BINDER(R.string.capture_binder),
 }
 
 internal enum class SplitPart(val title: Int) {

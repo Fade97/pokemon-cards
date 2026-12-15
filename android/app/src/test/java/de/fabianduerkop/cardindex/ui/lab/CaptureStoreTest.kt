@@ -26,11 +26,11 @@ class CaptureStoreTest {
                     Holder.entries.map { holder -> PhotoLabels(subject, sleeve, holder, part) }
                 } }
             }
-        assertEquals(64, samples.size)
+        assertEquals(85, samples.size)
         samples.forEachIndexed { index, labels -> store.add(image, labels, gallery = index % 2 == 0) }
         val loaded = store.load()
         assertEquals(samples, loaded.map { it.labels })
-        assertEquals(64, loaded.distinctBy { it.id }.size)
+        assertEquals(samples.size, loaded.distinctBy { it.id }.size)
         loaded.forEachIndexed { i, photo ->
             assertEquals(i % 2 == 0, photo.gallery)
             assertEquals("entire original frame", photo.image.readText())
@@ -38,9 +38,13 @@ class CaptureStoreTest {
         val json = JSONObject(File(dir, "session.json").readText()).getJSONArray("photos")
         assertEquals("no_card", json.getJSONObject(0).getString("subject"))
         assertFalse(json.getJSONObject(0).has("part"))
-        assertEquals("together", json.getJSONObject(63).getString("part"))
-        assertEquals("grading_case", json.getJSONObject(63).getString("holder"))
-        assertEquals("double", json.getJSONObject(63).getString("sleeve"))
+        for ((holder, key) in listOf(Holder.GRADING_CASE to "grading_case", Holder.BINDER to "binder")) {
+            val labels = first.copy(part = SplitPart.TOGETHER, holder = holder)
+            val row = json.getJSONObject(samples.indexOf(labels))
+            assertEquals("together", row.getString("part"))
+            assertEquals(key, row.getString("holder"))
+            assertEquals("double", row.getString("sleeve"))
+        }
         assertNull(loaded.last().pairId)
     }
 

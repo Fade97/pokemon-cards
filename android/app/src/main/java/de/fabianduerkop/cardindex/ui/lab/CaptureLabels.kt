@@ -215,7 +215,7 @@ internal fun LabelEditor(
         }
         if (labels.subject != CardSubject.NO_CARD) {
             Choices(R.string.capture_sleeve, Sleeve.entries, labels.sleeve, { it.title }) { labels = labels.copy(sleeve = it) }
-            val holders = if (tilt) listOf(Holder.NONE, Holder.TOP_LOADER) else Holder.entries
+            val holders = if (tilt) Holder.entries - Holder.GRADING_CASE else Holder.entries
             Choices(R.string.capture_holder, holders, labels.holder, { it.title }) { labels = labels.copy(holder = it) }
         }
         if (photo == null) {
