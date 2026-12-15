@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -86,31 +87,41 @@ internal fun TiltStatus(vm: LabViewModel, burst: BurstState, labels: PhotoLabels
         current == null || !live.stable -> stringResource(R.string.tilt_hold)
         else -> stringResource(R.string.tilt_ready, current.name, current.key)
     }
-    // A resizing PreviewView can reconfigure CameraX right as the burst starts. Reserve
-    // both lines and the progress track throughout detection, recording and completion.
+    val saved = when {
+        burst.savedFinish != null -> stringResource(R.string.tilt_saved_prediction, burst.saved,
+            burst.savedFinish.description(showScore = false))
+        burst.saved > 0 -> stringResource(R.string.tilt_saved_count, burst.saved)
+        prediction != null && labels.forBurst(BurstLight.ROOM, false) == null -> stringResource(R.string.tilt_label_note)
+        prediction != null -> stringResource(R.string.tilt_preview_hint)
+        else -> ""
+    }
+    TiltStatusContent(hint, prediction, saved, count?.let { it.toFloat() / burst.frames })
+}
+
+@Composable
+internal fun TiltStatusContent(hint: String, prediction: FinishPrediction?, saved: String, progress: Float?) {
+    // CameraX may reconfigure the stream even for a one-pixel change in PreviewView height.
+    // Reserve the same two title lines and one caption for every state, including empty text.
+    val typography = MaterialTheme.typography
+    val density = LocalDensity.current
+    val titleLine = with(density) { typography.titleSmall.lineHeight.toDp() }
+    val captionLine = with(density) { typography.bodySmall.lineHeight.toDp() }
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Column {
-            val lines = if (prediction == null) 2 else 1
-            Text(hint, style = MaterialTheme.typography.titleSmall, minLines = lines, maxLines = lines,
+        Column(Modifier.height(titleLine * 2)) {
+            Text(hint, Modifier.weight(1f),
+                style = typography.titleSmall, maxLines = if (prediction == null) 2 else 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (prediction != null) {
-                Text(prediction.description(), style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                Text(prediction.description(), Modifier.weight(1f), style = typography.titleSmall, maxLines = 1,
                     color = MaterialTheme.colorScheme.primary, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            val saved = when {
-                burst.savedFinish != null -> stringResource(R.string.tilt_saved_prediction, burst.saved,
-                    burst.savedFinish.description(showScore = false))
-                burst.saved > 0 -> stringResource(R.string.tilt_saved_count, burst.saved)
-                prediction != null && labels.forBurst(BurstLight.ROOM, false) == null -> stringResource(R.string.tilt_label_note)
-                prediction != null -> stringResource(R.string.tilt_preview_hint)
-                else -> ""
-            }
-            Text(if (count == null) saved else "", style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (count != null) {
-                LinearProgressIndicator(progress = { count.toFloat() / burst.frames }, modifier = Modifier.fillMaxWidth())
+        Box(Modifier.fillMaxWidth().height(captionLine), contentAlignment = Alignment.CenterStart) {
+            if (progress == null) {
+                Text(saved, style = typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            } else {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -197,9 +198,13 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
             )
         }
         // Result below the camera; "Details" adds candidates, timings and the lab settings (scrollable).
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = if (details) 380.dp else 150.dp).verticalScroll(rememberScrollState()),
-        ) {
+        // Keep the live preview steady when a match or its finish estimate appears.
+        val panel = when {
+            details -> Modifier.heightIn(max = 380.dp)
+            still != null -> Modifier.heightIn(max = 150.dp)
+            else -> Modifier.height(150.dp)
+        }
+        Column(panel.fillMaxWidth().verticalScroll(rememberScrollState())) {
             val result = still?.result ?: if (still == null) live.result else null
             val identified = result != null && result.best.similarity >= minSimilarity
             ResultPanel(
