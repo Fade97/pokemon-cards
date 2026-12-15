@@ -74,6 +74,17 @@ class FinishBurstTest {
     }
 
     @Test
+    fun binderBurstsKeepTheSleeveAsASeparateLabel() {
+        for (sleeve in Sleeve.entries) {
+            val photo = PhotoLabels(CardSubject.HOLO, sleeve, Holder.BINDER)
+            val labels = checkNotNull(photo.forBurst(BurstLight.ROOM, false))
+            val json = burstJson("test", "me04-049", "de", labels, false, emptyList(), "now", "device", "develop")
+            assertEquals("binder", json.getString("holder"))
+            assertEquals(sleeve.name.lowercase(), json.getString("sleeve"))
+        }
+    }
+
+    @Test
     fun tiltBurstKeepsSleeveUnderTopLoaderAndTheObservedLight() {
         val photo = PhotoLabels(CardSubject.REVERSE_HOLO, Sleeve.DOUBLE, Holder.TOP_LOADER)
         val r = BurstRecorder("de/me04-049", checkNotNull(photo.forBurst(BurstLight.DAYLIGHT, true)), torch = true)

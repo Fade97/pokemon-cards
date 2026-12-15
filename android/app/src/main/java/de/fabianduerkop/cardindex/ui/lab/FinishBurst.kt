@@ -137,6 +137,7 @@ internal fun PhotoLabels.forBurst(ambient: BurstLight, torch: Boolean): BurstLab
     val protection = when (holder) {
         Holder.GRADING_CASE -> return null
         Holder.TOP_LOADER -> BurstHolder.TOPLOADER
+        Holder.BINDER -> BurstHolder.BINDER
         Holder.NONE -> when (sleeve) {
             Sleeve.NONE -> BurstHolder.BARE
             Sleeve.SINGLE -> BurstHolder.PENNY_SLEEVE

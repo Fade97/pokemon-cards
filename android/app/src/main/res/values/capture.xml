@@ -21,6 +21,7 @@
     <string name="capture_double">Double sleeve</string>
     <string name="capture_toploader">Top loader</string>
     <string name="capture_case">Grading case</string>
+    <string name="capture_binder">Binder</string>
     <string name="capture_bare">Unprotected</string>
     <string name="capture_background">Background only</string>
     <string name="capture_reset">Reset</string>

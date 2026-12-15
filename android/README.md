@@ -182,6 +182,7 @@ Open **Settings → Developer tools → Lab**. Choose **Labels** before taking a
 The shutter records the whole image even for **No card**, without using a detector, OCR or
 language pack. **Gallery** opens a preview. Tap the check mark to save a copy or discard it.
 The original gallery item stays untouched. Labels carry over to the next shot.
+For a card in a binder pocket, select **Holder → Binder** and choose its sleeve separately.
 
 For **Split card**, choose **First half**, take the photo, then photograph the counterpart.
 The lab selects **Second half** automatically. Only consecutive first and second halves are
@@ -214,7 +215,7 @@ The recorder saves eight matching frames at least 200 ms apart. If the card leav
 to continue. Tap the square or Back to discard a partial burst. Leaving the camera also cancels it.
 
 Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
-rectified crops and a `burst.json` manifest. The top loader takes priority for `holder`, and the optional
+rectified crops and a `burst.json` manifest. A top loader or binder takes priority for `holder`, and the optional
 `sleeve` field keeps the sleeve underneath it. Burst capture leaves the photo history and undo list unchanged.
 
 ```sh
