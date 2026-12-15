@@ -2,9 +2,11 @@
 package de.fabianduerkop.cardindex.ui.lab
 
 import android.Manifest
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,6 +76,17 @@ internal fun CaptureLabScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm:
         vm.notices.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
     var tilt by rememberSaveable { mutableStateOf(false) }
+    // Keep the starting layout even when Android's screen auto-rotate is on.
+    // Either orientation is fine, but switching mid-tilt resizes the preview.
+    if (tilt) {
+        LocalActivity.current?.let { activity ->
+            DisposableEffect(activity) {
+                val previous = activity.requestedOrientation
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                onDispose { activity.requestedOrientation = previous }
+            }
+        }
+    }
     // Load the engine only when tilt capture is requested. Photo-only sessions need no packs.
     val recorder = if (tilt) viewModel<LabViewModel>() else null
     val burst = recorder?.burst?.collectAsStateWithLifecycle()?.value

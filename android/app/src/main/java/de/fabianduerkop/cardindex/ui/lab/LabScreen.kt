@@ -2,6 +2,7 @@
 package de.fabianduerkop.cardindex.ui.lab
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -288,9 +289,17 @@ internal fun outlineColor(live: LiveState, camera: CameraColors): Color = when {
 }
 
 /** Both diagnostics and tilt capture use the same frame size, format and recognition worker. */
-internal fun LabViewModel.analysisCamera(context: android.content.Context, tilt: Boolean): LifecycleCameraController {
+internal fun LabViewModel.analysisCamera(context: Context, tilt: Boolean): LifecycleCameraController =
+    labCameraController(context, tilt).apply {
+        setImageAnalysisAnalyzer(worker) { image -> analyze(image, tilt) }
+    }
+
+internal fun labCameraController(context: Context, tilt: Boolean): LifecycleCameraController {
     val fourThree = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
     return LifecycleCameraController(context).apply {
+        // Tilting over a flat card can rotate analysis alone, swapping the guide's width and height.
+        // Keep burst frames in the preview's orientation for both detection and drawing.
+        isAutoRotationEnabled = !tilt
         setEnabledUseCases(CameraController.IMAGE_ANALYSIS or (if (tilt) 0 else CameraController.IMAGE_CAPTURE))
         previewResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()
         imageAnalysisResolutionSelector = ResolutionSelector.Builder()
@@ -302,7 +311,6 @@ internal fun LabViewModel.analysisCamera(context: android.content.Context, tilt:
         imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
         imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
         imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-        setImageAnalysisAnalyzer(worker) { image -> analyze(image, tilt) }
         // Same optics as Scan (#197, #199): zoom and focus fitted to the guide, a tap refocuses on its centre.
         isTapToFocusEnabled = false
         isPinchToZoomEnabled = false
