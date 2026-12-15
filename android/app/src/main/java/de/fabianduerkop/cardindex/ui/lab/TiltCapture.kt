@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.fabianduerkop.cardindex.R
+import de.fabianduerkop.cardindex.model.Finish
+import de.fabianduerkop.cardindex.ui.collections.label
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import de.fabianduerkop.cardindex.ui.theme.Spacing
@@ -50,17 +52,36 @@ internal fun CaptureModeSwitch(tilt: Boolean, enabled: Boolean, onChange: (Boole
 }
 
 @Composable
+internal fun FinishPrediction.description(showScore: Boolean = true): String {
+    @Composable fun Finish.title() = stringResource(if (this == Finish.NORMAL) R.string.capture_standard else label())
+    return when (this) {
+        is FinishPrediction.Sampling -> stringResource(R.string.tilt_progress, frames, BurstRecorder.DEFAULT_FRAMES)
+        is FinishPrediction.Catalog -> stringResource(R.string.tilt_catalog, finish.title())
+        is FinishPrediction.Estimate -> {
+            val verdict = finish?.title() ?: stringResource(R.string.tilt_unsure)
+            if (showScore) stringResource(R.string.tilt_prediction, verdict, reverseScore)
+            else stringResource(R.string.tilt_verdict, verdict)
+        }
+        FinishPrediction.TooStill -> stringResource(R.string.tilt_more)
+        FinishPrediction.Glare -> stringResource(R.string.tilt_glare)
+        FinishPrediction.Unsupported -> stringResource(R.string.tilt_unsupported)
+    }
+}
+
+@Composable
 internal fun TiltStatus(vm: LabViewModel, burst: BurstState, labels: PhotoLabels) {
     val engine by vm.engineState.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val card = live.result?.best?.card
     val current = card?.takeUnless { live.outdated }
     val count = burst.recording
+    val prediction = live.finish?.takeIf { current != null && count == null && live.stable }
     val hint = when {
         count != null && current?.key != burst.card -> stringResource(R.string.tilt_return, burst.card.orEmpty())
         count != null -> stringResource(R.string.tilt_progress, count, burst.frames)
         engine is EngineState.Failed -> stringResource(R.string.tilt_pack)
         engine is EngineState.Loading -> stringResource(R.string.scan_lab_loading)
+        prediction != null && current != null -> stringResource(R.string.tilt_card, current.name, current.key)
         labels.forBurst(BurstLight.ROOM, false) == null -> stringResource(R.string.tilt_label_note)
         current == null || !live.stable -> stringResource(R.string.tilt_hold)
         else -> stringResource(R.string.tilt_ready, current.name, current.key)
@@ -68,10 +89,24 @@ internal fun TiltStatus(vm: LabViewModel, burst: BurstState, labels: PhotoLabels
     // A resizing PreviewView can reconfigure CameraX right as the burst starts. Reserve
     // both lines and the progress track throughout detection, recording and completion.
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(hint, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Column {
+            val lines = if (prediction == null) 2 else 1
+            Text(hint, style = MaterialTheme.typography.titleSmall, minLines = lines, maxLines = lines,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (prediction != null) {
+                Text(prediction.description(), style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                    color = MaterialTheme.colorScheme.primary, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            val saved = if (burst.saved > 0) stringResource(R.string.tilt_saved_count, burst.saved) else ""
+            val saved = when {
+                burst.savedFinish != null -> stringResource(R.string.tilt_saved_prediction, burst.saved,
+                    burst.savedFinish.description(showScore = false))
+                burst.saved > 0 -> stringResource(R.string.tilt_saved_count, burst.saved)
+                prediction != null && labels.forBurst(BurstLight.ROOM, false) == null -> stringResource(R.string.tilt_label_note)
+                prediction != null -> stringResource(R.string.tilt_preview_hint)
+                else -> ""
+            }
             Text(if (count == null) saved else "", style = MaterialTheme.typography.bodySmall, maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (count != null) {

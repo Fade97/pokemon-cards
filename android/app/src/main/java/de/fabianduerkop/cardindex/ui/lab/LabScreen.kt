@@ -209,7 +209,9 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
                 outdated = still == null && live.outdated,
                 details = details,
                 onToggleDetails = { details = !details },
-                message = still?.error ?: still?.savedTo?.let { stringResource(R.string.scan_lab_saved, it) },
+                message = if (still != null) {
+                    still?.error ?: still?.savedTo?.let { stringResource(R.string.scan_lab_saved, it) }
+                } else if (identified && !live.outdated && live.stable) live.finish?.description() else null,
             )
             if (details) LabSettings(viewModel)
         }

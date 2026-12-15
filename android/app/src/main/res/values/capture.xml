@@ -69,4 +69,14 @@
     <string name="tilt_return">Bring %1$s back into the frame.</string>
     <string name="tilt_saved">Tilt burst saved · %1$s</string>
     <string name="tilt_saved_count">Bursts saved this session · %1$d</string>
+    <string name="tilt_card">%1$s · %2$s</string>
+    <string name="tilt_more">Unsure · Tilt a little more</string>
+    <string name="tilt_catalog">Catalog · %1$s</string>
+    <string name="tilt_prediction">Model · %1$s · Reverse score %2$.2f</string>
+    <string name="tilt_verdict">Model · %1$s</string>
+    <string name="tilt_unsure">Unsure</string>
+    <string name="tilt_glare">Unsure · Reduce glare and tilt again</string>
+    <string name="tilt_unsupported">No finish model for this card</string>
+    <string name="tilt_preview_hint">Experimental · Tap record to save a labelled burst.</string>
+    <string name="tilt_saved_prediction">Last burst (#%1$d) · %2$s</string>
 </resources>

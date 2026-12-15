@@ -210,9 +210,30 @@ Choose **Tilt burst** at the top. Install the card language in Settings first. U
 Holo or Reverse holo and the sleeve and holder. For single frames with other labels, switch back to **Photo**.
 The left control switches between room light and daylight. Turning on the torch overrides that choice.
 
-Hold one card upright until the name and language match your card. Tap the centre button once and tilt slowly.
+Hold one card upright until the name and language match your card. In a Dev build with the finish model,
+tilt slowly to see a live estimate without recording. The Lab samples eight matching frames at least 200 ms
+apart. A change of card or a gap over 1.5 seconds starts a new preview. The prediction is experimental,
+especially for holo cards. The reverse score is a classifier output from 0 to 1. At or below 0.35 the
+model suggests Standard or Holo, at or above 0.65 it suggests Reverse holo. Scores between those thresholds
+show **Unsure**. Too much glare or very little change (all four ranges below three Lab units) prompts a retry.
+**Catalog** means the installed pack lists a single finish. Missing or unsupported options get no estimate.
+
+To save a burst, set the labels yourself. Tap the centre button once and tilt slowly.
 The recorder saves eight matching frames at least 200 ms apart. If the card leaves the frame, bring it back
 to continue. Tap the square or Back to discard a partial burst. Leaving the camera also cancels it.
+**Last burst** shows a separate estimate for the recorded crops before JPEG compression. Neither estimate
+changes your labels, the burst manifest, the scanner or your collection.
+
+To build with the classifier, copy only the [training output](../ml/README.md#offline-finish-prototype-146)
+`model.json` into the ignored Dev asset path before assembling. Run from `android/`.
+
+```sh
+mkdir -p app/src/develop/assets
+cp "$CARDINDEX_DATA/finish-run/model.json" app/src/develop/assets/finish-model.json
+./gradlew :app:assembleDevelop
+```
+
+Without this optional asset, recording still works. Debug and release builds do not package it.
 
 Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
 rectified crops and a `burst.json` manifest. A top loader or binder takes priority for `holder`, and the optional
