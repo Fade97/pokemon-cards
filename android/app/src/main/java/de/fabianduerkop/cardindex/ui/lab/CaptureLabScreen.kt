@@ -76,13 +76,14 @@ internal fun CaptureLabScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm:
         vm.notices.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
     var tilt by rememberSaveable { mutableStateOf(false) }
-    // Keep the starting layout even when Android's screen auto-rotate is on.
-    // Either orientation is fine, but switching mid-tilt resizes the preview.
+    // Keep a tablet's starting layout during a burst. Phones stay in portrait throughout the app.
     if (tilt) {
         LocalActivity.current?.let { activity ->
             DisposableEffect(activity) {
                 val previous = activity.requestedOrientation
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                if (previous == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                }
                 onDispose { activity.requestedOrientation = previous }
             }
         }
