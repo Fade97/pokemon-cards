@@ -4,11 +4,14 @@ package de.fabianduerkop.cardindex.data.settings
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import de.fabianduerkop.cardindex.BuildConfig
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+
+internal val videoDemoAvailable = BuildConfig.BUILD_TYPE == "develop"
 
 enum class Appearance { SYSTEM, LIGHT, DARK }
 
@@ -170,9 +173,19 @@ class AppSettings(context: Context) {
         get() = prefs.getStringSet(KEY_OPENED_RECAPS, null)?.toSet().orEmpty()
         set(value) = prefs.edit { putStringSet(KEY_OPENED_RECAPS, value) }
 
+    // The develop package is installed alongside debug and release. Never activate this from a restored
+    // preference in another variant. Keep the saved Pro test switch intact while recording the free app.
+    var videoDemo: Boolean
+        get() = videoDemoAvailable && prefs.getBoolean(KEY_VIDEO_DEMO, false)
+        set(value) {
+            if (videoDemoAvailable) prefs.edit { putBoolean(KEY_VIDEO_DEMO, value) }
+        }
+
+    val videoDemoFlow = observe { videoDemo }
+
     /** Debug builds only: pretend to have Pro (#17) until sign-in and billing exist (#16). See DebugEntitlements. */
     var debugPro: Boolean
-        get() = prefs.getBoolean(KEY_DEBUG_PRO, false)
+        get() = !videoDemo && prefs.getBoolean(KEY_DEBUG_PRO, false)
         set(value) = prefs.edit { putBoolean(KEY_DEBUG_PRO, value) }
 
     val debugProFlow: Flow<Boolean> = observe { debugPro }
@@ -186,6 +199,7 @@ class AppSettings(context: Context) {
     }.distinctUntilChanged()
 
     private companion object {
+        const val KEY_VIDEO_DEMO = "video_demo"
         /** File name of [consentPrefs]; the backup rules exclude `contribution_consent.xml`. */
         const val CONSENT_PREFS = "contribution_consent"
         const val KEY_THEME = "appearance"

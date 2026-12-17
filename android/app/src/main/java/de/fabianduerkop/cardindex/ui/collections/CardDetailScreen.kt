@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package de.fabianduerkop.cardindex.ui.collections
 
+import androidx.compose.foundation.layout.displayCutout
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -92,13 +93,17 @@ import de.fabianduerkop.cardindex.ui.components.CardImage
 import de.fabianduerkop.cardindex.ui.components.CardViewer
 import de.fabianduerkop.cardindex.ui.components.CardViewerImage
 import de.fabianduerkop.cardindex.ui.components.CollectorNumber
+import de.fabianduerkop.cardindex.ui.components.DemoHeaderHeight
 import de.fabianduerkop.cardindex.ui.components.FooterFade
 import de.fabianduerkop.cardindex.ui.components.FooterFadeHeight
 import de.fabianduerkop.cardindex.ui.components.JoinedText
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
 import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.SectionHeader
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoBrandTop
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberWithTotal
 import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
@@ -168,7 +173,9 @@ fun CardDetailScreen(
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
     val density = LocalDensity.current
-    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topInset = if (LocalVideoDemo.current) {
+        maxOf(DemoHeaderHeight + demoBrandTop(), WindowInsets.displayCutout.asPaddingValues().calculateTopPadding())
+    } else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     BoxWithConstraints(
         Modifier
@@ -322,7 +329,7 @@ private fun FloatingTools(
         Row(
             Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .then(if (LocalVideoDemo.current) Modifier.padding(top = bandHeight - ToolsHeight) else Modifier.statusBarsPadding())
                 .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -456,6 +463,7 @@ private fun AlertsSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),

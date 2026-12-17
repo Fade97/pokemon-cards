@@ -2,9 +2,19 @@
 package de.fabianduerkop.cardindex.ui
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.fabianduerkop.cardindex.data.settings.Appearance
 import de.fabianduerkop.cardindex.debug.DebugTools
+import de.fabianduerkop.cardindex.ui.components.DemoBrand
+import de.fabianduerkop.cardindex.ui.components.DemoHeaderHeight
+import de.fabianduerkop.cardindex.ui.components.DemoSystemBars
 import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.collections.StatusBarIcons
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +23,8 @@ import de.fabianduerkop.cardindex.ui.collections.SetDetailScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.isSystemInDarkTheme
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
+import de.fabianduerkop.cardindex.ui.components.demoBrandTop
 import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
 import de.fabianduerkop.cardindex.ui.search.SearchRoutes
 import androidx.compose.ui.res.stringResource
@@ -90,22 +102,38 @@ fun CardIndexApp(navController: NavHostController = rememberNavController()) {
         { settings.appearance = if (dark) Appearance.LIGHT else Appearance.DARK },
         { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
     )
-    CompositionLocalProvider(LocalLibraryTools provides tools) {
-        LumifoilTheme(dark) { AppContent(navController) }
+    val demo by settings.videoDemoFlow.collectAsStateWithLifecycle(settings.videoDemo)
+    CompositionLocalProvider(LocalLibraryTools provides tools, LocalVideoDemo provides demo) {
+        LumifoilTheme(dark) {
+            if (demo) DemoSystemBars()
+            AppContent(navController)
+        }
     }
 }
 
 @Composable
 private fun AppContent(navController: NavHostController) {
+    val demo = LocalVideoDemo.current
+    val current by navController.currentBackStackEntryAsState()
+    val route = current?.destination?.route
+    val scanner = route == SCAN_HOME_ROUTE
+    val card = route == CollectionsRoutes.CARD || route == SearchRoutes.CARD || route == SCAN_CARD_ROUTE
+    // These screens reserve the corner in their own toolbar or artwork. Other routes, including future
+    // ones, start below the brand. Keep the brand outside NavHost so transitions never fade or move it.
+    val inset = if (demo && !scanner && !card && route != CollectionsRoutes.HOME) DemoHeaderHeight + demoBrandTop() else 0.dp
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (demo && scanner) LumifoilTheme.colors.camera.background else MaterialTheme.colorScheme.background,
         bottomBar = { BottomBar(navController) },
     ) { padding ->
+        val frame = if (demo) Modifier.windowInsetsPadding(
+            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+        ) else Modifier
         NavHost(
             navController = navController,
             startDestination = TopLevelDestination.COLLECTIONS.route,
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            modifier = frame.padding(padding).consumeWindowInsets(padding)
+                .padding(top = inset).consumeWindowInsets(PaddingValues(top = inset)),
         ) {
             // Scan opens above its caller. Saving just this graph keeps the batch when the camera is reopened.
             navigation(startDestination = SCAN_HOME_ROUTE, route = TopLevelDestination.SCAN.route) {
@@ -229,6 +257,11 @@ private fun AppContent(navController: NavHostController) {
                     }
                 }
                 composable(LICENSES_ROUTE) { LicensesScreen(onBack = { navController.popBackStack() }) }
+            }
+        }
+        if (demo) {
+            Box(frame) {
+                DemoBrand(dark = scanner || (!card && LocalLibraryTools.current.dark), overArt = card)
             }
         }
     }

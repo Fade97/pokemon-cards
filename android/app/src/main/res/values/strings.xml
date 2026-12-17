@@ -1007,4 +1007,6 @@
     <string name="library_no_price">No prices yet</string>
     <string name="library_more">Price details and offers</string>
     <string name="library_seven_days">7 days</string>
+    <string name="video_demo">Video demo mode</string>
+    <string name="video_demo_hint">Keep foilark and “free” in the top left. Hides system bars and pauses Pro testing until you switch this off.</string>
 </resources>

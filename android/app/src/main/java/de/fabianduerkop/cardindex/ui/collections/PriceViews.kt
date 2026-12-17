@@ -78,6 +78,7 @@ import de.fabianduerkop.cardindex.ui.components.NoticeTone
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.TextActionInset
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -606,7 +607,11 @@ private fun SourceSheet(
     val scope = rememberCoroutineScope()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val quotes = listOfNotNull(first, second)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        modifier = demoModalModifier(),
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg),

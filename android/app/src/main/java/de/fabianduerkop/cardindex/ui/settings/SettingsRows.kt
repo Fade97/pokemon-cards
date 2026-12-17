@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import de.fabianduerkop.cardindex.ui.components.SectionHeader
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 
@@ -111,6 +112,7 @@ internal fun ConfirmDialog(
     destructive: Boolean = false,
 ) {
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },

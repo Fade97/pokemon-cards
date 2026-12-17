@@ -94,9 +94,11 @@ import de.fabianduerkop.cardindex.data.db.CopyWithCard
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
 import de.fabianduerkop.cardindex.data.prices.WeeklyTrend
 import de.fabianduerkop.cardindex.model.Money
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
 import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.SectionHeader
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.theme.LumifoilTheme
@@ -310,6 +312,7 @@ internal fun LibraryScreen(
 
             if (breakdown) {
                 ModalBottomSheet(
+                    modifier = demoModalModifier(),
                     onDismissRequest = { breakdown = false },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 ) {
@@ -342,6 +345,7 @@ internal fun LibraryScreen(
 
     openRecap?.let { recap ->
         ModalBottomSheet(
+            modifier = demoModalModifier(),
             onDismissRequest = collections::closeRecap,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
@@ -496,6 +500,8 @@ private const val JUMP_MIN_BINDERS = 4
 private fun ReviewShortcut(count: Int, onReview: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(21.dp)
+    val label = pluralStringResource(R.plurals.library_review_pending, count, count)
+    val compact = LocalVideoDemo.current
     Row(
         Modifier
             .minimumInteractiveComponentSize()
@@ -504,11 +510,12 @@ private fun ReviewShortcut(count: Int, onReview: () -> Unit) {
             .clip(shape)
             .background(colors.secondaryContainer)
             .clickable(role = Role.Button, onClick = onReview)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = if (compact) Spacing.sm else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            pluralStringResource(R.plurals.library_review_pending, count, count),
+            if (compact) count.toString() else label,
+            modifier = if (compact) Modifier.clearAndSetSemantics { contentDescription = label } else Modifier,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(690)),
             color = colors.onSecondaryContainer,
             maxLines = 1,

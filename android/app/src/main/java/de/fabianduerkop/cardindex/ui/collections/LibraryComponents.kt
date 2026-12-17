@@ -73,6 +73,9 @@ import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.ui.LocalLibraryTools
 import de.fabianduerkop.cardindex.ui.components.CARD_ASPECT
 import de.fabianduerkop.cardindex.ui.components.CardImage
+import de.fabianduerkop.cardindex.ui.components.DemoBrandWidth
+import de.fabianduerkop.cardindex.ui.components.DemoHeaderHeight
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
 import de.fabianduerkop.cardindex.ui.components.LumifoilMark
 import de.fabianduerkop.cardindex.ui.components.LumifoilWordmark
 import de.fabianduerkop.cardindex.ui.components.collectorNumberDescription
@@ -114,19 +117,28 @@ internal fun LibraryHeader(
     navigation: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
+    val branded = title == null && LocalVideoDemo.current
     Row(
         modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(start = if (navigation == null) Spacing.gutter else Spacing.xs, end = Spacing.gutter - 3.dp, top = 7.dp)
-            .heightIn(min = Spacing.touchTarget),
+            .padding(
+                start = when {
+                    branded -> DemoBrandWidth
+                    navigation == null -> Spacing.gutter
+                    else -> Spacing.xs
+                },
+                end = Spacing.gutter - 3.dp,
+                top = if (branded) 0.dp else 7.dp,
+            )
+            .heightIn(min = if (branded) DemoHeaderHeight else Spacing.touchTarget),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         navigation?.invoke()
         Box(Modifier.weight(1f)) {
             if (title == null) {
-                LumifoilWordmark()
+                if (!branded) LumifoilWordmark()
             } else {
                 Text(
                     title,

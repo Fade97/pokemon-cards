@@ -92,6 +92,7 @@ import de.fabianduerkop.cardindex.ui.components.CompletionBar
 import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberOverTotal
 import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
@@ -179,6 +180,7 @@ fun SetDetailScreen(
     ) { padding ->
         if (sharing && detail != null) {
             ModalBottomSheet(
+                modifier = demoModalModifier(),
                 onDismissRequest = { sharing = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
@@ -583,6 +585,7 @@ private fun FilterRow(
 @Composable
 private fun LanguageSheet(languages: List<String>, selected: Set<String>, onToggle: (String?) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),

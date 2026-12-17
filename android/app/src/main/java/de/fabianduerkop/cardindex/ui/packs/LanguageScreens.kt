@@ -49,6 +49,7 @@ import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.TextActionInset
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.settings.ConfirmDialog
@@ -323,6 +324,7 @@ private fun statusText(row: LanguageRow, mobileData: Boolean): String {
 private fun AddLanguagesDialog(state: LanguagesUiState, onDismiss: () -> Unit, onAdd: (Set<String>) -> Unit) {
     var picked by remember { mutableStateOf(emptySet<String>()) }
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.packs_add)) },
         text = {

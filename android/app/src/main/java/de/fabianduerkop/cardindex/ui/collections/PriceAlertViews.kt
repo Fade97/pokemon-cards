@@ -3,6 +3,7 @@ package de.fabianduerkop.cardindex.ui.collections
 
 import android.Manifest
 import androidx.compose.foundation.clickable
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.settings.ConfirmDialog
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -197,6 +198,7 @@ private fun PriceAlertDialog(
     val threshold = Money.parseMinor(amount)?.takeIf { it > 0 }
 
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.alerts_add)) },
         text = {
