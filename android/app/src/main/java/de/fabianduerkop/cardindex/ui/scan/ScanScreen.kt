@@ -117,6 +117,7 @@ import de.fabianduerkop.cardindex.ui.components.PrimaryButton
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberWithTotal
 import de.fabianduerkop.cardindex.ui.components.rememberReducedMotion
@@ -419,7 +420,11 @@ private fun LiveScan(
     if (editing != null && selected == null) LaunchedEffect(editing) { editing = null }
     if (panel != null || selected != null) androidx.compose.runtime.key(selected?.copyId) {
         val close = { if (editing != null) editing = null else panel = null }
-        ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(
+            modifier = demoModalModifier(),
+            onDismissRequest = close,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             if (selected != null) {
                 VariantSheet(selected, onChoose = { viewModel.chooseVariant(selected.copyId, it) }, onDone = close)
             } else when (panel) {

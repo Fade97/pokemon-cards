@@ -66,6 +66,7 @@ import de.fabianduerkop.cardindex.ui.components.ChoiceChip
 import de.fabianduerkop.cardindex.ui.components.PrimaryButton
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import de.fabianduerkop.cardindex.ui.theme.TabularFigures
@@ -107,7 +108,11 @@ internal fun CopySheet(
     // An edit of a saved copy says so above the buttons, so leaving with Cancel or Back is a clear choice.
     val changed = copy.id != 0L && (draft != copy || priceText != initialPrice || chosenCollections != initialCollections)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        modifier = demoModalModifier(),
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(Modifier.navigationBarsPadding()) {
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding),
@@ -391,6 +396,7 @@ internal fun CopySheet(
             initialSelectedDateMillis = draft.purchaseDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
         )
         DatePickerDialog(
+            modifier = demoModalModifier(),
             onDismissRequest = { pickingDate = false },
             confirmButton = {
                 TextButton(onClick = {

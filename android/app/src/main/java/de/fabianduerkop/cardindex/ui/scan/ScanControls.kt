@@ -38,6 +38,9 @@ import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.model.Money
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.ui.collections.FoilarkCardBack
+import de.fabianduerkop.cardindex.ui.components.DemoBrandWidth
+import de.fabianduerkop.cardindex.ui.components.DemoHeaderHeight
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
 import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberWithTotal
@@ -57,31 +60,52 @@ internal fun ScanToolbar(
     val camera = LumifoilTheme.colors.camera
     val name = target ?: stringResource(R.string.collections_all_cards)
     val label = stringResource(R.string.scan_target_description, name)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CameraAction(R.drawable.ic_close, R.string.action_close, onClose)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Row(
-                Modifier.focusRing(CircleShape).clip(CircleShape).background(camera.chip)
-                    .clickable(role = Role.Button, onClick = onTarget)
-                    .clearAndSetSemantics { contentDescription = label }
-                    .heightIn(min = Spacing.touchTarget).padding(horizontal = Spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(R.drawable.ic_binder), null, Modifier.size(20.dp), tint = camera.reading)
-                Text(
-                    name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
-                    color = camera.content, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(18.dp), tint = camera.content)
+    val demo = LocalVideoDemo.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Keep a full touch target for the binder even on a narrow phone with a torch button.
+        val controls = if (onLight == null) 2 else 3
+        val remaining = maxWidth - DemoBrandWidth - Spacing.md - (Spacing.touchTarget + Spacing.sm) * controls
+        val stack = demo && remaining < Spacing.touchTarget
+        val compact = demo && !stack && remaining < 112.dp
+        val toolbar = if (demo) {
+            Modifier.padding(start = if (stack) Spacing.md else DemoBrandWidth, end = Spacing.md,
+                top = if (stack) DemoHeaderHeight else 0.dp).heightIn(min = if (stack) 56.dp else DemoHeaderHeight)
+        } else Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+        Row(
+            Modifier.fillMaxWidth().then(toolbar),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!demo) CameraAction(R.drawable.ic_close, R.string.action_close, onClose)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (compact) {
+                    Box(
+                        Modifier.size(Spacing.touchTarget).focusRing(CircleShape).clip(CircleShape)
+                            .background(camera.chip).clickable(role = Role.Button, onClick = onTarget),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_binder), label, tint = camera.reading)
+                    }
+                } else Row(
+                    Modifier.focusRing(CircleShape).clip(CircleShape).background(camera.chip)
+                        .clickable(role = Role.Button, onClick = onTarget)
+                        .clearAndSetSemantics { contentDescription = label }
+                        .heightIn(min = Spacing.touchTarget).padding(horizontal = Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_binder), null, Modifier.size(20.dp), tint = camera.reading)
+                    Text(
+                        name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                        color = camera.content, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(18.dp), tint = camera.content)
+                }
             }
+            if (onLight != null) CameraAction(R.drawable.ic_flash, if (torch) R.string.scan_light_off else R.string.scan_light, onLight, torch)
+            CameraAction(R.drawable.ic_more, R.string.scan_options, onOptions)
+            if (demo) CameraAction(R.drawable.ic_close, R.string.action_close, onClose)
         }
-        if (onLight != null) CameraAction(R.drawable.ic_flash, if (torch) R.string.scan_light_off else R.string.scan_light, onLight, torch)
-        CameraAction(R.drawable.ic_more, R.string.scan_options, onOptions)
     }
 }
 
@@ -234,6 +258,7 @@ internal fun ScanMessage(onClose: () -> Unit, onSearch: () -> Unit, content: @Co
                 }
             }
         }
-        Box(Modifier.padding(Spacing.md)) { CameraAction(R.drawable.ic_close, R.string.action_close, onClose) }
+        val position = if (LocalVideoDemo.current) Alignment.TopEnd else Alignment.TopStart
+        Box(Modifier.align(position).padding(Spacing.md)) { CameraAction(R.drawable.ic_close, R.string.action_close, onClose) }
     }
 }

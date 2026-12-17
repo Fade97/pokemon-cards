@@ -57,10 +57,12 @@ import de.fabianduerkop.cardindex.data.backup.BackupFileType
 import de.fabianduerkop.cardindex.data.licenses.OpenSourceLicenses
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
 import de.fabianduerkop.cardindex.data.prices.RefreshResult
+import de.fabianduerkop.cardindex.data.settings.videoDemoAvailable
 import de.fabianduerkop.cardindex.debug.DebugTools
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.ui.collections.NotificationsOffHint
 import de.fabianduerkop.cardindex.ui.collections.PriceAlertRow
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
 import de.fabianduerkop.cardindex.ui.components.NoticeTone
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
@@ -315,6 +317,14 @@ fun SettingsScreen(
                     onDismiss = { sample = false },
                 )
                 SettingsSection(stringResource(R.string.settings_debug_title), first = true) {
+                    if (videoDemoAvailable) {
+                        SwitchRow(
+                            title = stringResource(R.string.video_demo),
+                            hint = stringResource(R.string.video_demo_hint),
+                            checked = LocalVideoDemo.current,
+                            onCheckedChange = { context.appContainer.settings.videoDemo = it },
+                        )
+                    }
                     // Links start on the text column, not 12 dp inside it.
                     Column(Modifier.offset(x = -TextActionInset)) {
                         TextAction(
@@ -326,7 +336,7 @@ fun SettingsScreen(
                     }
                 }
                 val debugPro by viewModel.debugPro.collectAsStateWithLifecycle()
-                SettingsSection(stringResource(R.string.settings_debug_pro_title)) {
+                if (!LocalVideoDemo.current) SettingsSection(stringResource(R.string.settings_debug_pro_title)) {
                     SwitchRow(
                         title = stringResource(R.string.settings_debug_pro),
                         hint = stringResource(R.string.settings_debug_pro_hint),

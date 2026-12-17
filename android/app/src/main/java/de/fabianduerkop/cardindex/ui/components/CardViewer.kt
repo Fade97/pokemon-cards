@@ -150,6 +150,7 @@ fun CardViewer(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         LightSystemBarIcons()
+        if (LocalVideoDemo.current) DemoSystemBars(dialog = true)
         val reducedMotion = rememberReducedMotion()
         val foilTilt = rememberFoilTilt(enabled = !reducedMotion && images.any { it.foil != null })
         val camera = LumifoilTheme.colors.camera
@@ -216,6 +217,7 @@ fun CardViewer(
                 onClose = onDismiss,
                 modifier = Modifier.align(Alignment.TopStart),
             )
+            if (LocalVideoDemo.current) DemoBrand(dark = true)
         }
     }
 }
@@ -255,7 +257,12 @@ private fun ViewerBar(
                 )
             }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(start = Spacing.xs, end = Spacing.xs, top = Spacing.xs, bottom = ScrimFade),
+            .padding(
+                start = if (LocalVideoDemo.current) DemoBrandWidth else Spacing.xs,
+                end = Spacing.xs,
+                top = if (LocalVideoDemo.current) Spacing.md else Spacing.xs,
+                bottom = ScrimFade,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(

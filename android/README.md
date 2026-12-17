@@ -37,6 +37,17 @@ For a quick test, choose **Settings → Developer tools → Add sample data**. T
 collection, export JSON from the other installation and go to **Settings → Backup → Import**.
 Check the merge preview before confirming. Photos and language packs are separate from this backup.
 
+### Recording a demo
+
+In **Foilark Dev**, enable **Settings → Developer tools → Video demo mode** before starting your
+screen recorder. The logo, foilark and “free” stay at the top left. The system bars hide and a swipe
+from the edge brings them back temporarily. On narrow screens the scanner may show just the binder
+icon for the destination. Close is on the right.
+
+The setting survives a restart. It pauses the simulated Pro entitlement without changing your saved
+Pro switch. Turn demo mode off in the same menu to restore the usual controls and Pro setting.
+The mode applies to Foilark windows only. It does not record video or hide personal collection data.
+
 ## Run on a device or emulator
 
 ```sh
