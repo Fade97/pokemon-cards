@@ -47,7 +47,7 @@ android {
         // Every Play upload needs a higher versionCode. release-bundle.sh passes the UTC time as yyMMddHH
         // (`-Pfoilark.versionCode=26112215`); local and CI builds stay at 1.
         versionCode = providers.gradleProperty("foilark.versionCode").map(String::toInt).getOrElse(1)
-        versionName = "0.1.0"
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Backend API (backend/): prices (#11), language packs (#39), contributions (#14), deployed at cards-api.fdu.gg

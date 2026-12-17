@@ -46,4 +46,72 @@ class FinishBurstTest {
         assertEquals("[[10,20],[110,20],[110,160],[10,160]]", frame.getJSONArray("quad").toString().replace(".0", ""))
         assertEquals(0.8, frame.getDouble("similarity"), 1e-9)
     }
+
+    @Test
+    fun mapsOnlySupportedSubjectsAndProtectionToFinishLabels() {
+        val subjects = mapOf(
+            CardSubject.STANDARD to BurstFinish.NORMAL,
+            CardSubject.HOLO to BurstFinish.HOLO,
+            CardSubject.REVERSE_HOLO to BurstFinish.REVERSE,
+        )
+        for (subject in CardSubject.entries) {
+            val labels = PhotoLabels().select(subject)
+            assertEquals(subjects[subject], labels.forBurst(BurstLight.ROOM, false)?.finish)
+        }
+        for ((sleeve, holder) in listOf(
+            Sleeve.NONE to BurstHolder.BARE, Sleeve.SINGLE to BurstHolder.PENNY_SLEEVE, Sleeve.DOUBLE to BurstHolder.DOUBLE_SLEEVE,
+        )) {
+            val photo = PhotoLabels(CardSubject.HOLO, sleeve)
+            val bare = checkNotNull(photo.forBurst(BurstLight.DAYLIGHT, false))
+            assertEquals(holder, bare.holder)
+            assertEquals(BurstLight.DAYLIGHT, bare.light)
+            assertEquals(null, photo.copy(holder = Holder.GRADING_CASE).forBurst(BurstLight.ROOM, true))
+            val protected = checkNotNull(photo.copy(holder = Holder.TOP_LOADER).forBurst(BurstLight.ROOM, true))
+            assertEquals(BurstHolder.TOPLOADER, protected.holder)
+            assertEquals(BurstLight.TORCH, protected.light)
+            assertEquals(sleeve.name.lowercase(), protected.sleeve)
+        }
+    }
+
+    @Test
+    fun binderBurstsKeepTheSleeveAsASeparateLabel() {
+        for (sleeve in Sleeve.entries) {
+            val photo = PhotoLabels(CardSubject.HOLO, sleeve, Holder.BINDER)
+            val labels = checkNotNull(photo.forBurst(BurstLight.ROOM, false))
+            val json = burstJson("test", "me04-049", "de", labels, false, emptyList(), "now", "device", "develop")
+            assertEquals("binder", json.getString("holder"))
+            assertEquals(sleeve.name.lowercase(), json.getString("sleeve"))
+        }
+    }
+
+    @Test
+    fun tiltBurstKeepsSleeveUnderTopLoaderAndTheObservedLight() {
+        val photo = PhotoLabels(CardSubject.REVERSE_HOLO, Sleeve.DOUBLE, Holder.TOP_LOADER)
+        val r = BurstRecorder("de/me04-049", checkNotNull(photo.forBurst(BurstLight.DAYLIGHT, true)), torch = true)
+        repeat(8) { i -> r.take(i * 200L) }
+        val json = burstJson("test", "me04-049", "de", r.labels, r.torch, r.saved, "now", "device", "develop")
+        assertTrue(r.done)
+        assertEquals(8, json.getJSONArray("frames").length())
+        assertEquals("double", json.getString("sleeve"))
+        assertEquals("toploader", json.getString("holder"))
+        assertEquals("reverse", json.getString("finish"))
+        assertTrue(json.getBoolean("torch"))
+        assertEquals("torch", json.getString("light"))
+    }
+
+    @Test
+    fun tiltRequiresThreeConsecutiveMatchesAndResetsOnLossOrLanguageChange() {
+        val lock = TiltLock()
+        val key = "de/me04-049"
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(null))
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(key))
+        assertTrue(lock.update(key))
+        assertFalse(lock.update("en/me04-049"))
+        assertFalse(lock.update(key))
+        assertFalse(lock.update(key))
+        assertTrue(lock.update(key))
+    }
 }

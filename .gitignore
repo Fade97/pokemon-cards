@@ -27,3 +27,6 @@ android/app/src/main/assets/recognition/
 
 # Upload-key signing config for release builds (android/README.md, "Signed release")
 keystore.properties
+
+# Local finish classifier for Sunprint Dev Lab only
+android/app/src/develop/assets/finish-model.json

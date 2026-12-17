@@ -187,6 +187,74 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
   row takes its name from the pack in the phone's language if installed, else English.
 - The backend base URL is the `API_BASE_URL` BuildConfig field (prices and packs, same Worker); see Prices below.
 
+## Capture lab (Foilark Dev)
+
+Open **Settings → Developer tools → Lab**. Choose **Labels** before taking a photo.
+The shutter records the whole image even for **No card**, without using a detector, OCR or
+language pack. **Gallery** opens a preview. Tap the check mark to save a copy or discard it.
+The original gallery item stays untouched. Labels carry over to the next shot.
+For a card in a binder pocket, select **Holder → Binder** and choose its sleeve separately.
+
+For **Split card**, choose **First half**, take the photo, then photograph the counterpart.
+The lab selects **Second half** automatically. Only consecutive first and second halves are
+linked. **Together** saves both in one frame. Select the photo count to review and edit labels.
+Changing a half's position or card type breaks its link. **Undo** removes the last saved copy.
+The session persists across app restarts. Use **⋯ → Recognition diagnostics** for the existing
+recognition and finish-burst tools.
+
+The app keeps the JPEGs and a versioned manifest in its own external files directory. No
+images from this workflow are added to the collection, device gallery, backups or upload queue.
+Pull the directory before uninstalling Foilark Dev or clearing its storage.
+
+```sh
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/lab-captures ./lab-captures
+```
+
+`session.json` format 1 contains an ordered `photos` array. Each row gives the image UUID,
+relative JPEG filename, UTC timestamp, source, subject, sleeve and holder. Split photos also
+have a `part`. Only linked halves share a `pairId`. Camera JPEGs retain their orientation
+metadata. Gallery copies are re-encoded with a target long edge of at most 4096 px.
+
+### Tilt bursts in Capture lab
+
+Choose **Tilt burst** at the top. Install the card language in Settings first. Under **Labels**, select Standard,
+Holo or Reverse holo and the sleeve and holder. For single frames with other labels, switch back to **Photo**.
+The left control switches between room light and daylight. Turning on the torch overrides that choice.
+
+Hold one card upright until the name and language match your card. In a Dev build with the finish model,
+tilt slowly to see a live estimate without recording. The Lab samples eight matching frames at least 200 ms
+apart. A change of card or a gap over 1.5 seconds starts a new preview. The prediction is experimental,
+especially for holo cards. The reverse score is a classifier output from 0 to 1. At or below 0.35 the
+model suggests Standard or Holo, at or above 0.65 it suggests Reverse holo. Scores between those thresholds
+show **Unsure**. Too much glare or very little change (all four ranges below three Lab units) prompts a retry.
+**Catalog** means the installed pack lists a single finish. Missing or unsupported options get no estimate.
+
+To save a burst, set the labels yourself. Tap the centre button once and tilt slowly.
+The recorder saves eight matching frames at least 200 ms apart. If the card leaves the frame, bring it back
+to continue. Tap the square or Back to discard a partial burst. Leaving the camera also cancels it.
+**Last burst** shows a separate estimate for the recorded crops before JPEG compression. Neither estimate
+changes your labels, the burst manifest, the scanner or your collection.
+
+To build with the classifier, copy only the [training output](../ml/README.md#offline-finish-prototype-146)
+`model.json` into the ignored Dev asset path before assembling. Run from `android/`.
+
+```sh
+mkdir -p app/src/develop/assets
+cp "$CARDINDEX_DATA/finish-run/model.json" app/src/develop/assets/finish-model.json
+./gradlew :app:assembleDevelop
+```
+
+Without this optional asset, recording still works. Debug and release builds do not package it.
+
+Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
+rectified crops and a `burst.json` manifest. A top loader or binder takes priority for `holder`, and the optional
+`sleeve` field keeps the sleeve underneath it. Burst capture leaves the photo history and undo list unchanged.
+
+```sh
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ./finish-bursts/
+python3 ml/finish_set.py summary --root ./finish-bursts
+```
+
 ## Recognition lab (debug builds)
 
 Debug builds expose **Lab** under **Settings → Developer tools**. The lab is a test bench for the recognition models from

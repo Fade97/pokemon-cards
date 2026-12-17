@@ -174,16 +174,43 @@ A private, hand-labelled set for measuring finish detection (#146). It lives in 
 with the labels (finish `normal`/`holo`/`reverse`, holder `bare`/`penny`/`double`/`toploader`/`binder`, light
 `room`/`daylight`/`torch`). The format is in [`finish_set.py`](finish_set.py).
 
-Recording, in a debug build: Scan → Lab → Details → *Finish burst*. Pick the labels, hold the card until it is
+In the Sunprint development build, use the Lab tilt burst. Pick the labels, hold the card until it is
 stable, press *Record*, tilt it. Only frames of that card are kept. Then:
 
 ```sh
-adb pull /sdcard/Android/data/de.fabianduerkop.foilark.debug/files/finish-bursts/. ~/data/pokemon-cards-data/real-photos-finish/
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ~/data/pokemon-cards-data/real-photos-finish/
 python finish_set.py summary      # coverage against the targets of #144
 ```
 
 A burst of the wrong card is fixed or dropped in `real-photos-finish/overrides.json`, not by editing it:
 `{"<burst id>": {"cardId": "sv03.5-006", "finish": "reverse"}, "<burst id>": null}`.
+
+### Offline finish prototype (#146)
+
+From `ml/`, point `CARDINDEX_DATA` at the private data directory. Review the printed IDs, languages,
+labels and crop orientation first. Use ordinary layouts with a separate artwork box. The extractor reads
+`packs-work-v2/<lang>/metadata.json` under that directory (override with `--packs`). A label outside the
+catalog options stops extraction for review. Only exact normal/reverse and holo/reverse comparisons qualify.
+
+```sh
+python finish_features.py --root "$CARDINDEX_DATA/real-photos-finish" --out "$CARDINDEX_DATA/features.json"
+python train_finish.py "$CARDINDEX_DATA/features.json" --out "$CARDINDEX_DATA/finish-run"
+```
+
+Only the second step runs on the training PC. It needs NumPy and the private feature file, which contains
+anonymous group numbers, labels, light, holder and four measurements per burst. Keep both outputs private.
+`evaluation.json` gives held-out burst counts by comparison, holder and light. `model.json` contains the
+final fit on all eligible bursts. Both include the input SHA-256. Each comparison needs at least two
+different card IDs per class so that each training fold contains both classes.
+
+For 504 × 704 upright BGR crops use OpenCV 8-bit Lab. In columns [62, 442), measure artwork rows
+[100, 312) and text rows [361, 570). Ignore L ≥ 248. Keep a frame if at least half the pixels in
+each region remain. With fewer than five usable frames, return unsure before scoring. Compute the median
+of each channel in each region per frame. Let D be text minus artwork and range be max minus min over
+frames. Apply `log1p` to each of range(D.L), range(text.L), range(artwork.L) and
+`hypot(range(D.a), range(D.b))`, in that order. Round to six decimals. Use the catalog to choose
+the model, then compute `sigmoid(intercept + dot(coef, features))`. The prototype selects the base
+finish at scores ≤ 0.35, reverse at ≥ 0.65 and unsure in between. See [the decision](REPORT.md#finish-detection-146).
 
 ### Android test app
 
