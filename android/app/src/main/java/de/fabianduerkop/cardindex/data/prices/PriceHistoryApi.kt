@@ -73,12 +73,12 @@ object PriceHistoryJson {
             .associateWith { parseFile(sets.getJSONObject(it)) }
     }
 
-    fun parseFile(file: JSONObject): HistoryMonth {
+    fun parseFile(file: JSONObject, ids: Set<String>? = null): HistoryMonth {
         val month = YearMonth.parse(file.getString("month"))
         val days = file.getJSONArray("days").let { array -> List(array.length()) { LocalDate.parse(array.getString(it)) } }
         val cards = file.optJSONObject("cards") ?: JSONObject()
         return HistoryMonth(
-            cards.keys().asSequence().associateWith { id -> parseCard(id, cards.getJSONObject(id), month, days) },
+            (ids?.asSequence()?.filter(cards::has) ?: cards.keys().asSequence()).associateWith { id -> parseCard(id, cards.getJSONObject(id), month, days) },
         )
     }
 

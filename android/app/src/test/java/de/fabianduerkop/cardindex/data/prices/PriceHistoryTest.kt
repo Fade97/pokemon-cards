@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package de.fabianduerkop.cardindex.data.prices
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.fabianduerkop.cardindex.BuildConfig
+import de.fabianduerkop.cardindex.data.pro.DebugEntitlements
+import de.fabianduerkop.cardindex.data.settings.AppSettings
+import de.fabianduerkop.cardindex.debug.DebugTools
 import de.fabianduerkop.cardindex.data.db.CardIndexDatabase
 import de.fabianduerkop.cardindex.data.db.OwnedCopyEntity
 import de.fabianduerkop.cardindex.data.db.PriceHistoryEntity
@@ -209,6 +215,82 @@ class PriceHistoryRepositoryTest {
 
     private fun repo(api: PriceHistoryApi, entitlements: Entitlements = Pro()) =
         PriceHistoryRepository(db.priceHistoryDao(), api, entitlements, clock, Duration.ofHours(12)) { sleeps += it }
+
+    @Test
+    fun devSwitch_usesRealQuoteDaysAcrossMonths_withoutCallingTheProtectedEndpoint() = runTest {
+        if (!BuildConfig.DEBUG) return@runTest
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val settings = AppSettings(context)
+        val api = FakeApi()
+        val id = "testset-008"
+        val quotes = object : PriceApi {
+            override suspend fun fetch(ids: List<String>): PriceBatch = PriceJson.parseBatch(
+                """{"prices":{"$id":{"cardmarket":{"normal":{"trend":0.03},"holo":{"trend":0.11},
+                    "weekAgo":{"date":"2026-11-27","prices":{"normal":0.02}}},
+                    "week":{"start":"2026-11-28","cardmarket":{"normal":[2,2,null,3,3,3,3],"holo":[9,9,10,9,9,10,11]}}}}}""",
+                clock.instant(),
+            )
+        }
+        val prices = PriceRepository(db.catalogDao(), quotes, clock)
+        val local = DebugTools.localHistory(context.assets, db, prices)
+        val repository = PriceHistoryRepository(db.priceHistoryDao(), api, DebugEntitlements(settings, ""), clock, local = local)
+        val from = d("2026-11-01")
+        suspend fun refresh() = repository.refresh(listOf(id), from)
+        assertEquals(HistoryRefresh.NotPro, refresh())
+        settings.debugPro = true
+        assertEquals(HistoryRefresh.Updated(2), refresh())
+        val rows = repository.observeCard(id, from).first()
+        val normal = PriceHistorySelection.series(rows, PriceSource.CARDMARKET, Finish.NORMAL, Edition.UNLIMITED)
+        assertEquals(listOf(2L, 2L, 2L, 3L, 3L, 3L, 3L), normal.map { it.amountMinor })
+        assertTrue(normal.none { it.date == d("2026-11-30") })
+        val portfolio = PriceHistorySelection.portfolio(listOf(copy(id, quantity = 2)), repository.observeAll(from).first(), PriceSource.CARDMARKET, from)
+        assertEquals(6L, portfolio.last().valueMinor)
+        assertEquals(HistoryRefresh.Updated(0), refresh())
+        settings.videoDemo = true
+        if (settings.videoDemo) assertEquals(HistoryRefresh.NotPro, refresh())
+        settings.videoDemo = false
+        settings.debugPro = false
+        assertEquals(HistoryRefresh.NotPro, refresh())
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun devArchive_loadsShayminFromTwoMonthsEvenOffline() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val months = context.assets.list("history/me06").orEmpty()
+        org.junit.Assume.assumeTrue("2026-11.json" in months && "2026-12.json" in months)
+        val offline = object : PriceApi {
+            override suspend fun fetch(ids: List<String>): PriceBatch = throw IOException("offline")
+        }
+        val local = DebugTools.localHistory(context.assets, db, PriceRepository(db.catalogDao(), offline, clock))
+        val repository = PriceHistoryRepository(db.priceHistoryDao(), FakeApi(), Pro(null), clock, local = local)
+        val from = HistoryRange.MONTH.from(repository.today())
+        assertEquals(HistoryRefresh.Updated(2), repository.refresh(listOf("me06-008"), from))
+        val rows = repository.observeCard("me06-008", from).first()
+        val series = PriceHistorySelection.series(rows, PriceSource.CARDMARKET, Finish.NORMAL, Edition.UNLIMITED)
+        assertTrue(series.size > WEEK_DAYS)
+        assertEquals(PricePoint(d("2026-12-10"), 3), series.last())
+        assertEquals(setOf("me06-008"), repository.observeAll(from).first().keys)
+    }
+
+    @Test
+    fun devToken_followsTheSwitchAndDemoMode() = runTest {
+        val settings = AppSettings(ApplicationProvider.getApplicationContext())
+        val access = DebugEntitlements(settings, "t".repeat(32))
+        val api = FakeApi()
+        val repository = repo(api, access)
+        suspend fun refresh() = repository.refresh(listOf("test-001"), d("2026-12-01"))
+        assertEquals(null, access.token())
+        assertEquals(HistoryRefresh.NotPro, refresh())
+        settings.debugPro = true
+        assertEquals(HistoryRefresh.Updated(1), refresh())
+        settings.videoDemo = true
+        if (settings.videoDemo) assertEquals(null, access.token())
+        settings.videoDemo = false
+        settings.debugPro = false
+        assertEquals(null, access.token())
+        assertEquals(1, api.calls.size)
+    }
 
     @Test
     fun refresh_asksPerMonth_inBatchesOf20Sets_andKeepsOnlyTheAskedCards() = runTest {

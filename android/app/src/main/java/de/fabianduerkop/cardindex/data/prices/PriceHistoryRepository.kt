@@ -13,6 +13,7 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,6 +29,11 @@ sealed interface HistoryRefresh {
     data class Failed(val cause: IOException) : HistoryRefresh
 }
 
+/** Optional offline source for development builds without a tester credential. */
+fun interface LocalPriceHistory {
+    suspend fun refresh(ids: List<String>, from: LocalDate, today: LocalDate): HistoryRefresh
+}
+
 /**
  * Pro price history (#17), cached in Room per card and month. The backend's files are per set and month, so a refresh
  * asks for every month of the range once per 20 sets, and keeps only the cards it was asked about.
@@ -41,6 +47,7 @@ class PriceHistoryRepository(
     private val entitlements: Entitlements,
     private val clock: Clock = Clock.systemUTC(),
     private val maxAge: Duration = Duration.ofHours(12),
+    private val local: LocalPriceHistory? = null,
     private val sleep: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
     private val mutex = Mutex()
@@ -54,12 +61,13 @@ class PriceHistoryRepository(
         dao.observeAll(YearMonth.from(from).toString()).map { rows -> rows.groupBy { it.cardId } }
 
     suspend fun refresh(cardIds: Collection<String>, from: LocalDate): HistoryRefresh = mutex.withLock {
-        val token = entitlements.token() ?: return HistoryRefresh.NotPro
+        if (!entitlements.isPro.first()) return HistoryRefresh.NotPro
+        val ids = cardIds.distinct().filter { BACKEND_CARD_ID.matches(it) }
+        val token = entitlements.token() ?: return local?.refresh(ids, from, today()) ?: HistoryRefresh.NotPro
         val now = clock.instant()
         val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }
             .takeWhile { !it.isAfter(YearMonth.from(today())) }
             .toList()
-        val ids = cardIds.distinct().filter { BACKEND_CARD_ID.matches(it) }
         if (ids.isEmpty() || months.isEmpty()) return HistoryRefresh.Updated(0)
         val fetched = dao.fetchesSince(months.first().toString()).associate { (it.cardId to it.month) to it.fetchedAt }
 
