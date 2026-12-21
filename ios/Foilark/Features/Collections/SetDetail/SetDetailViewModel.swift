@@ -21,7 +21,7 @@ final class SetDetailViewModel {
     private(set) var selectedLanguages: Set<String>
     private(set) var wantedNumbers: Set<String> = []
     private(set) var legendShown: Bool
-    var mode: SetViewMode = .compact
+    var mode: SetViewMode = .cards
     private(set) var filter: SlotFilter = .all
     /// The slot whose bar is open (`localId`); only a slot the grid shows can be selected (#250).
     private(set) var selectedKey: String?

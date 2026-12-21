@@ -67,7 +67,7 @@ struct SetDetailUiState: Sendable {
     var detail: SetDetail?
     /// The languages `detail` was built for; empty means all of them.
     var selectedLanguages: Set<String> = []
-    var mode: SetViewMode = .compact
+    var mode: SetViewMode = .cards
     var filter: SlotFilter = .all
     var photos = OwnPhotos()
     /// Value of the owned copies in the chosen languages.

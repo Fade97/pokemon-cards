@@ -16,6 +16,11 @@ class SetFilterRowTest {
     private val slots = listOf(slot("1", true), slot("2", false), slot("3", true), slot("4", true), slot("5", false))
 
     @Test
+    fun setDetailsOpenWithCardImages() {
+        assertEquals(SetViewMode.CARDS, SetDetailUiState().mode)
+    }
+
+    @Test
     fun filtersKeepPrintOrderAndIncludeSecretRares() {
         assertEquals(slots, slots.filteredBy(SlotFilter.ALL))
         assertEquals(listOf("1", "3", "4"), slots.filteredBy(SlotFilter.OWNED).map { it.localId })

@@ -501,7 +501,7 @@ data class SetDetailUiState(
     val loading: Boolean = true,
     val detail: SetDetail? = null,
     val selectedLanguages: Set<String> = emptySet(),
-    val mode: SetViewMode = SetViewMode.COMPACT,
+    val mode: SetViewMode = SetViewMode.CARDS,
     val filter: SlotFilter = SlotFilter.ALL,
     val photos: OwnPhotos = OwnPhotos(),
     /** Value of the owned copies in the chosen languages. */
@@ -554,7 +554,8 @@ class SetDetailViewModel(
             }
         }
     }
-    private val mode = MutableStateFlow(SetViewMode.COMPACT)
+    private val initialState = SetDetailUiState()
+    private val mode = MutableStateFlow(initialState.mode)
     private val filter = MutableStateFlow(SlotFilter.ALL)
 
     // One visit per screen, not per rotation: the view model outlives configuration changes (#165).
@@ -595,7 +596,7 @@ class SetDetailViewModel(
             legendShown = legendShown,
             wantedNumbers = wanted,
         )
-    }.stateIn(this, SetDetailUiState())
+    }.stateIn(this, initialState)
 
     fun toggleLanguage(language: String?) {
         selected.value = when {
