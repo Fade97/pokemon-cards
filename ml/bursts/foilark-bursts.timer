@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for new Foilark Lab bursts every five minutes
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

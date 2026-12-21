@@ -1,0 +1,9 @@
+[Unit]
+Description=Import and validate private Foilark Lab bursts
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+ExecStart=%h/.local/share/foilark-bursts/pull.sh
+TimeoutStartSec=30min

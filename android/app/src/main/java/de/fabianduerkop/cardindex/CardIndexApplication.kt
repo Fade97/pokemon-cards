@@ -2,6 +2,7 @@
 package de.fabianduerkop.cardindex
 
 import de.fabianduerkop.cardindex.ui.UiLocale
+import de.fabianduerkop.cardindex.ui.lab.BurstUpload
 import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -28,6 +29,7 @@ class CardIndexApplication : Application(), SingletonImageLoader.Factory {
         // After a restore to a new phone, the collection comes from the backup snapshot (AndroidBackup), not the
         // database, which isn't backed up. Runs once per install.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { BurstUpload.recover(this@CardIndexApplication) }
             runCatching {
                 AndroidBackup.restoreIfNeeded(filesDir, noBackupFilesDir, container.backup) {
                     container.database.copyDao().all().isEmpty()

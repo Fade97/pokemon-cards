@@ -902,7 +902,7 @@
     <string name="review_condition_poor">Poor</string>
 
     <!-- Recognition lab (debug builds, opened from the Scan screen) -->
-    <string name="scan_camera_rationale">The lab needs the camera to recognize cards. Pictures stay on this device.</string>
+    <string name="scan_camera_rationale">The lab needs the camera to recognize cards. Check Capture lab options for tilt burst storage.</string>
     <string name="scan_camera_allow">Allow camera</string>
     <string name="scan_lab_assets_missing">The recognition model isn\'t in this build (%1$s). Build the assets with ml/app_assets.py and rebuild the app.</string>
     <string name="scan_lab_loading">Loading model…</string>
