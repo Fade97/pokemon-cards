@@ -12,11 +12,11 @@ lifecycle = "2.11.0"
 room = "2.8.5"
 camerax = "1.7.0"
 mlkitTextRecognition = "16.0.1"
-litert = "2.4.1"
+litert = "2.4.2"
 # Python prototype (ml/uv.lock) is on 5.0.0: 5.0.0's arm64 libc++_shared.so is not 16 KB aligned, and
 # opencv-python 5.1 is not on PyPI yet. Re-run RecognitionParityTest after changing either side; align when possible.
 opencv = "5.1.0"
-coil = "3.6.3"
+coil = "3.7.0"
 # Shared with coil-network-okhttp (built against 4.12; OkHttp 5 is binary compatible): the price and pack
 # clients share its OkHttpClient. Checked 2026-11-17 on the emulator: pack download, prices, card images.
 okhttp = "5.5.1"
