@@ -192,6 +192,8 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
         let rig = makeRig(languages: ["de"], settings: MemorySetDetailSettings(setLegendVisits: SetLegend.firstVisits))
         try await loaded(rig)
         try await until("German") { rig.model.selectedLanguages == ["de"] }
+        // The full 151 set exceeds the PNG height limit in the default Cards view.
+        rig.model.setMode(.compact)
         try render("german-dark", scheme: .dark) { screen(rig.model, device: .iPhone) }
     }
 
