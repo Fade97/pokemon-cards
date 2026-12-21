@@ -162,6 +162,10 @@ android {
     // MigrationTestHelper reads the exported schemas as assets. Robolectric unit tests only see the app's merged
     // assets (test source-set assets are ignored), so the schemas go into debug builds. Release builds stay clean.
     sourceSets {
+        // Only Foilark Dev includes the grading camera and inspection code.
+        for (variant in listOf("debug", "release")) {
+            getByName(variant).kotlin.directories.add("$projectDir/src/noGrading/java")
+        }
         getByName("debug").assets.directories.add("$projectDir/schemas")
         getByName("develop") {
             kotlin.directories.add("$projectDir/src/debug/java")
