@@ -60,12 +60,13 @@ internal fun resumeCalibration(context: Context) {
     }
 }
 
-/** Fixed wire order. Only publish a complete file. No camera roll, EXIF, background or credential. */
+/** Fixed wire order. Only publish a complete file. Only the rectified card and a narrow strip of the mat. */
 internal fun saveCalibration(context: Context, sample: String, front: Face, back: Face) {
     require(sample.matches(Regex("[A-Za-z0-9_-]{1,36}")) && front.shots.size == 3 && back.shots.size == 3)
+    require((front.shots + back.shots).all { it.image.width == PHOTO_W && it.image.height == PHOTO_H })
     val id = UUID.randomUUID().toString().replace("-", "")
     val doc = JSONObject().put("kind", "grading").put("format", 1).put("id", id).put("sample", sample)
-        .put("createdAt", System.currentTimeMillis()).put("app", BuildConfig.VERSION_NAME)
+        .put("padding", PAD).put("createdAt", System.currentTimeMillis()).put("app", BuildConfig.VERSION_NAME)
         .put("device", Build.MODEL.take(160)).put("automatic", JSONObject()
             .put("front", checkNotNull(front.automatic).record()).put("back", checkNotNull(back.automatic).record()))
     val manifest = doc.toString().toByteArray()

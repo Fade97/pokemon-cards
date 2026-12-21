@@ -15,7 +15,11 @@ import kotlin.math.roundToInt
 
 internal class Unusable(val reason: Problem) : Exception()
 internal data class Shot(val image: Bitmap, val signature: DoubleArray)
-internal fun Bitmap.frame() = Frame(IntArray(W * H).also { getPixels(it, 0, W, 0, 0, W, H) })
+// Include 4 nominal mm of the mat on each side. Analysis coordinates still start at the card.
+internal const val PAD = 80
+internal const val PHOTO_W = W + 2 * PAD
+internal const val PHOTO_H = H + 2 * PAD
+internal fun Bitmap.frame() = Frame(IntArray(W * H).also { getPixels(it, 0, W, PAD, PAD, W, H) })
 
 /** The detector works at 640 px. Fit each edge again on the original, excluding rounded corners. */
 private fun Bitmap.refine(q: Quad): Quad {
@@ -98,7 +102,19 @@ internal fun capture(image: ImageProxy): Shot {
         val dst = floatArrayOf(0f, 0f, W.toFloat(), 0f, W.toFloat(), H.toFloat(), 0f, H.toFloat())
         val matrix = Matrix()
         if (!matrix.setPolyToPoly(src, 0, dst, 0, 4)) throw Unusable(Problem.OUTLINE)
-        Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also {
+        matrix.postTranslate(PAD.toFloat(), PAD.toFloat())
+        // Require real source pixels across the entire margin, including the far corners.
+        val inverse = Matrix()
+        if (!matrix.invert(inverse)) throw Unusable(Problem.OUTLINE)
+        val right = PHOTO_W.toFloat()
+        val bottom = PHOTO_H.toFloat()
+        val bounds = floatArrayOf(0f, 0f, right, 0f, right, bottom, 0f, bottom)
+        inverse.mapPoints(bounds)
+        if (bounds.indices.any { i ->
+                val extent = if (i % 2 == 0) source.width else source.height
+                bounds[i] !in 1f..(extent - 1f)
+            }) throw Unusable(Problem.OUTLINE)
+        Bitmap.createBitmap(PHOTO_W, PHOTO_H, Bitmap.Config.ARGB_8888).also {
             Canvas(it).drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
         }
     } finally {

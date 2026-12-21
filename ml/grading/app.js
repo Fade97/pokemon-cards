@@ -5,7 +5,7 @@ const levels = {LIGHT:"Leicht", CLEAR:"Deutlich", SEVERE:"Stark"};
 const faces = ["front","back"], lights = ["diffuse","left","right"];
 const canvas = $("photo"), ctx = canvas.getContext("2d");
 const inputs = [...document.querySelectorAll("#edges input")];
-let W = 1260, H = 1760;
+let W = 1260, H = 1760, pad = 0;
 let rows = [], item, ref, face = 0, light = 0, image, dirty = false, saving = false;
 let checked = [], zoom = 1, cx = W/2, cy = H/2, drag, marking = false;
 let guides = true, overlay = false, generation = 0, loading = false;
@@ -60,6 +60,7 @@ async function openItem(id) {
     item=id?await api("/api/"+id):{sample:"TEST-01",revision:0};
     images.clear();
     [W,H]=item.tilt?[504,704]:[1260,1760];
+    pad=item.padding??0;
     dirty=false; checked=Array(item.tilt?1:2).fill(!!item.reviewed);
     ref=item.reference||{sample:item.sample,grade:null,front:blank(),back:item.tilt?null:blank()};
     $("faces").hidden=$("grade").parentElement.hidden=!!item.tilt;
@@ -198,7 +199,7 @@ function paintGuides(){
     const mx=u<w/2?w-r-14:r+14,my=clamp(v,r+14,h-r-14);
     const z=Math.max(4,5/s);
     ctx.beginPath();ctx.arc(mx,my,r,0,Math.PI*2);ctx.fillStyle="#19161c";ctx.fill();ctx.stroke();ctx.clip();
-    ctx.drawImage(image,mx+(x-u)*z,my+(y-v)*z,W*s*z,H*s*z);
+    drawPhoto(mx+(x-u)*z,my+(y-v)*z,s*z);
     ctx.beginPath();ctx.moveTo(mx+(a-u)*z,my+(b-v)*z);ctx.lineTo(mx+(c-u)*z,my+(d-v)*z);
     ctx.lineWidth=1;ctx.stroke();
   }
@@ -274,7 +275,7 @@ function loadPhoto(){
     if(images.has(name))continue;
     const img=new Image();
     images.set(name,img);
-    img.src="/api/"+item.id+"/"+name+".jpg";
+    img.src="/api/"+item.id+"/"+(item.tilt&&pad?"context-":"")+name+".jpg";
   }
   const img=images.get(key);
   if(img.complete&&img.naturalWidth){image=img;return}
@@ -287,8 +288,12 @@ function loadPhoto(){
 }
 function geometry(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  const s=Math.min((w-32)/W,(h-32)/H)*zoom;
+  const s=Math.min((w-32)/(W+2*pad),(h-32)/(H+2*pad))*zoom;
   return {s,x:w/2-cx*s,y:h/2-cy*s,w,h};
+}
+// All measurements stay relative to the nominal card origin, including in the magnifier.
+function drawPhoto(x,y,s){
+  ctx.drawImage(image,x-pad*s,y-pad*s,(W+2*pad)*s,(H+2*pad)*s);
 }
 function draw(){
   if(!item||!ref)return;
@@ -296,7 +301,7 @@ function draw(){
   canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
   $("scale").textContent=Math.round(zoom*100)+"%";
   if(loading||!image||s<=0)return;
-  ctx.drawImage(image,x,y,W*s,H*s);
+  drawPhoto(x,y,s);
   function plot(f,auto){
     ctx.strokeStyle=auto?"#ff8b67":"#5ce5ee";
     ctx.setLineDash(auto?[6,4]:[]);
@@ -324,7 +329,7 @@ function fit(){zoom=1;cx=W/2;cy=H/2;draw()}
 function zoomAt(mult,u=canvas.clientWidth/2,v=canvas.clientHeight/2){
   const {s,w,h}=geometry(),z=clamp(zoom*mult,1,18);
   if(z===1)return fit();
-  cx=clamp(cx+(u-w/2)*(1-zoom/z)/s,0,W);cy=clamp(cy+(v-h/2)*(1-zoom/z)/s,0,H);
+  cx=clamp(cx+(u-w/2)*(1-zoom/z)/s,-pad,W+pad);cy=clamp(cy+(v-h/2)*(1-zoom/z)/s,-pad,H+pad);
   zoom=z;draw();
 }
 canvas.onwheel=e=>{e.preventDefault();if(!drag)zoomAt(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY)};
@@ -333,7 +338,7 @@ canvas.onpointerdown=e=>{
   const {s,x,y}=geometry(),u=(e.offsetX-x)/s,v=(e.offsetY-y)/s;
   const f=side();
   if(marking){
-    if(u<0||u>=W||v<0||v>=H||f.marks.length>=128)return;
+    if(u< -pad||u>=W+pad||v< -pad||v>=H+pad||f.marks.length>=128)return;
     f.marks.push({type:$("type").value,verdict:$("severity").value,x:Math.floor(u),y:Math.floor(v),light});
     marking=false;changed();render();return;
   }
@@ -356,10 +361,10 @@ canvas.onpointermove=e=>{
   if(!drag){updateCursor();return}
   const {s,x,y}=geometry();
   if(drag.mark){
-    drag.mark.x=clamp(Math.round((e.offsetX-x)/s),0,W-1);
-    drag.mark.y=clamp(Math.round((e.offsetY-y)/s),0,H-1);
+    drag.mark.x=clamp(Math.round((e.offsetX-x)/s),-pad,W+pad-1);
+    drag.mark.y=clamp(Math.round((e.offsetY-y)/s),-pad,H+pad-1);
     changed();
-  } else if(!drag.guide){cx=clamp(drag.cx-(e.offsetX-drag.x)/s,0,W);cy=clamp(drag.cy-(e.offsetY-drag.y)/s,0,H)}
+  } else if(!drag.guide){cx=clamp(drag.cx-(e.offsetX-drag.x)/s,-pad,W+pad);cy=clamp(drag.cy-(e.offsetY-drag.y)/s,-pad,H+pad)}
   else {
     const {edge}=drag.guide;
     const offset=(u,v)=>{

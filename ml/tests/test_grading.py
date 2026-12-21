@@ -145,3 +145,63 @@ def test_perspective_review_uses_only_selected_crop(tmp_path, monkeypatch):
         data.validate_face(face, automatic=True)
     for skip in (dict(primary=None), dict(disabled=True)):
         data.validate_face(dict(face, borders=None, alignment=alignment | skip))
+
+
+def test_padded_grading_transport_and_mark_bounds(tmp_path, monkeypatch):
+    folder = sample(tmp_path)
+    manifest = folder / data.NAMES[0]
+    doc = json.loads(manifest.read_bytes())
+    doc["padding"] = data.GRADING_PAD
+    manifest.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        data.validate(folder)
+    for name in data.NAMES[1:]:
+        Image.new("RGB", (1420, 1920), "blue").save(folder / name)
+    root = tmp_path / "inbox"
+    root.mkdir()
+    package = sync.encode(folder, sync.GRADING)
+    ident = sync.store(root, hashlib.sha256(package).hexdigest(), package, sync.GRADING)
+    monkeypatch.setattr(web, "INBOX", root)
+    monkeypatch.setattr(web, "DB", tmp_path / "test.sqlite")
+    web.init()
+    mark = dict(x=-80, y=1839, light=0, type="EDGE", verdict="CLEAR")
+    face = dict(borders=None, foil="UNKNOWN", marks=[mark])
+    ref = dict(front=face, back=face, sample="A-11", grade=None)
+    assert web.save(ident, 0, ref)["padding"] == 80
+    with pytest.raises(ValueError):
+        data.validate_reference(ref)
+    for bad in [dict(x=-81), dict(x=1340), dict(y=-81), dict(y=1840)]:
+        with pytest.raises(ValueError):
+            web.save(ident, 1, dict(ref, front=dict(face, marks=[mark | bad])))
+    doc["padding"] = 81
+    manifest.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        data.validate(folder)
+
+
+def test_tilt_context_uses_real_pixels_and_requires_three_complete_views(tmp_path):
+    from grading_tilts import add_context
+
+    dest = tmp_path / "tilt"
+    dest.mkdir()
+    frames = []
+    for i in range(3):
+        name = f"frame-{i:02}.jpg"
+        image = Image.new("RGB", (640, 800), "navy")
+        ImageDraw.Draw(image).rectangle((68, 48, 571, 751), fill="red")
+        image.save(tmp_path / name, quality=98)
+        frames.append(dict(frame=name, width=640, height=800, quad=[[68, 48], [572, 48], [572, 752], [68, 752]]))
+    indices = [1, 0, 2]
+    clipped = dict(frames[-1], quad=[[4, 48], [508, 48], [508, 752], [4, 752]])
+    add_context(dest, tmp_path, frames[:2] + [clipped], indices)
+    assert not web.has_context(dest)
+    add_context(dest, tmp_path, frames, indices)
+    assert web.has_context(dest)
+    for name in data.TILT_IMAGES:
+        with Image.open(dest / "context" / name) as wide:
+            assert wide.size == (568, 768)
+            for point in [(16, 300), (550, 300), (290, 15), (290, 755)]:
+                assert wide.getpixel(point)[2] > 100
+            assert wide.getpixel((40, 40))[0] > 220
+    (dest / "context" / data.TILT_IMAGES[1]).unlink()
+    assert not web.has_context(dest)

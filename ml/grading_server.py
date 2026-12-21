@@ -9,8 +9,8 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from grading_data import ID, NAMES, TILT_IMAGES, TILT_PAD, validate_reference
 from grading_metrics import summarize
-from grading_data import ID, NAMES, TILT_IMAGES, validate_reference
 
 ASSETS = Path(__file__).parent / "grading"
 STATIC = {"/guides.js": ("guides.js", "text/javascript"),
@@ -50,6 +50,12 @@ def files(ident):
     raise FileNotFoundError()
 
 
+def has_context(folder):
+    context = folder / "context"
+    return (not context.is_symlink() and context.is_dir() and
+            all((context / f).is_file() and not (context / f).is_symlink() for f in TILT_IMAGES))
+
+
 def describe(ident, db, detail=True):
     folder, names = files(ident)
     doc = json.loads((folder / names[0]).read_bytes())
@@ -59,7 +65,9 @@ def describe(ident, db, detail=True):
     result = dict(id=ident, sample=ref["sample"] if ref else doc["sample"], createdAt=doc["createdAt"],
                   reviewed=bool(ref), revision=row[0] if row else 0)
     if names[0] == "tilt.json":
-        result.update(tilt=True, name=doc["name"])
+        result.update(tilt=True, name=doc["name"], padding=TILT_PAD if has_context(folder) else 0)
+    else:
+        result["padding"] = doc.get("padding", 0)
     if detail:
         result.update(reference=ref, device=doc["device"])
         if ref:
@@ -71,7 +79,7 @@ def save(ident, revision, reference):
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         current = describe(ident, db, False)
-        validate_reference(reference, tilt=current.get("tilt", False))
+        validate_reference(reference, tilt=current.get("tilt", False), padding=current["padding"])
         if type(revision) is not int or current["revision"] != revision:
             raise Conflict()
         db.execute("INSERT INTO reviews(id, revision, reference) VALUES (?, ?, ?)",
@@ -124,9 +132,13 @@ class Handler(BaseHTTPRequestHandler):
         ident = parts[2]
         if len(parts) == 4:
             folder, names = files(ident)
-            if self.command != "GET" or parts[3] not in names[1:]:
+            name = parts[3]
+            if names[0] == "tilt.json" and name.startswith("context-") and has_context(folder):
+                folder = folder / "context"
+                name = name.removeprefix("context-")
+            if self.command != "GET" or name not in names[1:]:
                 raise FileNotFoundError()
-            return self.send(200, (folder / parts[3]).read_bytes(), "image/jpeg")
+            return self.send(200, (folder / name).read_bytes(), "image/jpeg")
         if self.command == "GET":
             with closing(sqlite3.connect(DB)) as db:
                 return self.send(200, describe(ident, db))

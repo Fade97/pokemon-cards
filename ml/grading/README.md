@@ -56,7 +56,7 @@ localization or recover detail lost during resampling or JPEG compression.
 
 The desk can also review three front crops from a bare-card Lab burst. Choose the view with the clearest
 rim and use 1/2/3 to inspect changes in reflection. The guides start at 20 px. Choose
-**Kein Messrand** if the physical rim is clipped. Positions use the native 504×704 crop and each mark's
+**Kein Messrand** if the physical rim is clipped. Positions use the 504×704 card area and each mark's
 `light` records the selected angle (0–2). The crop may move slightly between angles. Fine scratches
 cannot be ruled out from these images. Check the front once to save. Back and grade remain null.
 
@@ -65,6 +65,13 @@ For a local import, pass the rim audit directory, a private JSON selection and t
 of objects with `source` (audit input burst ID), `name` (display name) and `frames` (three distinct crop
 indices from 0 to 7, reference image first). The importer copies the original JPEGs. Repeating the
 same import is safe and a changed selection for an existing burst is rejected.
+
+When all three original frames cover the wider area, the importer also rectifies 568×768 views into
+a private `context/` subdirectory. This keeps 32 px of real background per side using the saved corner
+coordinates. The desk falls back to the original crops for incomplete sets. The API never serves the
+full camera frames. On both tilt and six-photo captures, coordinates start at the nominal top left
+of the card. Only the displayed image extends beyond it, so existing reviews retain their positions.
+A manually marked edge just outside that origin can have negative coordinates.
 
 After saving, the desk compares the finish with the audit's held-out three-class rim prediction and,
 where measurable, the printed margins with a simple edge estimate on the first crop. There is no
@@ -76,7 +83,9 @@ references never enter the six-photo metrics or device corrections.
 - The dedicated Lab Worker and pairing are described in [private burst sync](../bursts/README.md).
   The calibration route is /v1/grading with a disjoint grading-v1/ prefix. The same 16 MiB limit, SHA-256
   object key and upload/read roles apply. Seven big-endian length-prefixed parts contain grading.json
-  followed by six 1260×1760 JPEGs in front/back and diffuse/left/right order. The manifest contains IDs,
+  followed by six JPEGs in front/back and diffuse/left/right order. With `padding: 80` the images are
+  1420×1920, including 80 px of mat per side. Legacy sets without padding remain 1260×1760. Only
+  the central 1260×1760 area feeds the automatic checks. The manifest contains IDs,
   creation time, device model, app version and automatic predictions. No full camera frames are sent.
 - Run the burst deploy script after importer changes. The five-minute timer validates the private inboxes
   independently. The data root holds grading-inbox, grading-inbox.receipts and grading-reviews.sqlite3.

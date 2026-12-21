@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 internal val Foil.label get() = when (this) {
@@ -49,7 +50,11 @@ internal fun Borders?.summary(): String = if (this == null) "No consistent borde
 private val middle = Offset(W / 2f, H / 2f)
 private data class Lens(val at: Offset = middle, val zoom: Float = 1f) {
     fun move(point: Offset, scale: Float) = if (scale <= 1f) Lens() else Lens(
-        Offset(point.x.coerceIn(0f, W.toFloat()), point.y.coerceIn(0f, H.toFloat())), scale.coerceIn(1f, 16f),
+        Offset(
+            point.x.coerceIn(-PAD.toFloat(), (W + PAD).toFloat()),
+            point.y.coerceIn(-PAD.toFloat(), (H + PAD).toFloat()),
+        ),
+        scale.coerceIn(1f, 16f),
     )
 }
 
@@ -66,7 +71,7 @@ private fun Inspector(
     Canvas(modifier.clipToBounds().pointerInput(Unit) {
         detectTransformGestures { centroid, pan, zoom, _ ->
             val old = latest
-            val base = minOf(size.width.toFloat() / W, size.height.toFloat() / H)
+            val base = minOf(size.width.toFloat() / PHOTO_W, size.height.toFloat() / PHOTO_H)
             val delta = centroid - Offset(size.width / 2f, size.height / 2f)
             val z = (old.zoom * zoom).coerceIn(1f, 16f)
             focus(old.move(old.at + delta / (base * old.zoom) - (delta + pan) / (base * z), z))
@@ -74,18 +79,20 @@ private fun Inspector(
     }.pointerInput(Unit) {
         detectTapGestures(onLongPress = { tap ->
             val old = latest
-            val scale = minOf(size.width.toFloat() / W, size.height.toFloat() / H) * old.zoom
+            val scale = minOf(size.width.toFloat() / PHOTO_W, size.height.toFloat() / PHOTO_H) * old.zoom
             val p = old.at + (tap - Offset(size.width / 2f, size.height / 2f)) / scale
-            if (p.x >= 0 && p.x < W && p.y >= 0 && p.y < H) mark(p.x.toInt(), p.y.toInt())
+            if (p.x >= -PAD && p.x < W + PAD && p.y >= -PAD && p.y < H + PAD) {
+                mark(floor(p.x).toInt(), floor(p.y).toInt())
+            }
         })
     }) {
-        val scale = minOf(size.width / W, size.height / H) * lens.zoom
+        val scale = minOf(size.width / PHOTO_W, size.height / PHOTO_H) * lens.zoom
         val origin = center - lens.at * scale
         withTransform({
             translate(origin.x, origin.y)
             scale(scale, scale, Offset.Zero)
         }) {
-            drawImage(image)
+            drawImage(image, topLeft = Offset(-PAD.toFloat(), -PAD.toFloat()))
             val b = review.borders
             if (guides && b != null) {
                 val stroke = 1.dp.toPx() / scale

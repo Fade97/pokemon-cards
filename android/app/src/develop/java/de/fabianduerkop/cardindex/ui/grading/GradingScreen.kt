@@ -91,7 +91,7 @@ internal val Stage.label get() = if (this == Stage.FRONT) "Front" else "Back"
 
 private fun Problem.hint() = when (this) {
     Problem.CAMERA -> "Camera unavailable. Close other camera apps and try again."
-    Problem.OUTLINE -> "Use a plain dark mat. Keep all four corners visible, upright and parallel to the phone."
+    Problem.OUTLINE -> "Keep the card upright and parallel to the phone. Leave at least 5 mm of dark mat visible on all sides."
     Problem.RESOLUTION -> "Move closer. The card needs at least 1260 × 1760 source pixels."
     Problem.GLARE -> "Too much reflection. Move the lamp farther to the side."
     Problem.DARK -> "Too dark. Add soft light."
@@ -156,7 +156,7 @@ private fun CapturePane(session: GradingSession) {
             else if (session.calibration) Text("Calibration · ${session.sample}")
             Text("${session.stage.label}   ·   ${lights[n]}   ·   $step / 6", style = MaterialTheme.typography.titleLarge)
             Text(when (n) {
-                0 -> "Lay the bare card upright on a dark matte surface in soft light. Hold the phone parallel. Tap to focus."
+                0 -> "Lay the bare card on a dark mat in soft light. Leave 5 mm visible around it. Hold the phone parallel. Tap to focus."
                 1 -> "Keep the card still. Shine a lamp across the surface from the left at a low angle."
                 else -> "Move the same lamp to the right. Keep the card and phone in position."
             })
@@ -228,7 +228,7 @@ private fun CalibrationOptions(session: GradingSession) {
         Switch(session.calibration, { session.calibration = it })
     }
     if (!session.calibration) return
-    Text("Label on PC. Completed sets sync privately to Vulcan via R2. Sends six cropped photos, predictions, time, app version and phone model.",
+    Text("Label on PC. Completed sets sync privately to Vulcan via R2. Sends six photos with a narrow strip of the mat, predictions, time, app version and phone model.",
         style = MaterialTheme.typography.bodySmall)
     QueueStatus()
 }

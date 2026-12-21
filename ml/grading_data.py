@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+
 from PIL import Image
 
 ID = re.compile("[0-9a-f]{32}")
@@ -10,6 +11,8 @@ SAMPLE = re.compile("[A-Za-z0-9_-]{1,36}")
 SIDES = ("front", "back")
 LIGHTS = ("diffuse", "left", "right")
 NAMES = ["grading.json"] + [f"{side}-{light}.jpg" for side in SIDES for light in LIGHTS]
+GRADING_PAD = 80
+TILT_PAD = 32
 TILT_IMAGES = ("angle-1.jpg", "angle-2.jpg", "angle-3.jpg")
 FOILS = {"STANDARD", "HOLO", "REVERSE", "FULL", "UNKNOWN"}
 
@@ -44,7 +47,7 @@ def validate_alignment(alignment, borders, limit):
             check(type(width) in (float, int) and width == sum(pair) / 2)
 
 
-def validate_face(face, automatic=False, tilt=False):
+def validate_face(face, automatic=False, tilt=False, padding=0):
     check(isinstance(face, dict))
     keys = {"borders", "marks", "foil"}
     limit = 72 if tilt else 180
@@ -58,24 +61,26 @@ def validate_face(face, automatic=False, tilt=False):
     check(face["foil"] in FOILS)
     marks = face["marks"]
     check(isinstance(marks, list) and len(marks) <= 128)
+    width, height = (504, 704) if tilt else (1260, 1760)
     for m in marks:
         check(isinstance(m, dict) and set(m) == {"type", "x", "y", "light", "verdict"})
-        check(integer(m["x"], 0, 503 if tilt else 1259) and integer(m["y"], 0, 703 if tilt else 1759) and integer(m["light"], 0, 2))
+        check(integer(m["x"], -padding, width + padding - 1) and integer(m["y"], -padding, height + padding - 1))
+        check(integer(m["light"], 0, 2))
         check(m["type"] in ("LINE", "SURFACE", "CORNER", "EDGE"))
         check(m["verdict"] in (("CHECK",) if automatic else ("LIGHT", "CLEAR", "SEVERE")))
 
 
-def validate_reference(ref, tilt=False):
+def validate_reference(ref, tilt=False, padding=0):
     check(isinstance(ref, dict) and set(ref) == {"front", "back", "grade", "sample"})
     check(isinstance(ref["sample"], str) and SAMPLE.fullmatch(ref["sample"]))
     check(ref["grade"] is None or type(ref["grade"]) in (int, float) and
           1 <= ref["grade"] <= 10 and (ref["grade"] * 2) % 1 == 0)
     if tilt:
         check(ref["back"] is None and ref["grade"] is None)
-        validate_face(ref["front"], tilt=True)
+        validate_face(ref["front"], tilt=True, padding=padding)
         return
     for side in SIDES:
-        validate_face(ref[side])
+        validate_face(ref[side], padding=padding)
     check(ref["back"]["foil"] == "UNKNOWN")
 
 
@@ -89,7 +94,9 @@ def validate(folder: Path):
     for side in SIDES:
         validate_face(doc["automatic"][side], automatic=True)
     check("reference" not in doc)
+    padding = doc.get("padding", 0)
+    check(type(padding) is int and padding in (0, GRADING_PAD))
     for name in NAMES[1:]:
         with Image.open(folder / name) as image:
-            check(image.format == "JPEG" and image.size == (1260, 1760) and image.mode == "RGB")
+            check(image.format == "JPEG" and image.size == (1260 + 2 * padding, 1760 + 2 * padding) and image.mode == "RGB")
             image.load()

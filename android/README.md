@@ -190,12 +190,14 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
 ## Card grading (Foilark Dev only)
 
 Open **Settings → Developer tools → Card grading · Beta**. Use a single bare card on a plain,
-dark matte surface. Keep the camera parallel and fill the guide. Take three photos per face,
+dark matte surface. Keep the camera parallel and leave at least 5 mm of mat visible on each side. Take three photos per face,
 first in soft light, then with a low lamp from the left and from the right. Move the lamp, keeping
 the phone and card still. The app checks framing, resolution, clipping, detail and similarity.
 A low-resolution card, an inconsistent view or too little lighting change calls for another shot.
 
-The detector refits the four outer edges and rectifies each image to 1260 × 1760. The number of
+The detector refits the four outer edges and rectifies the card to 1260 × 1760. Inspection photos
+include 80 additional pixels of the actual mat on each side for checking edges and corners. Only the
+central card area feeds the automated checks. The number of
 pixels in this crop says nothing about measurement error. The cyan guides show the inner rim.
 Check one edge at a time, adjust the sliders or single-pixel controls, and choose **No border**
 on layouts without a meaningful frame. The ratio gives each opposing border its share of their
@@ -219,7 +221,7 @@ its official grader fields untouched. Synthetic checks are in the `testDevelop` 
 
 On a paired Dev installation enable **Calibration** in **Card grading** before the first shot.
 Check the front, turn over and take the other three photos. **Finish and sync to PC** queues
-the complete example for private upload. All marking and measurement happens on the desktop.
+the complete example for private upload, including the narrow margin around each card. All marking and measurement happens on the desktop.
 **Next card** keeps the capture mode for this session. Opening the tool again starts offline.
 See the [calibration desk](../ml/grading/README.md) for pairing, data handling and evaluation.
 

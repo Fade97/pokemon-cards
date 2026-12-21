@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Import selected existing Lab crops locally, without re-encoding or synthesizing missing views."""
+"""Preserve the original Lab crops and optionally rectify wider views from the private source frames."""
 import argparse
 import hashlib
 import json
@@ -9,9 +9,11 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+import cv2
+import numpy as np
 from PIL import Image
 
-from grading_data import SAMPLE, TILT_IMAGES, check
+from grading_data import SAMPLE, TILT_IMAGES, TILT_PAD, check
 
 
 def margins(image):
@@ -38,6 +40,37 @@ def margins(image):
     result = [measure(w, h, lambda x, y: px[x, y]), measure(w, h, lambda x, y: px[w-1-x, y]),
               measure(h, w, lambda x, y: px[y, x]), measure(h, w, lambda x, y: px[y, h-1-x])]
     return result if all(result) else None
+
+
+def add_context(dest, source, frames, indices):
+    """Publish a complete triplet only if every projected pixel comes from the original frame."""
+    context = dest / "context"
+    if context.exists():
+        return
+    pad = TILT_PAD
+    w, h = 504 + 2 * pad, 704 + 2 * pad
+    target = np.float32([[0, 0], [504, 0], [504, 704], [0, 704]]) + pad
+    corners = np.float32([[[0, 0], [w, 0], [w, h], [0, h]]])
+    with tempfile.TemporaryDirectory(dir=dest) as temp:
+        folder = Path(temp) / "context"
+        folder.mkdir()
+        for index, name in zip(indices, TILT_IMAGES):
+            frame = frames[index]
+            raw = f"frame-{index:02}.jpg"
+            if frame.get("frame") != raw or not (source / raw).is_file():
+                return
+            image = cv2.imread(str(source / raw), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+            check(image is not None and image.shape[:2] == (frame["height"], frame["width"]))
+            quad = np.float32(frame["quad"])
+            check(quad.shape == (4, 2) and cv2.isContourConvex(quad))
+            # The Android matrix uses pixel boundaries. OpenCV samples at integer pixel centers.
+            matrix = cv2.getPerspectiveTransform(target - 0.5, quad - 0.5)
+            bounds = cv2.perspectiveTransform(corners - 0.5, matrix)
+            if not ((bounds >= 0).all() and (bounds < [image.shape[1]-1, image.shape[0]-1]).all()):
+                return
+            wide = cv2.warpPerspective(image, matrix, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+            check(cv2.imwrite(str(folder / name), wide, [cv2.IMWRITE_JPEG_QUALITY, 97]))
+        folder.rename(context)
 
 
 def add(root, source, indices, name, sample, prediction):
@@ -67,6 +100,7 @@ def add(root, source, indices, name, sample, prediction):
             check(all((dest / f.name).read_bytes() == f.read_bytes() for f in folder.iterdir()))
         else:
             folder.rename(dest)
+    add_context(dest, source, burst["frames"], indices)
     return ident
 
 
