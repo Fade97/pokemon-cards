@@ -15,10 +15,13 @@ planned F-Droid build would get the "Tracking" anti-feature for a non-optional S
 - **Off by default, consent first.** Settings → Privacy → Share usage statistics opens a consent screen (version `stats-1`) with the
   16+ checkbox, as for contributions. `PostHogAndroid.setup` runs only after "I agree" (and at later app starts while
   the consent holds), so nothing is stored before consent. Both consent choices stay out of Android backups.
-- **PostHog EU cloud** (`https://eu.i.posthog.com`), SDK `posthog-android` 3.77.1. 4.x was under two weeks old.
+- **PostHog EU cloud** (`https://eu.i.posthog.com`), SDK `posthog-android` 4.3.4. The SDK now always requests remote
+  configuration. Its dedicated HTTP client answers locally with an empty configuration and only forwards analytics
+  posts to the configured host at `/i/v1/analytics/events`. Check the SDK-internal `httpClient` hook and this path
+  on upgrades. The app owns the consent state (`persistOptOut = false`).
 - **As little as possible:** `personProfiles = NEVER`, no default person properties, no session replay, autocapture,
   screen views, deep links, push, surveys, feature flags, remote config, error tracking or GeoIP. App lifecycle events
-  stay on for retention. A properties sanitizer drops device name, carrier and network, user agent, time zone, screen
+  stay on for retention. A `beforeSend` hook drops device name, carrier and network, user agent, time zone, screen
   size, app name/namespace and sideload flag. Model, Android version and locale stay.
 - **Event allowlist in code** (`UsageEvent`): `card_added`, `scan_to_review`, `language_added`,
   `collection_created`. The only property is the card language, checked against a language-code pattern. No card
