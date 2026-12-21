@@ -309,7 +309,12 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             device = Build.MODEL,
             app = BuildConfig.VERSION_NAME,
         )
-        File(dir, "burst.json").writeText(json.toString(1))
+        val manifest = File(dir, "burst.json.tmp")
+        manifest.writeText(json.toString(1))
+        check(manifest.renameTo(File(dir, "burst.json")))
+        // Queue failures must never trigger deletion of a completed recording.
+        runCatching { BurstUpload.enqueue(getApplication(), dir.name) }
+            .onFailure { Log.w(TAG, "Lab upload will retry on next launch") }
         recorder = null
         burstDir = null
         finishWindow?.clear()

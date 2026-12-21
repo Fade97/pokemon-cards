@@ -161,6 +161,12 @@ month on) and keeps the answer, also an empty one. Run `run-nightly.sh --no-impo
 on Vulcan before setting `PRO_TEST_TOKENS` (or before a tester opens a chart); a device that fetched earlier shows
 no history for those months until its app data is cleared.
 
+## Private Lab uploads
+
+The [Develop Lab service](../ml/bursts/README.md) has its own Worker, configuration, tokens and R2 bucket.
+Deploy it with `pnpm exec wrangler deploy --config wrangler.bursts.jsonc` from this directory.
+The regular API deployment does not change it.
+
 ## Scan contributions
 
 Issue #14, ADR 0016. Opt-in uploads of the rectified card crop to train and test the recognition; they are never

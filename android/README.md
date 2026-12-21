@@ -202,8 +202,8 @@ Changing a half's position or card type breaks its link. **Undo** removes the la
 The session persists across app restarts. Use **⋯ → Recognition diagnostics** for the existing
 recognition and finish-burst tools.
 
-The app keeps the JPEGs and a versioned manifest in its own external files directory. No
-images from this workflow are added to the collection, device gallery, backups or upload queue.
+The app keeps single photos and their manifest in its own external files directory. These photos stay
+out of the collection, device gallery, backups and upload queue.
 Pull the directory before uninstalling Foilark Dev or clearing its storage.
 
 ```sh
@@ -249,6 +249,12 @@ Without this optional asset, recording still works. Debug and release builds do 
 Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
 rectified crops and a `burst.json` manifest. A top loader or binder takes priority for `holder`, and the optional
 `sleeve` field keeps the sleeve underneath it. Burst capture leaves the photo history and undo list unchanged.
+
+On a [paired Develop installation](../ml/bursts/README.md), **Lab → ⋯ → Sync tilt bursts** shows the
+backup count for this installation. The switch pauses or resumes uploads, including earlier recordings.
+Uploads use any connected network, including mobile data. An in-flight upload may finish after pausing.
+The app keeps local files. The ordinary scan sharing preference is independent.
+Unpaired devices keep the files locally. To copy them manually, run the following commands.
 
 ```sh
 adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ./finish-bursts/

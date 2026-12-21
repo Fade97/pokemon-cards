@@ -137,7 +137,31 @@ internal fun CaptureLabScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, vm:
             when (panel) {
                 CapturePanel.OPTIONS -> Column(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.lg)) {
                     Text(stringResource(R.string.capture_lab), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.capture_local), Modifier.padding(vertical = Spacing.md))
+                    if (BurstUpload.paired(context)) {
+                        var enabled by remember { mutableStateOf(BurstUpload.enabled(context)) }
+                        var counts by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                        LaunchedEffect(enabled) {
+                            do {
+                                counts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    BurstUpload.counts(context)
+                                }
+                                kotlinx.coroutines.delay(2000)
+                            } while (enabled && counts?.first != counts?.second)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.burst_sync), Modifier.weight(1f))
+                            Switch(enabled, { value ->
+                                BurstUpload.setEnabled(context, value)
+                                enabled = BurstUpload.enabled(context)
+                            })
+                        }
+                        Text(stringResource(R.string.burst_sync_detail), style = MaterialTheme.typography.bodyMedium)
+                        counts?.let { (sent, total) ->
+                            Text(stringResource(R.string.burst_sync_count, sent, total), Modifier.padding(vertical = Spacing.sm))
+                        }
+                    } else {
+                        Text(stringResource(R.string.capture_local), Modifier.padding(vertical = Spacing.md))
+                    }
                     TextAction(stringResource(R.string.capture_diagnostics), { close(); onDiagnostics() }, alignToText = true)
                 }
                 CapturePanel.LABELS -> LabelEditor(vm.labels, vm.photos, null, close, tilt = tilt) {
