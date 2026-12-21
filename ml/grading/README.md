@@ -35,7 +35,9 @@ localization or recover detail lost during resampling or JPEG compression.
 ## External report comparison
 
 The optional private file `grading-tag.json` next to `grading-inbox` supplies the TAG section
-of **Auswertung**. Select a card name to see both sides and follow its link to the original images.
+of **Auswertung**. Select a card name to see both sides and follow its link to the original report.
+Optional local JPEGs in the adjacent `grading-tag/` directory use the names `<cert>-front.jpg`
+and `<cert>-back.jpg`. Select a preview to open the full scan in a new tab.
 The desk makes no automatic requests to TAG. Each JSON array entry has a unique `cert`, a display
 `name`, a numeric `grade`, dimensions `widthIn` and `heightIn` in inches, and `front` and `back`
 arrays giving the left and top percentages. The two string arrays `marksFront` and `marksBack`

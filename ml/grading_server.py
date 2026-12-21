@@ -2,12 +2,16 @@
 """Owner-only inspection UI behind a Tailscale Serve Unix socket."""
 import json
 import os
+import re
 import socketserver
 import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from PIL import Image
 
 from grading_data import ID, LIGHTS, NAMES, TILT_IMAGES, TILT_PAD, validate_guides, validate_reference
 from grading_metrics import report_scenarios, summarize
@@ -85,6 +89,22 @@ def read_draft(folder):
     return None
 
 
+def report_scan(name):
+    folder = INBOX.parent / "grading-tag"
+    if folder.is_symlink() or not re.fullmatch(r"[A-Z0-9]+-(front|back)\.jpg", name):
+        return None
+    path = folder / name
+    return path if not path.is_symlink() and path.is_file() else None
+
+
+def scan_preview(path):
+    with Image.open(path, formats=["JPEG"]) as image:
+        image.thumbnail((240, 336))
+        out = BytesIO()
+        image.save(out, "JPEG", quality=88)
+        return out.getvalue()
+
+
 def describe(ident, db, detail=True):
     folder, names = files(ident)
     doc = json.loads((folder / names[0]).read_bytes())
@@ -146,6 +166,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and path in STATIC:
             name, mime = STATIC[path]
             return self.send(200, (ASSETS / name).read_bytes(), mime)
+        if self.command == "GET" and path.startswith("/tag/"):
+            name = path.removeprefix("/tag/")
+            scan = report_scan(name.removeprefix("preview/"))
+            if not scan:
+                raise FileNotFoundError()
+            content = scan_preview(scan) if name.startswith("preview/") else scan.read_bytes()
+            return self.send(200, content, "image/jpeg")
         if self.command == "GET" and path in ("/api", "/metrics"):
             with closing(sqlite3.connect(DB)) as db:
                 items = []
@@ -160,6 +187,9 @@ class Handler(BaseHTTPRequestHandler):
                 metrics = summarize([row for row in items if row["reviewed"]])
                 try:
                     metrics["tag"] = report_scenarios(INBOX.parent / "grading-tag.json")
+                    for report in metrics["tag"]:
+                        report["scans"] = [side for side in ("front", "back")
+                                           if report_scan(f"{report['cert']}-{side}.jpg")]
                 except (OSError, ValueError):
                     metrics["tag"] = None
                 return self.send(200, metrics)

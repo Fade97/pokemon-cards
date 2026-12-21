@@ -584,8 +584,21 @@ function showReports(area,reports,line,format){
     const link=document.createElement("a");
     link.href="https://my.taggrading.com/card/"+encodeURIComponent(r.cert);
     link.target="_blank";link.rel="noopener noreferrer";
-    link.textContent=r.name+" · Bilder und TAG-Bericht öffnen ↗";
+    link.textContent=r.name+" · TAG-Bericht öffnen ↗";
     detail.append(link);
+    if(r.scans?.length){
+      const scans=document.createElement("div");
+      scans.className="reportScans";
+      for(const side of r.scans){
+        const file=encodeURIComponent(r.cert)+"-"+side+".jpg";
+        const a=document.createElement("a"),img=document.createElement("img");
+        a.href="/tag/"+file;a.target="_blank";a.rel="noopener noreferrer";
+        img.alt="";img.src="/tag/preview/"+file;
+        a.append(img,side==="front"?"Vorderseite ↗":"Rückseite ↗");
+        scans.append(a);
+      }
+      detail.append(scans);
+    }
     const note=text=>{const p=document.createElement("p");p.textContent=text;detail.append(p)};
     note(format(r.widthIn*25.4)+" × "+format(r.heightIn*25.4)+" mm · Höchstnote allein nach Zentrierung "+r.ceiling);
     const pair=n=>format(n)+" / "+format(100-n);

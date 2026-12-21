@@ -73,6 +73,9 @@ dialog h3{margin-top:20px}
 #reports button{padding:4px 8px;min-height:32px;text-align:left;border-color:transparent;color:var(--accent)}
 #reportDetail{padding:14px;background:var(--soft);border-radius:8px}
 #reportDetail a{color:var(--accent);font-weight:600;text-underline-offset:3px}
+.reportScans{display:flex;gap:16px;margin-block:12px;text-align:center}
+.reportScans a{display:grid;gap:4px;width:min(115px,45%)}
+.reportScans img{width:100%;aspect-ratio:5/7;object-fit:contain}
 #reportDetail p{margin:4px 0 0}
 #reportDetail p:nth-of-type(even){margin-top:12px;color:var(--ink);font-weight:600}
 @media(max-width:500px){

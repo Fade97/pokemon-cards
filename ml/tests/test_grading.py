@@ -105,6 +105,24 @@ def test_report_scenarios_are_separate_and_assume_light_marks(tmp_path):
             report_scenarios(path)
 
 
+def test_report_scan_is_local_and_preview_preserves_original(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "INBOX", tmp_path / "grading-inbox")
+    folder = tmp_path / "grading-tag"
+    folder.mkdir()
+    scan = folder / "A1-front.jpg"
+    Image.new("RGB", (480, 672), "blue").save(scan)
+    original = scan.read_bytes()
+    assert web.report_scan(scan.name) == scan
+    preview = tmp_path / "small.jpg"
+    preview.write_bytes(web.scan_preview(scan))
+    with Image.open(preview) as image:
+        assert image.size == (240, 336)
+    assert scan.read_bytes() == original
+    (folder / "A1-back.jpg").symlink_to(scan)
+    for bad in ["A1-back.jpg", "A2-back.jpg", "../grading-tag/A1-front.jpg", "A1-front.jpg/"]:
+        assert web.report_scan(bad) is None
+
+
 def test_front_only_tilt_review(tmp_path, monkeypatch):
     from grading_metrics import summarize
     from grading_tilts import add
