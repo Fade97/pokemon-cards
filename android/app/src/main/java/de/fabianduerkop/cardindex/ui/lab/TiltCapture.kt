@@ -58,6 +58,8 @@ internal fun FinishPrediction.description(showScore: Boolean = true): String {
     return when (this) {
         is FinishPrediction.Sampling -> stringResource(R.string.tilt_progress, frames, BurstRecorder.DEFAULT_FRAMES)
         is FinishPrediction.Catalog -> stringResource(R.string.tilt_catalog, finish.title())
+        is FinishPrediction.Rim -> if (showScore) stringResource(R.string.tilt_rim_score, finish.title(), score)
+            else stringResource(R.string.tilt_rim_result, finish.title())
         is FinishPrediction.Estimate -> {
             val verdict = finish?.title() ?: stringResource(R.string.tilt_unsure)
             if (showScore) stringResource(R.string.tilt_prediction, verdict, reverseScore)
