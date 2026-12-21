@@ -6,6 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.core.graphics.createBitmap
 import androidx.room.withTransaction
+import android.content.res.AssetManager
+import de.fabianduerkop.cardindex.data.db.CardIndexDatabase
+import de.fabianduerkop.cardindex.data.prices.LocalPriceHistory
+import de.fabianduerkop.cardindex.data.prices.PriceRepository
 import de.fabianduerkop.cardindex.data.AppContainer
 import de.fabianduerkop.cardindex.data.scan.ReviewQueueRepository
 import de.fabianduerkop.cardindex.model.ReviewReason
@@ -43,6 +47,9 @@ import java.time.LocalDate
  * sample data gives the collection screens real TCGdex ids and CDN images to work with. Never in release builds.
  */
 object DebugTools {
+    fun localHistory(assets: AssetManager, db: CardIndexDatabase, prices: PriceRepository): LocalPriceHistory? =
+        DevPriceHistory(assets, db, prices)
+
     const val AVAILABLE = true
 
     private data class Sample(val localId: String, val en: String, val de: String?, val type: EnergyType)

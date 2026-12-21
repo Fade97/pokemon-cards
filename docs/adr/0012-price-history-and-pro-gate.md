@@ -1,6 +1,6 @@
 # 0012. Price history from the snapshots, Pro gated by test tokens until billing
 
-Status: accepted (2026-11-18), for #17; amended 2026-11-19 for #186 and 2026-12-14 for #270
+Status: accepted (2026-11-18), for #17; amended 2026-11-19 for #186, 2026-12-14 for #270 and 2026-12-20 for #300
 
 ## Context
 
@@ -29,6 +29,11 @@ device (ADR 0006), so the server can't compute a user's portfolio. Sign-in and b
   monthly request cannot block the week. Portfolio history still uses the protected monthly data.
   Scrubbing reveals daily prices. Longer ranges, changes in currency units, portfolio history
   and alerts remain Pro. External archives are candidates for a separate, provenance-checked backfill.
+
+- **Development builds (2026-12-20, #300)** can test Pro without putting a bearer token in a shared APK.
+  The build includes the available monthly importer files. Dev merges them with observed public weeks by
+  card, market, printing and day. Only the Pro switch enables this path. Release excludes these assets and
+  code. The protected API still requires a valid tester token.
 
 ## Alternatives considered
 

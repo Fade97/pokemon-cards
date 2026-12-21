@@ -41,6 +41,7 @@ import de.fabianduerkop.cardindex.data.prices.PriceRegion
 import de.fabianduerkop.cardindex.data.prices.PriceRepository
 import de.fabianduerkop.cardindex.data.scan.ScanTargetChoice
 import de.fabianduerkop.cardindex.data.settings.AppSettings
+import de.fabianduerkop.cardindex.debug.DebugTools
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.recognition.MlKitNumberReader
 import de.fabianduerkop.cardindex.recognition.NumberReader
@@ -107,6 +108,7 @@ class AppContainer(private val context: Context) {
             database.priceHistoryDao(),
             HttpPriceHistoryApi(BuildConfig.API_BASE_URL, httpClient),
             entitlements,
+            local = DebugTools.localHistory(context.assets, database, prices),
         )
     }
 

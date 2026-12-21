@@ -33,6 +33,34 @@ val uploadSigning: Map<String, String> = run {
     values
 }
 
+// Include only the importer’s monthly price files in credential-free development builds.
+abstract class DevHistoryAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val archive: ConfigurableFileCollection
+
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction fun collectHistory() {
+        files.sync {
+            from(archive)
+            into(output.dir("history"))
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    if (variant.buildType in setOf("debug", "develop")) {
+        val historyDir = providers.gradleProperty("cardindex.historyDir")
+            .getOrElse("${System.getProperty("user.home")}/.local/share/pokemon-cards-prices/files/history")
+        val months = fileTree(historyDir) { include("*/????-??.json") }
+        val assets = tasks.register<DevHistoryAssets>("collect${variant.name.replaceFirstChar { it.uppercase() }}History") {
+            archive.from(months)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(assets, DevHistoryAssets::output)
+    }
+}
+
 android {
     // Kotlin package. Deliberately separate from the applicationId and never renamed (#15).
     namespace = "de.fabianduerkop.cardindex"

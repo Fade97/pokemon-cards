@@ -30,8 +30,8 @@ release build checks the R8 keep rules.
 Build the **Foilark Dev** APK with `./gradlew :app:assembleDevelop`. Install it with
 `adb install -r app/build/outputs/apk/develop/app-develop.apk`. Its package
 `de.fabianduerkop.foilark.develop` keeps its own database, packs, preferences and scanner permissions.
-It uses the debug signing key, the coral adaptive icon and the standard API. It ships without the
-local Pro test credential. Run the shared test suite with `./gradlew :app:testDebugUnitTest`.
+It uses the debug signing key, the coral adaptive icon and the standard API. Enable **Settings → Developer tools → Pro features** to test all implemented Pro features.
+The Dev APK uses real local price history without a tester credential (see below). Run the shared test suite with `./gradlew :app:testDebugUnitTest`.
 
 For a quick test, choose **Settings → Developer tools → Add sample data**. To try your own
 collection, export JSON from the other installation and go to **Settings → Backup → Import**.
@@ -422,11 +422,19 @@ its preference with **Settings → Appearance**. Closing Scan returns to the scr
 
 - **Entitlements** (`data/pro/`): `Entitlements.isPro` decides whether the Pro screens show; the backend checks Pro
   again on every Pro request (ADR 0007). Sign-in and billing (#16) don't exist yet, so release builds are never Pro.
-  Debug builds have **Settings → Pro (debug build) → Pro features**, and send the tester token from the Gradle property
-  `cardindex.proTestToken` (put it in `~/.gradle/gradle.properties`, never in the repo; the backend needs its SHA-256
-  in `PRO_TEST_TOKENS`, see `backend/README.md`, "Price history"). Without the token, longer ranges and portfolio history can show a
-  refusal. The card opens on 7D for everyone and uses the public price response for that range. The token is compiled into the debug APK, so a debug APK that leaves your machine
-  is a Pro credential: remove its digest from `PRO_TEST_TOKENS` then.
+  In Dev and debug, **Settings → Developer tools → Pro features** enables card and portfolio charts, weekly
+  amounts, recaps and alerts. Video demo mode temporarily presents the free app. The 7D card chart always uses
+  the public price response.
+- **Dev history without a token** (#300): Dev and debug builds package the nightly importer's monthly price
+  files from `~/.local/share/pokemon-cards-prices/files/history/<set>/YYYY-MM.json` when available. Set
+  `-Pcardindex.historyDir=/path/to/history` to use another archive. Only include price files intended for
+  everyone receiving the APK. Release builds exclude the archive and local reader.
+  For each requested card, the app merges the available months with previously observed prices and the
+  latest public week, including its week-ago comparison. Without an archive, history starts with that week.
+  Gaps can remain if the app misses more than a week. Rebuilding with a newer archive fills those gaps.
+- **Private debug builds** can still use the protected monthly API by setting `cardindex.proTestToken`
+  (see `backend/README.md`, "Price history"). The debug APK then contains the credential and must stay private.
+  The develop variant always ignores this property.
 - **History cache** (`data/prices/PriceHistory*.kt`, Room `price_history` + `price_history_fetches`, DB v2): one row
   per card, market, printing and month, with the month's days and amounts packed as text. Fetched from
   `GET /v1/history/<month>?sets=…` (20 sets per call), for owned, saved or opened cards. A past month is fetched

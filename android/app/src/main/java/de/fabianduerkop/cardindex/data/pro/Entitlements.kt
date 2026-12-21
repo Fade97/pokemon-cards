@@ -27,10 +27,10 @@ object NoEntitlements : Entitlements {
 
 /**
  * Debug builds only: Pro follows the "Pro (debug)" switch in Settings, and requests carry the tester token from the
- * Gradle property `cardindex.proTestToken` (backend: its SHA-256 in `PRO_TEST_TOKENS`). Without a token the switch
- * still shows the Pro screens, but the backend refuses the history requests.
+ * Gradle property `cardindex.proTestToken` (backend: its SHA-256 in `PRO_TEST_TOKENS`). Without a token, Dev uses the local
+ * price archive and rolling public quotes.
  */
 class DebugEntitlements(private val settings: AppSettings, private val testToken: String?) : Entitlements {
     override val isPro: Flow<Boolean> = settings.debugProFlow
-    override fun token(): String? = testToken?.takeIf { it.isNotBlank() }
+    override fun token(): String? = testToken?.takeIf { settings.debugPro && it.isNotBlank() }
 }
