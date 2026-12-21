@@ -100,7 +100,7 @@ internal fun ChoiceRow(title: String, subtitle: String?, selected: Boolean, onCl
     }
 }
 
-/** A confirmation before something that can't be undone from here, e.g. removing a language. Cancel is always offered. */
+/** A choice with a dismiss action, e.g. before removing a language. */
 @Composable
 internal fun ConfirmDialog(
     title: String,
@@ -110,6 +110,7 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
     /** The confirm word in the error colour, where the loss is decided (#221). */
     destructive: Boolean = false,
+    dismissLabel: String = stringResource(android.R.string.cancel),
 ) {
     AlertDialog(
         modifier = demoModalModifier(),
@@ -117,7 +118,7 @@ internal fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = { TextAction(confirmLabel, onClick = onConfirm, destructive = destructive) },
-        dismissButton = { TextAction(stringResource(android.R.string.cancel), onClick = onDismiss) },
+        dismissButton = { TextAction(dismissLabel, onClick = onDismiss) },
         // Material's dialog already uses the 22 dp sheet corner (shapes.extraLarge) and a raised container.
     )
 }

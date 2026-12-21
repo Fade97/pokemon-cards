@@ -361,6 +361,9 @@ issue #14 and `backend/README.md` (PR #41).
   until the user confirms they are 16 or older (#253). Scans queued under an older consent version are never sent.
   It also says that models trained before a withdrawal keep what they learned, and that only this phone can
   withdraw. Turning it off deletes scans that haven't been sent.
+- **Review** offers the same consent screen once per installation after a saved correction to the scanner's
+  first choice (card or language). Dismissing the offer or turning sharing off suppresses further prompts.
+  Opting in covers future scans only. The correction that triggered the offer stays on the device.
 - **What is sent**: the rectified crop of a scan the user confirmed, either auto-added in live scan or confirmed in
   Review, with the confirmed card id, the print's language and the consent version, and after a correction the
   scanner's top match (#244). The JPEG passes through `JpegMetadata.strip` (only JFIF and image segments stay),

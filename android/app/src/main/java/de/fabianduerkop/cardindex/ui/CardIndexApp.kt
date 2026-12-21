@@ -187,6 +187,7 @@ private fun AppContent(navController: NavHostController) {
                     ReviewScreen(
                         onBack = { navController.popBackStack() },
                         onFindCard = { item -> navController.navigate(reviewPickRoute(item.entity.id, item.entity.numberRead)) },
+                        onOpenConsent = { navController.navigate(CONSENT_ROUTE) },
                         requestedItemId = entry.arguments?.getLong(ARG_ITEM_ID)?.takeIf { it > 0 },
                         viewModel = review,
                     )

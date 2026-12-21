@@ -110,6 +110,7 @@ import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
 import de.fabianduerkop.cardindex.ui.collections.label
 import de.fabianduerkop.cardindex.ui.scan.ScanTargetSheet
 import de.fabianduerkop.cardindex.ui.scan.languageName
+import de.fabianduerkop.cardindex.ui.settings.ConfirmDialog
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
@@ -124,6 +125,7 @@ import kotlinx.coroutines.launch
 fun ReviewScreen(
     onBack: () -> Unit,
     onFindCard: (ReviewItem) -> Unit,
+    onOpenConsent: () -> Unit,
     /**
      * The scan the user picked on the Scan screen (#275): Review shows exactly that one, or says it is already
      * resolved. Null goes through the queue oldest first.
@@ -136,6 +138,20 @@ fun ReviewScreen(
     LaunchedEffect(viewModel, requestedItemId) { viewModel.open(requestedItemId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val undo by viewModel.undo.collectAsStateWithLifecycle()
+    val showContributionPrompt by viewModel.showContributionPrompt.collectAsStateWithLifecycle()
+    if (showContributionPrompt) {
+        ConfirmDialog(
+            title = stringResource(R.string.review_contribute_title),
+            text = stringResource(R.string.review_contribute_body),
+            confirmLabel = stringResource(R.string.review_contribute_details),
+            dismissLabel = stringResource(R.string.contribute_decline),
+            onConfirm = {
+                viewModel.dismissContributionPrompt()
+                onOpenConsent()
+            },
+            onDismiss = viewModel::dismissContributionPrompt,
+        )
+    }
     val target by viewModel.target.collectAsStateWithLifecycle()
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     var choosingTarget by rememberSaveable { mutableStateOf(false) }

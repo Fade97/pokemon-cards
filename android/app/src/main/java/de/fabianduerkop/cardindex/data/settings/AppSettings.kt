@@ -3,8 +3,10 @@ package de.fabianduerkop.cardindex.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.MainThread
 import androidx.core.content.edit
 import de.fabianduerkop.cardindex.BuildConfig
+import de.fabianduerkop.cardindex.data.contributions.ContributionConsent
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -64,7 +66,21 @@ class AppSettings(context: Context) {
 
     fun acceptContributionConsent(version: String) = consentPrefs.edit { putString(KEY_CONTRIBUTION_CONSENT, version) }
 
-    fun stopContributing() = consentPrefs.edit { remove(KEY_CONTRIBUTION_CONSENT) }
+    fun stopContributing() = consentPrefs.edit {
+        remove(KEY_CONTRIBUTION_CONSENT)
+        // Respect an explicit opt-out even if the user originally enabled sharing in Settings.
+        putBoolean(KEY_REVIEW_PROMPT_HANDLED, true)
+    }
+
+    /** Reserve the one Review invitation before showing it, so even Back or process death counts. */
+    @MainThread
+    fun takeReviewContributionPrompt(): Boolean {
+        if (contributionConsent == ContributionConsent.VERSION || consentPrefs.getBoolean(KEY_REVIEW_PROMPT_HANDLED, false)) {
+            return false
+        }
+        consentPrefs.edit { putBoolean(KEY_REVIEW_PROMPT_HANDLED, true) }
+        return true
+    }
 
     /**
      * The consent text version the user accepted for usage statistics (#263), or null when they are off. Off by
@@ -206,6 +222,7 @@ class AppSettings(context: Context) {
         const val KEY_PREFER_OWN_PHOTOS = "prefer_own_photos"
         const val KEY_PRICE_SOURCE = "price_source"
         const val KEY_CONTRIBUTION_CONSENT = "contribution_consent"
+        const val KEY_REVIEW_PROMPT_HANDLED = "review_contribution_prompt_handled"
         const val KEY_USAGE_STATS_CONSENT = "usage_stats_consent"
         const val KEY_DEBUG_PRO = "debug_pro"
         const val KEY_PACKS_ON_MOBILE_DATA = "packs_on_mobile_data"
