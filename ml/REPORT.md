@@ -915,6 +915,200 @@ Sources:
 
 ## Finish detection (#146)
 
+### 2026-12-21 · Card borders on 169 bursts
+
+**Use the rim model for further offline tests. Keep selection manual.** Across unseen card IDs,
+the model detected 90/97 holos in the 30th set but only 5/18 holos in the remaining sets.
+The source labels include the two unresolved normals and disputed ME06 holos from earlier audits.
+
+The private snapshot combines the original 116 bursts and 53 later 30th holos with six reviewed
+identity/language corrections. It contains 86 IDs and 1,352 crops, of which 1,346 met the existing
+frame visibility rule. Retain all 169 bursts. Both fits use identical tone, framing and duration
+augmentations (1,012 extra views), weighting each source as before. No simulated foil is added.
+Fit preprocessing inside each fold, withholding all versions of one ID. Score only the original
+captures, forcing one prediction per burst.
+
+| Recorded finish | Without borders | With borders |
+|---|---:|---:|
+| Normal | 18/26 | 21/26 |
+| Holo | 79/115 | 95/115 |
+| Reverse | 24/28 | 24/28 |
+| Overall | 121/169 (71.6%) | 140/169 (82.8%) |
+| Mean class recall | 74.5% | 83.0% |
+
+The new fit corrected 25 decisions and lost six. On the original 49 two-printing comparisons,
+restricting the held-out scores to the catalog pair gave 37/40 normal vs reverse (previously 38)
+and 6/9 holo vs reverse (unchanged). Catalog restrictions are separate from the three-way experiment.
+
+| Separate test, excluding the entire day and its card IDs | Train bursts | Without borders | With borders |
+|---|---:|---:|---:|
+| Nov 20, holo and reverse | 129 | 10/28 | 20/28 |
+| Dec 20, holo only | 132 | 22/26 | 26/26 |
+| Dec 21, holo only | 109 | 27/53 | 46/53 |
+
+December 21 includes bare (13 to 19 correct out of 19), single sleeve (7 to 15 out of 17) and
+sleeved in a binder (7 to 12 out of 17). December 15 contains every normal, so excluding it leaves
+no three-way fit. A separate check excluded the whole 30th set from training. The 72 remaining
+bursts gave 17/97 vs 85/97 on 30th. This measures holo recall only. Inspection of the December 21
+captures motivated the feature design. Fresh matched printings from other sets are still needed.
+
+For each retained frame, measure two 8-pixel-wide bands starting four pixels inside each edge of
+the 504 × 704 crop. Exclude corners and pool 32-pixel segments. Ignore clipped pixels and require
+at least half a segment visible in every retained frame. Subtract the frame's median border color.
+Measure temporal lightness range, chroma movement and the largest pairwise chroma distance minus
+the absolute change in chroma magnitude. The last measure discounts a single color fading to gray.
+Append the log-transformed median and 90th percentile for each measure to the original 12 features.
+Use zeros for the six extra features when no segment is continuously visible.
+
+Run `python augment_finish.py --rim --root <snapshot> --out <new-private-directory> --holdout 20261221 --workers 3`
+from `ml`. Substitute the other dates for their day tests. The exported model uses all 169 bursts.
+Use `train_finish_all.score_crops(model, crops)` with the parsed model and an original BGR sequence
+for inference. Android still uses its existing two-way models.
+
+### 2026-12-21 · Moving glare and iridescent foil
+
+**Keep the previous model for comparison and selection manual.** Adding both effects helped
+on the December 20 session, which contained only loose holos. The improvement did not carry
+over to the November session or to card-disjoint scoring across the full dataset.
+
+| Training additions to the previous 810 views | New views | Held-out card IDs | Dec 20 held out | Nov 20 held out |
+|---|---:|---:|---:|---:|
+| None | 0 | 84/116 | 8/26 | 13/28 |
+| Moving white reflection | 232 | 83/116 | 8/26 | 12/28 |
+| Dispersed color bands | 180 | 80/116 | 16/26 | 11/28 |
+| Both in the same view | 231 | 80/116 | 18/26 | 12/28 |
+
+Use the signed log ratios of opposite projected edge lengths as a proxy for tilt. For each
+burst, seed two lamp setups from its corner coordinates. Move an elongated Gaussian highlight
+and separated blue, green and red peaks over a fixed ripple pattern. Add light in linear RGB.
+All finishes can reflect the lamp. The training label places foil inside the art window for
+holo and outside for reverse. This heuristic assumes a standard layout and has no calibration
+to the phone or the actual foil pattern. One joint view fell below four usable frames.
+
+Keep the previous views in every experiment, splitting each burst's weight across its views.
+The joint fit uses 1,041 views from 116 bursts. Test only original features. All variants of
+each held-out card stay out of training. The joint fit changed six card-disjoint decisions,
+correcting one and losing five. Holo recall fell from 42/62 to 38/62. Normal stayed at 18/26
+and reverse at 24/28. On the 49 original forced two-printing choices, normal vs reverse rose
+from 37/40 to 39/40 and holo vs reverse stayed at 6/9.
+
+Each day check also removes all other recordings of the day's IDs. December 20 left 88
+training bursts. An exploratory November 20 check left 80. The latter test had 21 holos
+and seven reverses. Both models classified five of the seven reverses correctly. Holding out
+December 15 would remove every normal training example. These repeated checks need independent
+validation before any deployment.
+
+Run the augmentation command below with `--optics` into a separate private directory. Use
+`--holdout 20261120` for the additional day check. Only the joint fit is exported.
+
+### 2026-12-21 · Training with augmented bursts
+
+The same 116 real bursts and 68 card IDs gave three more correct holo predictions after
+augmentation. The separate session check improved by just one. Keep selection manual.
+
+| Training views | Extra views | Correct on real bursts | Correct on December 20 held out as a day |
+|---|---:|---:|---:|
+| Originals | 0 | 81/116 | 7/26 |
+| Originals and tone curves | 232 | 82/116 | 8/26 |
+| Originals and registration shifts | 232 | 82/116 | 7/26 |
+| Originals and shorter sequences | 230 | 84/116 | 8/26 |
+| Originals and all variants | 694 | 84/116 | 8/26 |
+
+Use the snapshot and model below. Apply two mild, channel-dependent tone curves and two
+opposing (5, −7) pixel shifts, each constant across the burst. Also measure the first six and
+last six frames separately. Two shortened views fell below the visibility minimum. Split each
+source's weight equally among its original and valid variants. Expand only training rows after
+grouping by card ID. Test on unchanged original features in both evaluations. The day split
+excludes all other captures of those card IDs and has 88 training bursts.
+
+Combined augmentation gave 18/26 normal, 42/62 holo and 24/28 reverse correct. Mean class
+recall rose from 72.6% to 74.2%. With forced choices on the original 49 two-printing cases,
+normal vs reverse fell from 38/40 to 37/40 and holo vs reverse stayed at 6/9. Reusing these
+splits makes this exploratory. The 810 training views still represent 116 observations with
+the same label issues and gaps in capture conditions.
+
+Run `python augment_finish.py --root <snapshot> --out <new-private-directory> --holdout 20261220 --workers 3`
+from `ml`. The output contains feature rows with their variants, all five evaluations and
+the final combined model. The pipeline stores no transformed images.
+
+### 2026-12-21 · Three-way classifier trained on all 116 bursts
+
+**Keep manual selection.** The offline model got 81/116 (69.8%) right when each test card ID was
+absent from training. Holding out an entire capture day exposed a larger generalization problem.
+
+The final fit uses 116 bursts from 68 IDs, including the two disputed normal labels. Apply only the
+five reviewed language and ID corrections from December 15. Keep the recorded finishes, including
+those that disagree with the catalog. Of 928 crops, 922 passed the regional glare check. One burst
+had four usable frames, so this experiment accepts four. The Android minimum remains five.
+
+Use the four regional features plus eight measures of local reflection movement. In each region,
+take a 12 × 7 grid of tile means, subtract the per-frame spatial median and measure the temporal
+range in lightness and chroma. Use the median and 90th percentile across continuously visible tiles.
+Fit L2 multinomial logistic regression with equal total weight per class and equal weight for each
+card ID within a class. Only image features enter the scores. Refit scaling and weights in every
+leave-one-card-ID-out fold, grouping all reshoots, languages and finishes. Always pick one class.
+
+| Recorded finish | Predicted normal | Predicted holo | Predicted reverse | Recall |
+|---|---:|---:|---:|---:|
+| Normal | 18 | 7 | 1 | 69.2% |
+| Holo | 15 | 39 | 8 | 62.9% |
+| Reverse | 2 | 2 | 24 | 85.7% |
+
+Mean class recall was 72.6%. The same procedure with the four regional features alone got 55/116
+right. Always choosing holo would get 62/116. Excluding the two disputed labels and repeating
+validation gave 79/114. Further excluding three disputed ME06 holo bursts, one overlapping capture
+and one four-frame burst gave 78/109. These checks do not change the final fit.
+
+For the original 49 eligible bursts, restrict each held-out prediction to the two catalog finishes
+and renormalize. Forced choices were correct for 38/40 normal vs reverse and 6/9 holo vs reverse.
+Applying the old 0.35 and 0.65 cutoffs gave 34 correct, 2 wrong and 4 unsure for normal vs reverse
+and 5 correct, 2 wrong and 2 unsure for holo vs reverse. These cutoffs have no separate calibration.
+
+On December 20 the card-disjoint folds got 23/26 loose holos right. Holding out the entire date
+and all 17 of its card IDs left 88 training bursts and gave only 7/26 correct, with 19 called normal.
+This tests only holo recall for one session. All normal examples came from binders and all 44
+30th examples were labelled holo. Collect matched finishes across dates and holders before rollout.
+
+To reproduce, use a private snapshot with the identity corrections above and run
+`python train_finish_all.py --root <snapshot> --out <private-output>` from `ml`. The output contains
+the full fit, feature rows and held-out predictions. Keep all three private. The three-way model
+has its own schema and is separate from the Android binary classifiers.
+
+### 2026-12-20 · Additional loose holo cards
+
+**Keep manual selection.** Adding loose holo cards reduced errors on similar captures but increased
+errors on the original binder comparisons. The normal/reverse training data did not change.
+
+The new batch contains 26 eight-frame bursts of 17 German 30th card IDs, all labelled holo and bare.
+All 208 frames and their crops decoded. The local pack and the current TCGdex variant flags list
+only normal for all 17 IDs (#303). The Lab therefore returns a catalog result before scoring, and
+the standard feature extractor rejects the conflicting labels. No new two-finish pairs qualify.
+
+For a separate offline experiment, use the collector labels and bypass the catalog only for these
+bursts. The frozen December 15 holo/reverse classifier scored 7 holo, 6 reverse and 13 unsure on
+the 26 bursts. Remove one crop sequence containing overlapping cards for the training comparison.
+Append the remaining 25 rows to the original 49 with disjoint group IDs, preserving the original
+features, weights, thresholds and leave-one-card-out procedure. Each test card, including reshoots
+and its other finish, stays outside its training fold.
+
+| Holo vs reverse, by burst | Correct | Wrong | Unsure |
+|---|---:|---:|---:|
+| Original binder comparisons, original training | 3 | 3 | 3 |
+| Same binder comparisons, augmented training | 2 | 5 | 2 |
+| New loose holos, original classifier | 7 | 6 | 12 |
+| New loose holos, augmented training | 18 | 0 | 7 |
+
+Only three reverse examples remain among 34 bursts. All three are in binders. On the original six
+holos, false reverse calls rose from two to four. Keeping the overlapping sequence gives the same
+binder results. In a separate November sample with disjoint IDs, both loose reverse bursts of one
+card were called holo after retraining (previously one reverse and one unsure). That single card
+cannot establish a general error rate.
+
+Collect both finishes of the same additional IDs under the same lighting, loose and in binders.
+Keep fresh pairs for evaluation. No model or catalog change shipped.
+
+### 2026-12-15 · First grouped evaluation
+
 **2026-12-15 · Keep finish selection manual.** Standard versus reverse merits more testing. The holo
 classifier got only three of its six decisions right. Neither model is ready for automatic selection.
 

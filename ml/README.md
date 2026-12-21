@@ -169,13 +169,15 @@ the same way.
 ### Finish photo set (#144)
 
 A private, hand-labelled set for measuring finish detection (#146). It lives in `<data>/real-photos-finish/`
-(`CARDINDEX_DATA`), never in the repo and never uploaded. Each card is one *burst*: 8 live frames, at least
+(`CARDINDEX_DATA`). Keep it out of Git and public releases. Each card is one *burst*: 8 live frames, at least
 200 ms apart, while the card is tilted slightly, plus the rectified crop of each (504 × 704) and `burst.json`
 with the labels (finish `normal`/`holo`/`reverse`, holder `bare`/`penny`/`double`/`toploader`/`binder`, light
 `room`/`daylight`/`torch`). The format is in [`finish_set.py`](finish_set.py).
 
 In the Sunprint development build, use the Lab tilt burst. Pick the labels, hold the card until it is
-stable, press *Record*, tilt it. Only frames of that card are kept. Then:
+stable, press *Record*, tilt it. Only frames of that card are kept.
+[Private sync](bursts/README.md) imports raw captures into `<data>/finish-inbox` on Vulcan.
+Check the labels and create a reviewed view before training. For manual transfer from an unpaired device:
 
 ```sh
 adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ~/data/pokemon-cards-data/real-photos-finish/

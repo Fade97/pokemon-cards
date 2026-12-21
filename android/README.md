@@ -202,8 +202,8 @@ Changing a half's position or card type breaks its link. **Undo** removes the la
 The session persists across app restarts. Use **⋯ → Recognition diagnostics** for the existing
 recognition and finish-burst tools.
 
-The app keeps the JPEGs and a versioned manifest in its own external files directory. No
-images from this workflow are added to the collection, device gallery, backups or upload queue.
+The app keeps single photos and their manifest in its own external files directory. These photos stay
+out of the collection, device gallery, backups and upload queue.
 Pull the directory before uninstalling Foilark Dev or clearing its storage.
 
 ```sh
@@ -223,24 +223,27 @@ The left control switches between room light and daylight. Turning on the torch 
 
 Hold one card upright until the name and language match your card. In a Dev build with the finish model,
 tilt slowly to see a live estimate without recording. The Lab samples eight matching frames at least 200 ms
-apart. A change of card or a gap over 1.5 seconds starts a new preview. The prediction is experimental,
-especially for holo cards. The reverse score is a classifier output from 0 to 1. At or below 0.35 the
-model suggests Standard or Holo, at or above 0.65 it suggests Reverse holo. Scores between those thresholds
-show **Unsure**. Too much glare or very little change (all four ranges below three Lab units) prompts a retry.
-**Catalog** means the installed pack lists a single finish. Missing or unsupported options get no estimate.
+apart. A change of card or a gap over 1.5 seconds starts a new preview.
+
+**Rim model** compares Standard, Holo and Reverse holo using the illustration, text area and four
+borders. It runs even when a language pack lists only one printing. The displayed score is the winning
+softmax value, not a calibrated probability. The model needs four usable frames out of eight.
+Strong glare or very little movement prompts a retry. The older two-way asset still supports catalog
+results and a separate reverse score with an undecided interval between 0.35 and 0.65.
 
 To save a burst, set the labels yourself. Tap the centre button once and tilt slowly.
 The recorder saves eight matching frames at least 200 ms apart. If the card leaves the frame, bring it back
 to continue. Tap the square or Back to discard a partial burst. Leaving the camera also cancels it.
-**Last burst** shows a separate estimate for the recorded crops before JPEG compression. Neither estimate
+**Last burst** scores the saved JPEG crops, which may differ slightly from the live preview. Neither estimate
 changes your labels, the burst manifest, the scanner or your collection.
 
-To build with the classifier, copy only the [training output](../ml/README.md#offline-finish-prototype-146)
-`model.json` into the ignored Dev asset path before assembling. Run from `android/`.
+To build with the [rim classifier](../ml/REPORT.md#finish-detection-146), set `FINISH_RUN` to the private
+output directory of `augment_finish.py --rim`. Copy only the fitted weights to the ignored Dev asset
+path. Run from `android/`.
 
 ```sh
 mkdir -p app/src/develop/assets
-cp "$CARDINDEX_DATA/finish-run/model.json" app/src/develop/assets/finish-model.json
+cp "$FINISH_RUN/model.json" app/src/develop/assets/finish-model.json
 ./gradlew :app:assembleDevelop
 ```
 
@@ -249,6 +252,12 @@ Without this optional asset, recording still works. Debug and release builds do 
 Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
 rectified crops and a `burst.json` manifest. A top loader or binder takes priority for `holder`, and the optional
 `sleeve` field keeps the sleeve underneath it. Burst capture leaves the photo history and undo list unchanged.
+
+On a [paired Develop installation](../ml/bursts/README.md), **Lab → ⋯ → Sync tilt bursts** shows the
+backup count for this installation. The switch pauses or resumes uploads, including earlier recordings.
+Uploads use any connected network, including mobile data. An in-flight upload may finish after pausing.
+The app keeps local files. The ordinary scan sharing preference is independent.
+Unpaired devices keep the files locally. To copy them manually, run the following commands.
 
 ```sh
 adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ./finish-bursts/

@@ -3,6 +3,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="capture_lab">Capture lab</string>
     <string name="capture_diagnostics">Recognition diagnostics</string>
+    <string name="burst_sync">Sync tilt bursts</string>
+    <string name="burst_sync_detail">Upload existing and new bursts to private Foilark storage, including full frames, crops, labels and device model. Photos stay local. Pausing keeps uploaded copies.</string>
+    <string name="burst_sync_count">%1$d of %2$d bursts backed up</string>
     <string name="capture_local">Photos, bursts and labels stay on this device. They are separate from your collection and training contributions.</string>
     <string name="capture_labels">Labels</string>
     <string name="capture_photo_labels">Photo labels</string>
@@ -72,6 +75,8 @@
     <string name="tilt_card">%1$s · %2$s</string>
     <string name="tilt_more">Unsure · Tilt a little more</string>
     <string name="tilt_catalog">Catalog · %1$s</string>
+    <string name="tilt_rim_score">Rim model · %1$s · Score %2$.2f</string>
+    <string name="tilt_rim_result">Rim · %1$s</string>
     <string name="tilt_prediction">Model · %1$s · Reverse score %2$.2f</string>
     <string name="tilt_verdict">Model · %1$s</string>
     <string name="tilt_unsure">Unsure</string>

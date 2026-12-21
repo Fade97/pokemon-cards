@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "foilark-lab-bursts",
+  "main": "src/bursts.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "bursts.foilark.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "r2_buckets": [{ "binding": "BURSTS", "bucket_name": "foilark-lab-bursts" }]
+}
