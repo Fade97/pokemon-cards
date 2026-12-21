@@ -33,11 +33,39 @@ val uploadSigning: Map<String, String> = run {
     values
 }
 
+// Include only the importer’s monthly price files in credential-free development builds.
+abstract class DevHistoryAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val archive: ConfigurableFileCollection
+
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction fun collectHistory() {
+        files.sync {
+            from(archive)
+            into(output.dir("history"))
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    if (variant.buildType in setOf("debug", "develop")) {
+        val historyDir = providers.gradleProperty("cardindex.historyDir")
+            .getOrElse("${System.getProperty("user.home")}/.local/share/pokemon-cards-prices/files/history")
+        val months = fileTree(historyDir) { include("*/????-??.json") }
+        val assets = tasks.register<DevHistoryAssets>("collect${variant.name.replaceFirstChar { it.uppercase() }}History") {
+            archive.from(months)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(assets, DevHistoryAssets::output)
+    }
+}
+
 android {
     // Kotlin package. Deliberately separate from the applicationId and never renamed (#15).
     namespace = "de.fabianduerkop.cardindex"
-    // Platform android-37.0: AGP 9 addresses Android 17 by release and minor API level.
-    compileSdk { version = release(37) { minorApiLevel = 0 } }
+    // Platform android-37.1: AGP 9 addresses Android 17 by release and minor API level.
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         // Play package (#15). It can never change after the first upload to Play.
@@ -47,7 +75,7 @@ android {
         // Every Play upload needs a higher versionCode. release-bundle.sh passes the UTC time as yyMMddHH
         // (`-Pfoilark.versionCode=26112215`); local and CI builds stay at 1.
         versionCode = providers.gradleProperty("foilark.versionCode").map(String::toInt).getOrElse(1)
-        versionName = "0.1.0"
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Backend API (backend/): prices (#11), language packs (#39), contributions (#14), deployed at cards-api.fdu.gg
@@ -61,8 +89,18 @@ android {
         // Pro test token for debug builds (#17) until sign-in and billing exist (#16); empty in release builds. Set
         // `cardindex.proTestToken=…` in ~/.gradle/gradle.properties, never in the repo. backend/README.md, "Price history".
         buildConfigField("String", "PRO_TEST_TOKEN", "\"\"")
-        // The privacy policy the Play listing links to, served by the same Worker (#70).
-        buildConfigField("String", "PRIVACY_POLICY_URL", "\"${api.trimEnd('/')}/privacy\"")
+        // The privacy policy the Play listing links to (#70), on the app's website next to the imprint (#253). The
+        // Worker serves it on every host, but the address users see should be the one the listing and imprint use.
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://foilark.app/privacy\"")
+        // Opt-in usage statistics (#263, ADR 0017). Without a project token the build has no switch and sends nothing.
+        // Set `foilark.posthogToken=phc_…` (PostHog's public project token) in ~/.gradle/gradle.properties or pass -P.
+        val posthogToken = providers.gradleProperty("foilark.posthogToken").getOrElse("").trim()
+        require(posthogToken.isEmpty() || posthogToken.matches(Regex("phc_[A-Za-z0-9]{20,64}"))) {
+            "foilark.posthogToken must be a PostHog project token (phc_…)"
+        }
+        buildConfigField("String", "POSTHOG_TOKEN", "\"$posthogToken\"")
+        val posthogHost = providers.gradleProperty("foilark.posthogHost").getOrElse("https://eu.i.posthog.com")
+        buildConfigField("String", "POSTHOG_HOST", "\"$posthogHost\"")
     }
 
     signingConfigs {
@@ -91,6 +129,15 @@ android {
             // OpenCV ships ~180 MB of native code for four ABIs; debug builds need only phones and the emulator.
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
+        create("develop") {
+            // Installable alongside both stable and debug. Do not copy debug's local Pro token.
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".develop"
+            versionNameSuffix = "-develop"
+            matchingFallbacks += "debug"
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -114,7 +161,14 @@ android {
 
     // MigrationTestHelper reads the exported schemas as assets. Robolectric unit tests only see the app's merged
     // assets (test source-set assets are ignored), so the schemas go into debug builds. Release builds stay clean.
-    sourceSets { getByName("debug").assets.directories.add("$projectDir/schemas") }
+    sourceSets {
+        getByName("debug").assets.directories.add("$projectDir/schemas")
+        getByName("develop") {
+            kotlin.directories.add("$projectDir/src/debug/java")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
+            assets.directories.add("$projectDir/schemas")
+        }
+    }
 }
 
 room { schemaDirectory("$projectDir/schemas") }
@@ -164,6 +218,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.posthog.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

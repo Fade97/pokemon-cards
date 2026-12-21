@@ -10,6 +10,7 @@ import de.fabianduerkop.cardindex.data.appContainer
 import de.fabianduerkop.cardindex.data.contributions.CardRef
 import de.fabianduerkop.cardindex.data.db.CardIndexDatabase
 import de.fabianduerkop.cardindex.data.db.CollectionEntity
+import de.fabianduerkop.cardindex.data.db.CollectionSummary
 import de.fabianduerkop.cardindex.data.db.ReviewCandidateEntity
 import de.fabianduerkop.cardindex.data.scan.ConfirmedReview
 import de.fabianduerkop.cardindex.data.scan.ReviewCandidate
@@ -53,6 +54,10 @@ data class ReviewUiState(
     val saving: Boolean = false,
     /** Confirming [current] failed last time: the screen says so, and the item stays in the queue (#248). */
     val saveFailed: Boolean = false,
+    /** [current] is the scan the caller asked for (#275), not just the oldest one waiting. */
+    val requested: Boolean = false,
+    /** The scan the caller asked for was already confirmed or removed: Review says so and shows no other (#275). */
+    val requestedGone: Boolean = false,
 )
 
 /** The last confirmation, which Undo can take back: the card it added and the user's choices for it. */
@@ -76,11 +81,23 @@ data class ReviewUndo(
 class ReviewViewModel(application: Application) : AndroidViewModel(application) {
     private val queue = ReviewQueueRepository(CardIndexDatabase.get(application), application.filesDir)
     private val contributions = application.appContainer.contributions
+    private val settings = application.appContainer.settings
     private val scanTarget = application.appContainer.scanTarget
 
     /** Where Confirm adds the card besides All Cards: the scan target chosen now (#139); null is All Cards only. */
     val target: StateFlow<CollectionEntity?> = scanTarget.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Custom collections Confirm can add to; Review lets the user change the target before confirming (#275). */
+    val collections: StateFlow<List<CollectionSummary>> = application.appContainer.collections.observeCustomCollections()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * The scan the caller asked for (#275), wrapped so "not told yet" (null) differs from "no particular scan":
+     * until [open] runs the screen stays loading, so it never flashes the oldest scan first.
+     */
+    private data class Request(val itemId: Long?)
+    private val request = MutableStateFlow<Request?>(null)
 
     private val skippedInPass = MutableStateFlow<Set<Long>>(emptySet())
     private val confirmedInPass = MutableStateFlow(0)
@@ -122,16 +139,31 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
     private val _undo = MutableStateFlow<ReviewUndo?>(null)
     val undo: StateFlow<ReviewUndo?> = _undo.asStateFlow()
 
+    private val _showContributionPrompt = MutableStateFlow(false)
+    val showContributionPrompt = _showContributionPrompt.asStateFlow()
+
+    fun dismissContributionPrompt() {
+        _showContributionPrompt.value = false
+    }
+
+    private class Progress(val busy: Set<Long>, val failed: Long?, val written: Set<Long>, val request: Request?)
 
     val state: StateFlow<ReviewUiState> = combine(
-        queue.observeItems(), skippedInPass, confirmedInPass, drafts, combine(busy, failed, written, ::Triple),
-    ) { items, skipped, confirmed, drafts, (busy, failedId, written) ->
+        queue.observeItems(), skippedInPass, confirmedInPass, drafts, combine(busy, failed, written, request, ::Progress),
+    ) { items, skipped, confirmed, drafts, progress ->
+        val written = progress.written
+        val busy = progress.busy
+        val failedId = progress.failed
+        val request = progress.request ?: return@combine ReviewUiState()
         // An item being written stays in view (its actions off) until it succeeds or fails (#250).
         val open = items.filter { it.entity.id !in skipped && it.entity.id !in written }
-        val current = open.firstOrNull()
+        val pick = pickReviewItem(items, { it.entity.id }, request.itemId, written, skipped)
+        val current = pick.current
         val done = confirmed + skipped.size
         ReviewUiState(
             loading = false,
+            requested = pick.requested,
+            requestedGone = pick.requestedGone,
             current = current,
             draft = current?.let { item ->
                 val draft = drafts[item.entity.id] ?: defaultDraft(item)
@@ -147,6 +179,26 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
             saveFailed = current != null && current.entity.id == failedId,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewUiState())
+
+    /**
+     * Review opens on scan [itemId] (#275), or oldest first for null. Only the first call counts: the screen calls it
+     * again after a rotation or coming back from search, when the user may already have moved on.
+     */
+    fun open(itemId: Long?) {
+        request.compareAndSet(null, Request(itemId))
+    }
+
+    /** After the requested scan turned out to be resolved: go through the rest of the queue, oldest first. */
+    fun showQueue() {
+        request.value = Request(null)
+    }
+
+    /** Later confirms (here and on the Scan screen) also add to [collectionId]; null is All Cards only (#139, #275). */
+    fun chooseTarget(collectionId: Long?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { scanTarget.choose(collectionId) }.onFailure { Log.e(TAG, "choosing scan target $collectionId failed", it) }
+        }
+    }
 
     /**
      * The draft when the screen comes back without its in-memory one (leaving Review, process death): what the item
@@ -240,6 +292,10 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
                         null
                     }
                     _undo.value = candidate?.let { ReviewUndo(confirmed, it, draft, contribution) }
+                    // Only a saved correction counts. Consent given later applies to future scans.
+                    if (predicted != null && settings.takeReviewContributionPrompt()) {
+                        _showContributionPrompt.value = true
+                    }
                 }
                 .onFailure {
                     Log.e(TAG, "confirming review item $id failed", it)

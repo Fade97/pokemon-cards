@@ -24,7 +24,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -48,7 +49,7 @@ import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 
 /**
- * Pearl's top app bar (ADR 0014): flat on the page colour, a quiet raised tint once content scrolls under it, title in
+ * Sunprint's top app bar (ADR 0014): flat on the page colour, a quiet raised tint once content scrolls under it, title in
  * the heading weight on one line. Edge-to-edge: the bar pads for the status bar itself.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,7 +117,14 @@ private val TitleMinSize = 16.dp
 /** Back arrow for a bar. Does the same as Android Back; [onClick] usually pops the back stack. */
 @Composable
 fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDescription: String = stringResource(R.string.action_back)) {
-    IconButton(onClick = onClick, modifier = modifier.focusRing(CircleShape)) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.focusRing(CircleShape),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription)
     }
 }
@@ -135,7 +143,7 @@ fun TopLevelScaffold(
     pinnedBelow: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    PearlScaffold(
+    SunprintScaffold(
         title = title,
         modifier = modifier,
         topBar = { scrollBehavior ->
@@ -172,7 +180,7 @@ fun DetailScaffold(
     pinnedBelow: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    PearlScaffold(
+    SunprintScaffold(
         title = title,
         modifier = modifier,
         topBar = { scrollBehavior ->
@@ -203,7 +211,7 @@ fun DetailScaffold(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PearlScaffold(
+private fun SunprintScaffold(
     title: String,
     modifier: Modifier,
     topBar: @Composable (TopAppBarScrollBehavior) -> Unit,
@@ -245,7 +253,7 @@ fun ScanShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier.padding(horizontal = Spacing.xs).focusRing(shape).heightIn(min = Spacing.touchTarget),
         shape = shape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        // Sea-glass like the other header actions (#218).
+        // Ink like the other header actions (#218).
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
     ) {

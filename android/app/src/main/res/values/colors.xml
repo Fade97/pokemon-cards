@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window background before Compose draws: Pearl paper (ADR 0014). -->
-    <color name="surface">#FFFAFBFC</color>
-    <!-- Launcher icon background: Pearl sea-glass behind the porcelain card mark (design/logo). -->
-    <color name="launcher_background">#FF356C6C</color>
+    <!-- Window background before Compose draws: Sunprint paper. -->
+    <color name="surface">#FFFFFCF8</color>
+    <!-- Launcher icon background: Sunprint coral, matching SunprintLight.Mark. -->
+    <color name="launcher_background">#FFFF7154</color>
 </resources>

@@ -10,12 +10,15 @@ import de.fabianduerkop.cardindex.data.alerts.PriceAlert
 import de.fabianduerkop.cardindex.data.backup.BackupFileType
 import de.fabianduerkop.cardindex.data.backup.BackupFormatException
 import de.fabianduerkop.cardindex.data.backup.ImportResult
+import de.fabianduerkop.cardindex.data.backup.ImportPreview
+import de.fabianduerkop.cardindex.data.analytics.UsageStatsConsent
 import de.fabianduerkop.cardindex.data.contributions.ContributionConsent
 import de.fabianduerkop.cardindex.data.prices.PriceRegion
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
 import de.fabianduerkop.cardindex.data.prices.RefreshResult
 import de.fabianduerkop.cardindex.model.PriceSource
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +43,8 @@ data class SettingsUiState(
     val backupMessage: BackupMessage? = null,
     /** Scan contributions are on (the current consent text was accepted). */
     val contributing: Boolean = false,
+    /** Opt-in usage statistics are on (#263). */
+    val usageStats: Boolean = false,
 )
 
 /** A price alert in the Settings list, with the card it watches ("025 Pikachu"). */
@@ -62,8 +67,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         settings.priceSourceFlow,
         refresh,
         backup,
-        settings.contributionConsentFlow,
-    ) { photos, source, (refreshing, result), (backupBusy, message), consent ->
+        combine(settings.contributionConsentFlow, settings.usageStatsConsentFlow, ::Pair),
+    ) { photos, source, (refreshing, result), (backupBusy, message), (consent, statsConsent) ->
         SettingsUiState(
             preferOwnPhotos = photos,
             priceSource = source,
@@ -72,6 +77,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             backupBusy = backupBusy,
             backupMessage = message,
             contributing = consent == ContributionConsent.VERSION,
+            usageStats = statsConsent == UsageStatsConsent.VERSION,
         )
     }.stateIn(
         viewModelScope,
@@ -116,18 +122,44 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.contributions.dropQueued() }
     }
 
+    /** Usage statistics are only a build with a PostHog project token (#263); other builds show no switch. */
+    val usageStatsAvailable: Boolean get() = container.usageStats.available
+
+    /** Turning statistics on goes through the consent screen; off works here and erases the SDK's id and queue. */
+    fun stopUsageStats() {
+        settings.withdrawUsageStatsConsent()
+        viewModelScope.launch(Dispatchers.IO) { container.usageStats.stop() }
+    }
+
     fun export(resolver: ContentResolver, uri: Uri, type: BackupFileType) = runBackup {
         val out = resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot write the file")
         container.backup.export(type, out)
         BackupMessage.Exported(container.database.copyDao().all().size)
     }
 
-    fun import(resolver: ContentResolver, uri: Uri) = runBackup {
-        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read the file")
-        BackupMessage.Imported(container.backup.import(input))
+    private var pending: ImportPreview? = null
+    val importSummary = MutableStateFlow<ImportResult?>(null)
+
+    fun dismissImport() {
+        pending = null
+        importSummary.value = null
     }
 
-    private fun runBackup(work: suspend () -> BackupMessage) {
+    fun confirmImport() {
+        val file = pending?.file ?: return
+        dismissImport()
+        runBackup { BackupMessage.Imported(container.backup.applyImport(file)) }
+    }
+
+    fun import(resolver: ContentResolver, uri: Uri) = runBackup {
+        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read the file")
+        val preview = container.backup.preview(input)
+        pending = preview
+        importSummary.value = preview.result
+        null
+    }
+
+    private fun runBackup(work: suspend () -> BackupMessage?) {
         if (backup.value.first) return
         backup.value = true to null
         viewModelScope.launch {

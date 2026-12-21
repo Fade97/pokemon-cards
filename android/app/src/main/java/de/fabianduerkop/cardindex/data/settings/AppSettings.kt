@@ -3,16 +3,41 @@ package de.fabianduerkop.cardindex.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.MainThread
 import androidx.core.content.edit
+import de.fabianduerkop.cardindex.BuildConfig
+import de.fabianduerkop.cardindex.data.contributions.ContributionConsent
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+internal val videoDemoAvailable = BuildConfig.BUILD_TYPE == "develop"
+
+enum class Appearance { SYSTEM, LIGHT, DARK }
+
 /** User settings in SharedPreferences; a handful of flags don't justify DataStore yet. */
 class AppSettings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /**
+     * Contribution and usage statistics consent in a separate file, which `data_extraction_rules.xml` and `backup_rules.xml` leave out of
+     * the Android backup (#253): consent is given on this phone, and the withdrawal keys of its uploads stay in this
+     * phone's database too, so a restored phone asks again.
+     */
+    private val consentPrefs: SharedPreferences = context.getSharedPreferences(CONSENT_PREFS, Context.MODE_PRIVATE)
+
+    init {
+        // Before #253 the consent sat in "settings", which is backed up. Its version (train-1) is out of date anyway.
+        if (prefs.contains(KEY_CONTRIBUTION_CONSENT)) prefs.edit { remove(KEY_CONTRIBUTION_CONSENT) }
+    }
+
+    var appearance: Appearance
+        get() = Appearance.entries.firstOrNull { it.name == prefs.getString(KEY_THEME, null) } ?: Appearance.SYSTEM
+        set(value) = prefs.edit { putString(KEY_THEME, value.name) }
+
+    val appearanceFlow = observe { appearance }
 
     /** Show the user's own photo of a copy instead of the CDN image wherever both exist. */
     var preferOwnPhotos: Boolean
@@ -35,13 +60,40 @@ class AppSettings(context: Context) {
      * off. Off by default; only the consent screen turns it on.
      */
     val contributionConsent: String?
-        get() = prefs.getString(KEY_CONTRIBUTION_CONSENT, null)
+        get() = consentPrefs.getString(KEY_CONTRIBUTION_CONSENT, null)
 
-    val contributionConsentFlow: Flow<String?> = observe { contributionConsent }
+    val contributionConsentFlow: Flow<String?> = observe(consentPrefs) { contributionConsent }
 
-    fun acceptContributionConsent(version: String) = prefs.edit { putString(KEY_CONTRIBUTION_CONSENT, version) }
+    fun acceptContributionConsent(version: String) = consentPrefs.edit { putString(KEY_CONTRIBUTION_CONSENT, version) }
 
-    fun stopContributing() = prefs.edit { remove(KEY_CONTRIBUTION_CONSENT) }
+    fun stopContributing() = consentPrefs.edit {
+        remove(KEY_CONTRIBUTION_CONSENT)
+        // Respect an explicit opt-out even if the user originally enabled sharing in Settings.
+        putBoolean(KEY_REVIEW_PROMPT_HANDLED, true)
+    }
+
+    /** Reserve the one Review invitation before showing it, so even Back or process death counts. */
+    @MainThread
+    fun takeReviewContributionPrompt(): Boolean {
+        if (contributionConsent == ContributionConsent.VERSION || consentPrefs.getBoolean(KEY_REVIEW_PROMPT_HANDLED, false)) {
+            return false
+        }
+        consentPrefs.edit { putBoolean(KEY_REVIEW_PROMPT_HANDLED, true) }
+        return true
+    }
+
+    /**
+     * The consent text version the user accepted for usage statistics (#263), or null when they are off. Off by
+     * default; only the consent screen turns them on. See UsageStats.
+     */
+    val usageStatsConsent: String?
+        get() = consentPrefs.getString(KEY_USAGE_STATS_CONSENT, null)
+
+    val usageStatsConsentFlow: Flow<String?> = observe(consentPrefs) { usageStatsConsent }
+
+    fun acceptUsageStatsConsent(version: String) = consentPrefs.edit { putString(KEY_USAGE_STATS_CONSENT, version) }
+
+    fun withdrawUsageStatsConsent() = consentPrefs.edit { remove(KEY_USAGE_STATS_CONSENT) }
 
     /**
      * Language packs may download over mobile data (#137). Off by default: all packs together are about 110 MB, so
@@ -137,25 +189,41 @@ class AppSettings(context: Context) {
         get() = prefs.getStringSet(KEY_OPENED_RECAPS, null)?.toSet().orEmpty()
         set(value) = prefs.edit { putStringSet(KEY_OPENED_RECAPS, value) }
 
+    // The develop package is installed alongside debug and release. Never activate this from a restored
+    // preference in another variant. Keep the saved Pro test switch intact while recording the free app.
+    var videoDemo: Boolean
+        get() = videoDemoAvailable && prefs.getBoolean(KEY_VIDEO_DEMO, false)
+        set(value) {
+            if (videoDemoAvailable) prefs.edit { putBoolean(KEY_VIDEO_DEMO, value) }
+        }
+
+    val videoDemoFlow = observe { videoDemo }
+
     /** Debug builds only: pretend to have Pro (#17) until sign-in and billing exist (#16). See DebugEntitlements. */
     var debugPro: Boolean
-        get() = prefs.getBoolean(KEY_DEBUG_PRO, false)
+        get() = !videoDemo && prefs.getBoolean(KEY_DEBUG_PRO, false)
         set(value) = prefs.edit { putBoolean(KEY_DEBUG_PRO, value) }
 
     val debugProFlow: Flow<Boolean> = observe { debugPro }
 
     /** Emits [read] now and after every change; the listener is held strongly while collected. */
-    private fun <T> observe(read: () -> T): Flow<T> = callbackFlow {
+    private fun <T> observe(source: SharedPreferences = prefs, read: () -> T): Flow<T> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(read()) }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
+        source.registerOnSharedPreferenceChangeListener(listener)
         trySend(read())
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        awaitClose { source.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
     private companion object {
+        const val KEY_VIDEO_DEMO = "video_demo"
+        /** File name of [consentPrefs]; the backup rules exclude `contribution_consent.xml`. */
+        const val CONSENT_PREFS = "contribution_consent"
+        const val KEY_THEME = "appearance"
         const val KEY_PREFER_OWN_PHOTOS = "prefer_own_photos"
         const val KEY_PRICE_SOURCE = "price_source"
         const val KEY_CONTRIBUTION_CONSENT = "contribution_consent"
+        const val KEY_REVIEW_PROMPT_HANDLED = "review_contribution_prompt_handled"
+        const val KEY_USAGE_STATS_CONSENT = "usage_stats_consent"
         const val KEY_DEBUG_PRO = "debug_pro"
         const val KEY_PACKS_ON_MOBILE_DATA = "packs_on_mobile_data"
         const val KEY_SCAN_TARGET = "scan_target_collection"

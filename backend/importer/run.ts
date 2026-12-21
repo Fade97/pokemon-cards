@@ -8,7 +8,8 @@
 // also go to R2, where the Worker reads them.
 //
 // The price files carry each printing's price of a week ago (free weekly direction, #186), read from the snapshots
-// in `files/` of 7 to 10 days back.
+// in `files/` of 7 to 10 days back, and its last seven daily prices (free week, #270), read from the snapshots of the
+// six days before today plus today's prices.
 //
 // After the prices, the history files of the current month (Pro, #17) are rebuilt from the snapshots in `files/`.
 // `--rebuild-history` rebuilds every month instead, e.g. after a format change; with `--no-import --no-publish` it
@@ -25,6 +26,7 @@ import { SqliteDb } from "./db";
 import { monthsToRebuild, publishHistory, snapshotMonths } from "./history";
 import { IMPORT_LANGS, LocalQueue, startNightly } from "./jobs/nightly";
 import { DirSink, publish, R2Sink, type Sink } from "./publish";
+import { readWeek, type Week } from "./week";
 import { readWeekAgo, type WeekAgo } from "./week-ago";
 
 const { values: args } = parseArgs({
@@ -101,8 +103,17 @@ async function main(): Promise<number> {
     } catch (e) {
       log(`week ago failed, prices go out without: ${e instanceof Error ? e.message : String(e)}`);
     }
+    // The free week (#270) is optional the same way.
+    let week: Week | null = null;
     try {
-      log(`publish: ${await publish(db, sinks, publishedAt, weekAgo)}`);
+      week = await readWeek(filesDir, publishedAt);
+      log(`week: ${week.snapshots} of ${week.days.length - 1} past days from ${week.start} have a snapshot`);
+      for (const line of week.unreadable) log(`week: skipped unreadable snapshot ${line}`);
+    } catch (e) {
+      log(`week failed, prices go out without: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    try {
+      log(`publish: ${await publish(db, sinks, publishedAt, weekAgo, week)}`);
       published = true;
     } catch (e) {
       log(`publish failed: ${e instanceof Error ? e.message : String(e)}`);

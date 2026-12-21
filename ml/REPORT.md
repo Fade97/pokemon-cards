@@ -913,6 +913,42 @@ Sources:
 `mee` cards (#60); none of the own photos shows one. With them in the manifest the script stopped with
 `FileNotFoundError`. The one-pass result is unchanged (`real_manual_mnv3_256_prod_f16_learned.json`).
 
+## Finish detection (#146)
+
+**2026-12-15 · Keep finish selection manual.** Standard versus reverse merits more testing. The holo
+classifier got only three of its six decisions right. Neither model is ready for automatic selection.
+
+The private Lab set grew from 35 to 62 bursts. Two had unresolved label conflicts, nine had only one
+catalog printing, and one had three. One more reverse burst under torch light had only four usable
+frames and would return unsure before scoring. The remaining 49 included 23 new bursts and covered
+30 IDs, all German ME04 in single sleeves in a binder. Eleven IDs had both normal and reverse examples,
+three had both holo and reverse. Lighting was room (38), torch (6) and daylight (5).
+
+The Windows CPU run used separate L2 logistic regressions. Training gave the two classes equal weight
+and split each printing's weight across its reshoots. Each validation fold held out one card ID across
+both finishes and all reshoots, with scaling fitted inside the fold. The table counts held-out bursts.
+The [feature and scoring rules](README.md#offline-finish-prototype-146) require five usable frames
+and leave scores strictly between 0.35 and 0.65 undecided.
+
+| Comparison | Actual | Predicted base | Predicted reverse | Unsure |
+|---|---|---:|---:|---:|
+| Normal vs reverse, 25 IDs | Normal | 19 | 0 | 4 |
+| | Reverse | 2 | 13 | 2 |
+| Holo vs reverse, 5 IDs | Holo | 2 | 2 | 2 |
+| | Reverse | 1 | 1 | 1 |
+
+Normal vs reverse got 32/34 decisions right, with 6/40 unsure (15%). The false-reverse rate on
+protected normal bursts was 0/23, including four abstentions. Holo vs reverse left 3/9 unsure (33%).
+Forcing a decision at 0.5 gave 35/40 and 5/9 correct respectively. The glare rejection above falls
+outside these counts. Including it brings the manual fallback total to 10/50 eligible comparisons.
+
+As a separate check, fitting only the first 26 usable bursts and scoring the next 23 (15 new IDs)
+gave 8 correct, 2 wrong and 9 unsure for normal vs reverse. Both errors were false reverses on normal
+bursts (2/12). Holo vs reverse gave 1 correct, 1 wrong and 2 unsure. These exploratory checks share
+data and the initial batch informed feature design. Collect more paired holo and reverse printings
+and test on fresh IDs from other sets, especially loose cards and sleeves outside binders under glare.
+The recognition and corner models were unchanged.
+
 ## Reproduce
 
 See [README.md](README.md). Data and checkpoints are in `D:\AI\pokemon-cards-data\`, not in the repo.

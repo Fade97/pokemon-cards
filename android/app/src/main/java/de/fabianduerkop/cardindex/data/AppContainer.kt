@@ -5,6 +5,10 @@ import android.content.Context
 import de.fabianduerkop.cardindex.BuildConfig
 import de.fabianduerkop.cardindex.CardIndexApplication
 import de.fabianduerkop.cardindex.data.alerts.CachedCurrentPrices
+import de.fabianduerkop.cardindex.data.analytics.PROP_LANGUAGE
+import de.fabianduerkop.cardindex.data.analytics.PostHogUsageStatsClient
+import de.fabianduerkop.cardindex.data.analytics.UsageEvent
+import de.fabianduerkop.cardindex.data.analytics.UsageStats
 import de.fabianduerkop.cardindex.data.alerts.PriceAlertChecker
 import de.fabianduerkop.cardindex.data.alerts.PriceAlertRepository
 import de.fabianduerkop.cardindex.data.alerts.PriceAlertWorker
@@ -37,6 +41,7 @@ import de.fabianduerkop.cardindex.data.prices.PriceRegion
 import de.fabianduerkop.cardindex.data.prices.PriceRepository
 import de.fabianduerkop.cardindex.data.scan.ScanTargetChoice
 import de.fabianduerkop.cardindex.data.settings.AppSettings
+import de.fabianduerkop.cardindex.debug.DebugTools
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.recognition.MlKitNumberReader
 import de.fabianduerkop.cardindex.recognition.NumberReader
@@ -54,7 +59,19 @@ class AppContainer(private val context: Context) {
     val catalog: CatalogSource by lazy { RoomCatalogSource(database.catalogDao()) }
     val settings: AppSettings by lazy { AppSettings(context) }
     val scans: ScanImageStore by lazy { ScanImageStore(context.filesDir.resolve("scans")) }
-    val collections: CollectionRepository by lazy { CollectionRepository(database, catalog, scans) }
+    val collections: CollectionRepository by lazy {
+        CollectionRepository(database, catalog, scans, onCollectionCreated = { usageStats.capture(UsageEvent.COLLECTION_CREATED) })
+    }
+
+    /** Opt-in usage statistics (#263, ADR 0017): no SDK at all in builds without a project token. */
+    val usageStats: UsageStats by lazy {
+        UsageStats(
+            acceptedConsent = { settings.usageStatsConsent },
+            client = BuildConfig.POSTHOG_TOKEN.takeIf { it.isNotEmpty() }?.let {
+                PostHogUsageStatsClient(context, it, BuildConfig.POSTHOG_HOST)
+            },
+        )
+    }
     val scanTarget: ScanTargetChoice by lazy { ScanTargetChoice(database, settings) }
 
     /** Set milestones (#169): what was celebrated lives in the settings, the progress comes from the copies. */
@@ -91,6 +108,7 @@ class AppContainer(private val context: Context) {
             database.priceHistoryDao(),
             HttpPriceHistoryApi(BuildConfig.API_BASE_URL, httpClient),
             entitlements,
+            local = DebugTools.localHistory(context.assets, database, prices),
         )
     }
 
@@ -138,6 +156,9 @@ class AppContainer(private val context: Context) {
             // Set names in the phone's language when that pack is installed, else in English.
             importer = PackCatalogImporter(database) { listOf(Locale.getDefault().language, "en") },
             requestSync = { PackSyncWorker.enqueue(context) },
+            onLanguagesAdded = { languages ->
+                languages.forEach { usageStats.capture(UsageEvent.LANGUAGE_ADDED, mapOf(PROP_LANGUAGE to it)) }
+            },
         )
     }
 

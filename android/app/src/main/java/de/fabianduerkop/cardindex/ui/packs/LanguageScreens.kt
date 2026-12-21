@@ -5,10 +5,8 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -51,6 +49,7 @@ import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.TextActionInset
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.settings.ConfirmDialog
@@ -76,40 +75,41 @@ fun LanguagePickerScreen(onDone: () -> Unit, viewModel: LanguagesViewModel = lan
     var touched by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     val picked = state.pickerChoice(touched, deviceLanguage)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.gutter, vertical = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            LumifoilWordmark()
-            Text(
-                stringResource(R.string.packs_picker_title),
-                Modifier.padding(top = Spacing.sm).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                stringResource(R.string.packs_picker_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            CatalogNotice(state.catalog, onRetry = viewModel::refreshCatalog)
-            Column {
-                state.rows.forEach { row ->
-                    LanguageCheckRow(row, checked = row.code in picked) {
-                        touched = if (row.code in picked) picked - row.code else picked + row.code
+        Column(Modifier.safeDrawingPadding().padding(horizontal = Spacing.gutter)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                LumifoilWordmark()
+                Text(
+                    stringResource(R.string.packs_picker_title),
+                    Modifier.padding(top = Spacing.sm).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    stringResource(R.string.packs_picker_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CatalogNotice(state.catalog, onRetry = viewModel::refreshCatalog)
+                Column {
+                    state.rows.forEach { row ->
+                        LanguageCheckRow(row, checked = row.code in picked) {
+                            touched = if (row.code in picked) picked - row.code else picked + row.code
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
+                MobileDataSwitch(state.mobileData, viewModel::setMobileData)
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (picked.isNotEmpty() && state.catalog == CatalogStatus.Ready) {
                 Text(
                     stringResource(R.string.packs_picker_total, size(state.downloadSize(picked))),
+                    modifier = Modifier.padding(top = Spacing.sm),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            MobileDataSwitch(state.mobileData, viewModel::setMobileData)
             PrimaryButton(
                 stringResource(R.string.packs_picker_download),
                 onClick = {
@@ -243,8 +243,6 @@ fun LanguagesSection(viewModel: LanguagesViewModel = languagesViewModel()) {
             icon = R.drawable.ic_add,
         )
     }
-    // Room between the button and the switch, as between the other settings groups (#218).
-    Spacer(Modifier.height(Spacing.sm))
     MobileDataSwitch(state.mobileData, viewModel::setMobileData)
 
     if (adding) AddLanguagesDialog(state, onDismiss = { adding = false }) { picked ->
@@ -326,6 +324,7 @@ private fun statusText(row: LanguageRow, mobileData: Boolean): String {
 private fun AddLanguagesDialog(state: LanguagesUiState, onDismiss: () -> Unit, onAdd: (Set<String>) -> Unit) {
     var picked by remember { mutableStateOf(emptySet<String>()) }
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.packs_add)) },
         text = {

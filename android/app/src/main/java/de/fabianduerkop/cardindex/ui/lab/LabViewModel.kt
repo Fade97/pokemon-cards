@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 import java.text.SimpleDateFormat
@@ -57,7 +58,7 @@ sealed interface EngineState {
 data class LiveState(
     /** The last frame that identified a card (similarity above the minimum); kept while later frames don't. */
     val result: RecognitionResult? = null,
-    /** The same card was identified in every identified frame of the last ~1 s (see [MatchStability]). */
+    /** A stable match according to the current camera mode (see [MatchStability] and [TiltLock]). */
     val stable: Boolean = false,
     val framesPerSecond: Float = 0f,
     /** The current frame's outline (null = none) and frame size, drawn even when the gate rejects it. */
@@ -67,6 +68,7 @@ data class LiveState(
     val gate: GateResult = GateResult.NoOutline,
     /** Best similarity of the current frame when it was identified but below the minimum; null otherwise. */
     val noMatchSimilarity: Float? = null,
+    val finish: FinishPrediction? = null,
 ) {
     /** The shown card is not the current frame's: the gate rejected it or the match was too weak. */
     val outdated: Boolean get() = gate != GateResult.Accepted || noMatchSimilarity != null
@@ -82,6 +84,7 @@ data class BurstState(
     val card: String? = null,
     /** Bursts saved in this Lab session. */
     val saved: Int = 0,
+    val savedFinish: FinishPrediction? = null,
     /** Where the bursts go (`adb pull` it into the data dir). */
     val folder: String? = null,
     val error: String? = null,
@@ -138,12 +141,21 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     private var burstDir: File? = null
     @Volatile private var torchOn = false
 
+    private var finishWindow: FinishWindow? = null
+    private val finishSampler by lazy { FinishSampler() }
     private val stability = MatchStability()
+    private val tiltLock = TiltLock()
     private var lastFrameAt = 0L
     private var previousDetection: Detection? = null
 
     init {
         worker.execute {
+            if (BuildConfig.BUILD_TYPE == "develop") {
+                finishWindow = runCatching {
+                    val json = application.assets.open("finish-model.json").bufferedReader().use { it.readText() }
+                    FinishWindow(FinishModel(JSONObject(json)))
+                }.onFailure { Log.w(TAG, "Optional Lab finish model unavailable", it) }.getOrNull()
+            }
             _engineState.value = try {
                 loadEngine(application).also { engine = it }.let { e ->
                     if (!e.hasLearnedDetector) setDetector(DetectorKind.CLASSIC)
@@ -184,7 +196,9 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
      * Starts a finish burst of the card the live view shows (#144): the next frames of that card are saved while the
      * user tilts it. Does nothing without a stable live card.
      */
-    fun startBurst() = worker.execute {
+    fun startBurst() = startBurst(_burst.value.labels, torchOn)
+
+    fun startBurst(labels: BurstLabels, torch: Boolean) = worker.execute {
         val live = _live.value
         val card = live.result?.best?.card
         if (card == null || !live.stable || live.outdated || recorder != null) return@execute
@@ -199,17 +213,55 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             _burst.update { it.copy(error = "could not create ${dir.name}") }
             return@execute
         }
+        finishWindow?.clear()
         burstDir = dir
-        recorder = BurstRecorder(card.key, _burst.value.labels)
+        recorder = BurstRecorder(card.key, labels, torch = torch)
         _burst.update { it.copy(recording = 0, card = card.key, folder = root.absolutePath, error = null) }
     }
 
     /** Drops the burst being recorded and its files. */
     fun cancelBurst() = worker.execute {
+        discardRecording()
+    }
+
+    /** Invalidate the previous camera match before another preview can start a burst. */
+    fun stopBurstPreview() {
+        if (worker.isShutdown) return
+        worker.execute {
+            discardRecording()
+            stability.clear()
+            tiltLock.update(null)
+            previousDetection = null
+            _live.value = LiveState()
+        }
+    }
+
+    private fun discardRecording() {
+        finishWindow?.clear()
         recorder = null
         burstDir?.deleteRecursively()
         burstDir = null
         _burst.update { it.copy(recording = null) }
+    }
+
+    /** Optional inference must never interrupt recognition or discard a good training burst. */
+    private fun estimate(result: RecognitionResult, now: Long, recorded: Boolean, crop: () -> Bitmap): FinishPrediction? {
+        val window = finishWindow ?: return null
+        val card = result.best.card
+        return try {
+            window.observe(card.key, card.printings, now, recorded) {
+                val bitmap = crop()
+                try {
+                    finishSampler.measure(bitmap)
+                } finally {
+                    if (!recorded) bitmap.recycle()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Lab finish prediction failed", e)
+            window.clear()
+            null
+        }
     }
 
     /** Called on [worker] for every identified live frame while a burst is recorded. */
@@ -218,11 +270,13 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         val dir = burstDir ?: return
         if (!r.accept(result.best.card.key, now)) return
         try {
+            var prediction: FinishPrediction? = null
             r.add(now) { atMs, index ->
                 writeJpeg(frame, File(dir, BurstRecorder.frameName(index)))
                 val crop = rectifiedCrop(frame, result.quad)
                 try {
                     writeJpeg(crop, File(dir, BurstRecorder.cropName(index)))
+                    prediction = estimate(result, now, recorded = true) { crop }
                 } finally {
                     crop.recycle()
                 }
@@ -231,9 +285,10 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
                     frame.width, frame.height, result.best.similarity, atMs,
                 )
             }
-            if (r.done) finishBurst(r, dir, result) else _burst.update { it.copy(recording = r.saved.size) }
+            if (r.done) finishBurst(r, dir, result, prediction) else _burst.update { it.copy(recording = r.saved.size) }
         } catch (t: Throwable) {
             Log.e(TAG, "burst frame failed", t)
+            finishWindow?.clear()
             recorder = null
             dir.deleteRecursively()
             burstDir = null
@@ -241,14 +296,14 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun finishBurst(r: BurstRecorder, dir: java.io.File, result: RecognitionResult) {
+    private fun finishBurst(r: BurstRecorder, dir: File, result: RecognitionResult, prediction: FinishPrediction?) {
         val card = result.best.card
         val json = burstJson(
             id = dir.name,
             cardId = card.cardId,
             lang = card.lang,
             labels = r.labels,
-            torch = torchOn,
+            torch = r.torch,
             frames = r.saved,
             createdAt = Instant.now().toString(),
             device = Build.MODEL,
@@ -257,7 +312,8 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         File(dir, "burst.json").writeText(json.toString(1))
         recorder = null
         burstDir = null
-        _burst.update { it.copy(recording = null, saved = it.saved + 1, card = card.key) }
+        finishWindow?.clear()
+        _burst.update { it.copy(recording = null, saved = it.saved + 1, card = card.key, savedFinish = prediction) }
     }
     fun setReadNumber(value: Boolean) = _readNumber.update { value }
     fun setSaveCaptures(value: Boolean) = _saveCaptures.update { value }
@@ -281,7 +337,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     fun backToLive() = _still.update { null }
 
     /** CameraX analyzer, called on [worker]. */
-    fun analyze(image: ImageProxy) {
+    fun analyze(image: ImageProxy, tilt: Boolean = false) {
         val e = engine
         if (e == null || _paused.value || _still.value != null) {
             image.close()
@@ -301,25 +357,34 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             val fps = if (lastFrameAt == 0L) 0f else 1000f / max(1L, now - lastFrameAt)
             lastFrameAt = now
             val before = _live.value
+            fun rejected() = if (tilt) tiltLock.update(null) else stability.isStable(now)
             if (gate != GateResult.Accepted) {
                 _live.value = before.copy(
-                    stable = stability.isStable(now), framesPerSecond = fps, outline = detection,
+                    stable = rejected(), framesPerSecond = fps, outline = detection,
                     frameWidth = w, frameHeight = h, gate = gate, noMatchSimilarity = null,
                 )
                 return
             }
             val result = runCatching { e.identify(bgr, detection, _readNumber.value, detectMs, languageFilter()) }
                 .onFailure { Log.e(TAG, "frame failed", it) }
-                .getOrNull() ?: return
+                .getOrNull()
+            if (result == null) {
+                rejected()
+                _live.value = before.copy(stable = false, gate = GateResult.NoOutline)
+                return
+            }
             if (result.best.similarity < _minSimilarity.value) {
                 _live.value = before.copy(
-                    stable = stability.isStable(now), framesPerSecond = fps, outline = detection,
+                    stable = rejected(), framesPerSecond = fps, outline = detection,
                     frameWidth = w, frameHeight = h, gate = gate, noMatchSimilarity = result.best.similarity,
                 )
                 return
             }
-            val stable = stability.add(now, result.best.card.key)
-            _live.value = LiveState(result, stable, fps, detection, w, h, gate, null)
+            val stable = if (tilt) tiltLock.update(result.best.card.key) else stability.add(now, result.best.card.key)
+            val finish = if (recorder == null) {
+                estimate(result, now, recorded = false) { rectifiedCrop(bitmap, result.quad) }
+            } else null
+            _live.value = LiveState(result, stable, fps, detection, w, h, gate, null, finish)
             recordBurstFrame(bitmap, result, now)
         } finally {
             bgr.release()
@@ -418,7 +483,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        worker.execute { engine?.close(); engine = null }
+        worker.execute { discardRecording(); engine?.close(); engine = null }
         worker.shutdown()
     }
 
@@ -431,7 +496,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         private const val BURST_CROP_H = 704
 
         private fun writeJpeg(bitmap: Bitmap, file: java.io.File) {
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
         }
 
         /** The card in [frame] warped to an upright [BURST_CROP_W] × [BURST_CROP_H] crop; [quad] is TL, TR, BR, BL. */

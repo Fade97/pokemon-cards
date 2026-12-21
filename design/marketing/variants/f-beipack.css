@@ -1,0 +1,91 @@
+/* Variant F "Beipackzettel": clinical white, Arimo (the Arial look of every leaflet), a teal band like a pharmacy
+   box, thin rules, and the creases of a leaflet that was folded into a box. */
+@font-face { font-family: "Arimo"; src: url("../assets/fonts/Arimo.ttf"); font-weight: 400 700; }
+
+.v-beipack {
+  --rx: #1d6f6a;
+  --text: #161a1c;
+  position: relative;
+  width: 100cqw;
+  height: 100cqh;
+  padding: 6.6cqw 6.5cqw 3.6cqw;
+  background: #fff;
+  color: var(--text);
+  font-family: "Arimo", Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+.band {
+  position: absolute;
+  left: calc(-1 * var(--bleed));
+  right: calc(-1 * var(--bleed));
+  top: calc(-1 * var(--bleed));
+  height: calc(4cqw + var(--bleed));
+  background: linear-gradient(100deg, var(--rx) 0 64%, #fff 64% 65.2%, #e9417d 65.2% 70%, #fff 70% 71.2%, var(--rx) 71.2%);
+}
+
+.gi { font-size: 2.55cqw; font-weight: 700; letter-spacing: 0.01em; border-bottom: 0.25cqw solid var(--text); padding-bottom: 1.2cqw; }
+.name { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 1.6cqw; }
+h1 { font-size: 11cqw; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
+h1 span { display: block; font-size: 4.6cqw; font-weight: 400; letter-spacing: -0.01em; color: var(--rx); margin-top: 1.2cqw; }
+.pack { text-align: right; font-size: 3.4cqw; font-weight: 700; line-height: 1.1; border: 0.35cqw solid var(--text); padding: 1.2cqw 2cqw; }
+.pack b { font-size: 6.6cqw; display: block; line-height: 0.95; }
+.pack small { display: block; font-size: 2.3cqw; font-weight: 400; margin-top: 0.4cqw; }
+.form { margin-top: 1.2cqw; font-size: 2.7cqw; color: #3c4448; }
+
+.blister {
+  display: block;
+  width: 70cqw;
+  height: auto;
+  margin: 0.4cqw auto 0.8cqw;
+  transform: rotate(-3.5deg);
+  mix-blend-mode: multiply;
+}
+
+.read { font-size: 2.4cqw; font-weight: 700; font-style: italic; margin-top: 0; padding: 0.6cqw 0;
+  border-top: 0.2cqw solid #b9c1c4; border-bottom: 0.2cqw solid #b9c1c4; }
+.sections { columns: 2; column-gap: 4cqw; column-rule: 0.15cqw solid #d5dadc; margin-top: 1.2cqw; }
+section { break-inside: avoid; margin-bottom: 1.3cqw; }
+h2 { font-size: 2.45cqw; font-weight: 700; line-height: 1.15; margin-bottom: 0.3cqw; }
+section p { font-size: 2.4cqw; line-height: 1.2; }
+section b { font-weight: 700; }
+
+.pflicht {
+  margin-top: auto;
+  display: flex;
+  gap: 3cqw;
+  align-items: center;
+  padding: 1.6cqw 2cqw;
+  border: 0.45cqw solid var(--text);
+}
+.pflicht .qr { width: 17.5cqw; height: 17.5cqw; flex: none; }
+.warn { font-size: 2.95cqw; font-weight: 700; line-height: 1.15; }
+.pflicht ol { margin: 0.8cqw 0 0 3.4cqw; font-size: 2.45cqw; line-height: 1.2; }
+.url { margin-top: 0.5cqw; font-size: 3cqw; font-weight: 700; color: var(--rx); }
+
+footer { margin-top: 1.1cqw; font-size: 2cqw; line-height: 1.3; color: #50595e; }
+
+/* Creases: one vertical, two horizontal, as if the leaflet was folded into a box. */
+.folds {
+  position: absolute;
+  inset: calc(-1 * var(--bleed));
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1.4cqw), rgba(20, 30, 35, 0.07) 50%, rgba(255, 255, 255, 0) calc(50% + 0.15cqw), transparent calc(50% + 1.6cqw)),
+    linear-gradient(180deg, transparent calc(33.3% - 1.6cqw), rgba(20, 30, 35, 0.075) 33.3%, transparent calc(33.3% + 1.8cqw)),
+    linear-gradient(180deg, transparent calc(66.6% - 1.6cqw), rgba(20, 30, 35, 0.075) 66.6%, transparent calc(66.6% + 1.8cqw));
+}
+
+.bleed .page { background: #fff; }
+
+/* Join card: more room, so bigger type and a bigger blister. */
+.story .v-beipack { padding-top: 11cqw; }
+.story h1 { font-size: 14cqw; }
+.story .blister { width: 84cqw; margin-top: 2.4cqw; margin-bottom: 2cqw; }
+.story .read { margin-top: 3cqw; font-size: 3cqw; }
+.story section p { font-size: 2.75cqw; }
+.story h2 { font-size: 2.8cqw; }
+.story section { margin-bottom: 2cqw; }
+.story .pflicht .qr { width: 24cqw; height: 24cqw; }
+.story .warn { font-size: 3.4cqw; }

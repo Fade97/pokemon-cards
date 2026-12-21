@@ -62,6 +62,8 @@ class CollectionRepository(
     /** The copies' own photos, deleted with their copy. */
     private val scans: ScanImageStore? = null,
     private val clock: Clock = Clock.systemUTC(),
+    /** A custom collection was made, for the opt-in usage statistics (#263). */
+    private val onCollectionCreated: () -> Unit = {},
 ) {
     private val copyDao = db.copyDao()
     private val collectionDao = db.collectionDao()
@@ -133,7 +135,7 @@ class CollectionRepository(
             kind = CollectionKind.CUSTOM,
             updatedAt = now(),
         ),
-    )
+    ).also { onCollectionCreated() }
 
     /** Renames a collection and sets its cover (#172): a copy uuid, or null for the automatic cover. */
     suspend fun updateCollection(id: Long, name: String, description: String?, coverCopyUuid: String?) {
@@ -146,6 +148,18 @@ class CollectionRepository(
                 updatedAt = now(),
             ),
         )
+    }
+
+    /** Link existing records without changing quantity or membership in other binders. */
+    suspend fun addCopiesToBinder(collectionId: Long, copyIds: Set<Long>) = db.withTransaction {
+        val binder = collectionDao.byId(collectionId) ?: return@withTransaction
+        require(binder.kind == CollectionKind.CUSTOM)
+        var changed = false
+        for (id in copyIds) {
+            if (copyDao.byId(id) == null) continue
+            if (collectionDao.addCopy(CollectionCopyCrossRef(collectionId, id)) != -1L) changed = true
+        }
+        if (changed) collectionDao.update(binder.copy(updatedAt = now()))
     }
 
     /** Deletes a custom collection; its copies stay in All Cards. */

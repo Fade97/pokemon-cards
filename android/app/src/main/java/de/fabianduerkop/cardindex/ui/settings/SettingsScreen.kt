@@ -3,9 +3,22 @@ package de.fabianduerkop.cardindex.ui.settings
 
 import android.content.ActivityNotFoundException
 import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import de.fabianduerkop.cardindex.data.settings.Appearance
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,17 +54,20 @@ import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.alerts.PriceAlertWorker
 import de.fabianduerkop.cardindex.data.appContainer
 import de.fabianduerkop.cardindex.data.backup.BackupFileType
+import de.fabianduerkop.cardindex.data.licenses.OpenSourceLicenses
 import de.fabianduerkop.cardindex.data.prices.PriceSourcePreference
 import de.fabianduerkop.cardindex.data.prices.RefreshResult
+import de.fabianduerkop.cardindex.data.settings.videoDemoAvailable
 import de.fabianduerkop.cardindex.debug.DebugTools
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.ui.collections.NotificationsOffHint
 import de.fabianduerkop.cardindex.ui.collections.PriceAlertRow
+import de.fabianduerkop.cardindex.ui.components.LocalVideoDemo
 import de.fabianduerkop.cardindex.ui.components.NoticeTone
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
-import de.fabianduerkop.cardindex.ui.components.TopLevelScaffold
+import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.packs.LanguagesSection
 import de.fabianduerkop.cardindex.ui.theme.Spacing
@@ -60,17 +76,48 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.offset
 import de.fabianduerkop.cardindex.ui.components.TextActionInset
 
-/**
- * Settings in Pearl (#100): one section per topic on the page, as in the study's settings, built from the shared
- * rows, buttons and notices. What each control stores is unchanged. About has the version, the privacy policy and the
- * tester feedback form, and the open-source licenses (#136).
- */
+private enum class Section(val title: Int, val caption: Int, val icon: Int) {
+    LANGUAGES(R.string.settings_languages, R.string.dev_packs, R.drawable.ic_on_device),
+    PRICES(R.string.settings_prices, R.string.dev_prices, R.drawable.ic_trend_up),
+    APPEARANCE(R.string.settings_appearance, R.string.dev_style, R.drawable.ic_sun),
+    BACKUP(R.string.settings_backup, R.string.dev_files, R.drawable.ic_binder),
+    PRIVACY(R.string.dev_privacy, R.string.dev_sharing, R.drawable.ic_nav_scan),
+    ABOUT(R.string.settings_about, R.string.dev_legal, R.drawable.ic_info),
+    DEBUG(R.string.dev_developer, R.string.dev_tools, R.drawable.ic_nav_settings),
+}
+
+@Composable
+private fun SettingsMenu(select: (Section) -> Unit) {
+    for (section in Section.entries) {
+        if (section == Section.DEBUG && !DebugTools.AVAILABLE) continue
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { select(section) }
+                .heightIn(min = 78.dp).padding(vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Icon(painterResource(section.icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.secondary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(stringResource(section.title), style = MaterialTheme.typography.titleMedium)
+                SettingsHint(stringResource(section.caption))
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    languagesOnly: Boolean = false,
+    onOpenLab: () -> Unit = {},
+    onOpenCard: (String, String) -> Unit = { _, _ -> },
     onOpenConsent: () -> Unit = {},
     onOpenContributions: () -> Unit = {},
+    onOpenUsageStatsConsent: () -> Unit = {},
     onOpenDesignGallery: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = containerViewModelFactory { container, _ -> SettingsViewModel(container) }),
@@ -86,19 +133,40 @@ fun SettingsScreen(
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.import(resolver, it) }
     }
-    TopLevelScaffold(title = stringResource(R.string.nav_settings), modifier = modifier) { padding ->
+    var page by rememberSaveable { mutableStateOf(if (languagesOnly) Section.LANGUAGES else null) }
+    val back: () -> Unit = { if (page == null || languagesOnly) onBack() else page = null }
+    BackHandler(enabled = page != null && !languagesOnly, onBack = back)
+    val summary by viewModel.importSummary.collectAsStateWithLifecycle()
+    summary?.let { result ->
+        ConfirmDialog(
+            title = stringResource(R.string.dev_preview),
+            text = stringResource(
+                R.string.dev_merge, result.copiesAdded, result.copiesUpdated, result.copiesUnchanged,
+                result.copiesSkipped, result.collectionsAdded, result.collectionsUpdated, result.wantedAdded,
+                result.alertsAdded,
+            ),
+            confirmLabel = stringResource(R.string.settings_import),
+            onConfirm = viewModel::confirmImport,
+            onDismiss = viewModel::dismissImport,
+        )
+    }
+    DetailScaffold(title = stringResource(page?.title ?: R.string.nav_settings), onBack = back, modifier = modifier) { padding ->
+        val scroll = key(page) { rememberScrollState() }
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = Spacing.gutter)
                 .padding(bottom = Spacing.xl),
         ) {
-            SettingsSection(stringResource(R.string.settings_languages), first = true) { LanguagesSection() }
-            SettingsSection(stringResource(R.string.settings_prices)) {
+            if (page == null) SettingsMenu { page = it }
+            if (page == Section.LANGUAGES) Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                LanguagesSection()
+            }
+            if (page == Section.PRICES) Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 PriceSourcePicker(state, viewModel::setPriceSource)
                 SettingsHint(stringResource(R.string.settings_price_hint))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -118,22 +186,36 @@ fun SettingsScreen(
             }
             // Pro (#76): only listed when the entitlement is active; nothing here grants or checks access.
             val alerts by viewModel.alerts.collectAsStateWithLifecycle()
-            alerts?.let { list ->
+            if (page == Section.PRICES) alerts?.let { list ->
                 SettingsSection(stringResource(R.string.alerts_title)) {
                     SettingsHint(stringResource(if (list.isEmpty()) R.string.alerts_settings_none else R.string.alerts_settings_hint))
                     NotificationsOffHint(visible = list.isNotEmpty())
                     Column {
                         list.forEach { item ->
-                            PriceAlertRow(item.alert, title = item.title, onDelete = { viewModel.deleteAlert(item.alert.uuid) })
+                            PriceAlertRow(
+                                item.alert, title = item.title,
+                                onDelete = { viewModel.deleteAlert(item.alert.uuid) },
+                                onOpen = { onOpenCard(item.alert.cardId, item.alert.cardLanguage) },
+                            )
                         }
                     }
                 }
             }
-            SettingsSection(stringResource(R.string.settings_appearance)) {
-                // Read-only, so plain text: a row with a value looked like something to tap (#218).
-                SettingsHint(stringResource(R.string.settings_theme_follows))
+            if (page == Section.APPEARANCE) {
+                val settings = LocalContext.current.appContainer.settings
+                val mode by settings.appearanceFlow.collectAsStateWithLifecycle(settings.appearance)
+                Column(Modifier.selectableGroup()) {
+                    Appearance.entries.forEach { option ->
+                        val label = when (option) {
+                            Appearance.SYSTEM -> R.string.dev_system
+                            Appearance.LIGHT -> R.string.dev_light
+                            Appearance.DARK -> R.string.dev_dark
+                        }
+                        ChoiceRow(stringResource(label), null, mode == option) { settings.appearance = option }
+                    }
+                }
             }
-            SettingsSection(stringResource(R.string.settings_images)) {
+            if (page == Section.APPEARANCE) SettingsSection(stringResource(R.string.settings_images)) {
                 SwitchRow(
                     title = stringResource(R.string.settings_prefer_own_photos),
                     hint = stringResource(R.string.settings_prefer_own_photos_hint),
@@ -141,7 +223,7 @@ fun SettingsScreen(
                     onCheckedChange = viewModel::setPreferOwnPhotos,
                 )
             }
-            SettingsSection(stringResource(R.string.contribute_section)) {
+            if (page == Section.PRIVACY) SettingsSection(stringResource(R.string.contribute_section), first = true) {
                 // Turning this on only opens the consent screen; contributing starts when the user agrees there.
                 SwitchRow(
                     title = stringResource(R.string.contribute_toggle),
@@ -151,7 +233,18 @@ fun SettingsScreen(
                 )
                 SecondaryButton(stringResource(R.string.contribute_mine), onClick = onOpenContributions)
             }
-            SettingsSection(stringResource(R.string.settings_backup)) {
+            // Opt-in usage statistics (#263): only in builds with a PostHog project token, on only via consent.
+            if (page == Section.PRIVACY && viewModel.usageStatsAvailable) {
+                SettingsSection(stringResource(R.string.stats_section)) {
+                    SwitchRow(
+                        title = stringResource(R.string.stats_toggle),
+                        hint = stringResource(R.string.stats_toggle_hint),
+                        checked = state.usageStats,
+                        onCheckedChange = { on -> if (on) onOpenUsageStatsConsent() else viewModel.stopUsageStats() },
+                    )
+                }
+            }
+            if (page == Section.BACKUP) Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 SettingsHint(stringResource(R.string.settings_backup_hint))
                 val stamp = LocalDate.now().toString()
                 FlowRow(
@@ -160,12 +253,12 @@ fun SettingsScreen(
                 ) {
                     SecondaryButton(
                         stringResource(R.string.settings_export_json),
-                        onClick = { exportJson.launch("cardindex-backup-$stamp.json") },
+                        onClick = { exportJson.launch("foilark-backup-$stamp.json") },
                         enabled = !state.backupBusy,
                     )
                     SecondaryButton(
                         stringResource(R.string.settings_export_csv),
-                        onClick = { exportCsv.launch("cardindex-backup-$stamp.csv") },
+                        onClick = { exportCsv.launch("foilark-backup-$stamp.csv") },
                         enabled = !state.backupBusy,
                     )
                     SecondaryButton(
@@ -209,21 +302,41 @@ fun SettingsScreen(
                     null -> Unit
                 }
             }
-            if (DebugTools.AVAILABLE) {
+            if (page == Section.DEBUG && DebugTools.AVAILABLE) {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
-                SettingsSection(stringResource(R.string.settings_debug_title)) {
+                var sample by rememberSaveable { mutableStateOf(false) }
+                if (sample) ConfirmDialog(
+                    title = stringResource(R.string.collections_debug_sample),
+                    text = stringResource(R.string.dev_sample),
+                    confirmLabel = stringResource(R.string.collections_debug_sample),
+                    onConfirm = {
+                        sample = false
+                        scope.launch { DebugTools.addSampleData(context.appContainer) }
+                    },
+                    onDismiss = { sample = false },
+                )
+                SettingsSection(stringResource(R.string.settings_debug_title), first = true) {
+                    if (videoDemoAvailable) {
+                        SwitchRow(
+                            title = stringResource(R.string.video_demo),
+                            hint = stringResource(R.string.video_demo_hint),
+                            checked = LocalVideoDemo.current,
+                            onCheckedChange = { context.appContainer.settings.videoDemo = it },
+                        )
+                    }
                     // Links start on the text column, not 12 dp inside it.
                     Column(Modifier.offset(x = -TextActionInset)) {
                         TextAction(
                             stringResource(R.string.collections_debug_sample),
-                            onClick = { scope.launch { DebugTools.addSampleData(context.appContainer) } },
+                            onClick = { sample = true },
                         )
+                        TextAction(stringResource(R.string.scan_open_lab), onClick = onOpenLab)
                         TextAction(stringResource(R.string.settings_debug_design_gallery), onClick = onOpenDesignGallery)
                     }
                 }
                 val debugPro by viewModel.debugPro.collectAsStateWithLifecycle()
-                SettingsSection(stringResource(R.string.settings_debug_pro_title)) {
+                if (!LocalVideoDemo.current) SettingsSection(stringResource(R.string.settings_debug_pro_title)) {
                     SwitchRow(
                         title = stringResource(R.string.settings_debug_pro),
                         hint = stringResource(R.string.settings_debug_pro_hint),
@@ -237,7 +350,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingsSection(stringResource(R.string.settings_about)) {
+            if (page == Section.ABOUT) Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 SettingsHint(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
                 Column {
                     PrivacyPolicyLink()
@@ -249,6 +362,7 @@ fun SettingsScreen(
                 val appName = stringResource(R.string.app_name)
                 SettingsHint(stringResource(R.string.settings_disclaimer, appName))
                 SettingsHint(stringResource(R.string.settings_credits, appName))
+                SettingsHint(stringResource(R.string.settings_credits_tcgplayer))
             }
         }
     }
@@ -280,14 +394,21 @@ private fun PriceSourcePicker(state: SettingsUiState, onSelect: (PriceSourcePref
     }
 }
 
-/** Opens the privacy policy (#70) in the browser; the page picks German or English from the browser's language. */
+/**
+ * Opens the privacy policy (#70) in the browser. Without [url] the page picks German or English from the browser's
+ * language; the consent screen passes the page in its own language (#253).
+ */
 @Composable
-internal fun PrivacyPolicyLink(modifier: Modifier = Modifier) {
-    val url = BuildConfig.PRIVACY_POLICY_URL
+internal fun PrivacyPolicyLink(
+    modifier: Modifier = Modifier,
+    @StringRes label: Int = R.string.settings_privacy_policy,
+    @StringRes noBrowser: Int = R.string.settings_privacy_policy_no_browser,
+    url: String = BuildConfig.PRIVACY_POLICY_URL,
+) {
     ExternalLink(
         url = url,
-        label = stringResource(R.string.settings_privacy_policy),
-        noBrowser = stringResource(R.string.settings_privacy_policy_no_browser, url),
+        label = stringResource(label),
+        noBrowser = stringResource(noBrowser, url),
         modifier = modifier,
         alignToText = true,
     )
@@ -315,7 +436,7 @@ private fun SourceCodeLink() {
     )
 }
 
-private const val SOURCE_CODE_URL = "https://github.com/Fade97/pokemon-cards"
+private const val SOURCE_CODE_URL = OpenSourceLicenses.SOURCE_CODE_URL
 private const val IMPRINT_URL = "https://foilark.app/imprint"
 
 /** Opens the tester feedback form (#88), a GitHub issue form with the version and phone filled in. */

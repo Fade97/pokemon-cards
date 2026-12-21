@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -64,7 +65,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +92,7 @@ import de.fabianduerkop.cardindex.ui.components.CompletionBar
 import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberOverTotal
 import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
@@ -176,6 +180,7 @@ fun SetDetailScreen(
     ) { padding ->
         if (sharing && detail != null) {
             ModalBottomSheet(
+                modifier = demoModalModifier(),
                 onDismissRequest = { sharing = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
@@ -330,8 +335,8 @@ private fun LazyGridScope.header(content: @Composable () -> Unit) {
 
 /**
  * The set's count as the strongest type (ADR 0010), its series and languages above, the value with its source at the
- * end, and the completion bar. All from the same slots as the checklist: the count and bar cover the printed total,
- * owned secret rares beyond it show apart as "+N secret" (#132).
+ * end, and the completion bar. All from the same slots as the checklist: with secret rares the count and bar cover
+ * every slot ("5/207 collected") and "Main 0/165 · Secret 5/42" splits it; without, they cover the printed total.
  */
 @Composable
 private fun SetHeader(
@@ -354,30 +359,39 @@ private fun SetHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Secret rares counted apart (#169): "Secret rares 12/42" when the catalog knows them, else "+12 secret".
+        // Leads with every distinct slot owned against every slot ("5/207 collected"), so owning only secret rares
+        // never reads as no progress; main and secret follow on one quieter line (screen audit, #132, #169).
         val secretTotal = detail.slots.count { isSecretNumber(it.localId, progress.printedTotal) }
-        // TalkBack hears the secret count too, even at 0 of 42, since the line showing it is left out below (#218).
-        val description = if (secretTotal > 0) {
-            stringResource(R.string.collections_progress_description, progress.base, progress.printedTotal) + ", " +
-                stringResource(R.string.collections_secret_of_description, progress.secret, secretTotal)
+        val owned = detail.ownedNumbers
+        val total = detail.slots.size
+        val split = secretTotal > 0 && progress.printedTotal > 0
+        val description = if (split) {
+            stringResource(R.string.collections_progress_description, owned, total) + ", " +
+                stringResource(R.string.set_main_secret_description, progress.base, progress.printedTotal, progress.secret, secretTotal)
         } else {
             progressDescription(progress)
         }
-        // The count with its secret-rare line on the left, the value at the top right: the count stays right under the
-        // series line, however many lines the value takes (#218). The value column is capped, so a long secret line
-        // or a large font never squeezes it into a sliver; the count side takes the rest.
-        // The count side keeps its natural width (it never breaks); the value takes the rest and wraps in it.
-        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.xs)) {
-            Column {
+        val counts: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
                 Text(
-                    text = progressText(progress.base, progress.printedTotal),
+                    text = if (split) {
+                        buildAnnotatedString {
+                            append(progressText(owned, total))
+                            withStyle(
+                                SpanStyle(
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            ) { append(" " + stringResource(R.string.set_collected)) }
+                        }
+                    } else {
+                        progressText(progress.base, progress.printedTotal)
+                    },
                     style = MaterialTheme.typography.displayMedium,
-                    maxLines = 1,
                     modifier = Modifier.semantics { contentDescription = description },
                 )
-                // "Base set" says what 7/165 counts, next to the secret rares it leaves out (#218).
-                val secretLine = if (secretTotal > 0) {
-                    stringResource(R.string.collections_base_and_secret, progress.secret, secretTotal)
+                val secretLine = if (split) {
+                    stringResource(R.string.set_main_secret, progress.base, progress.printedTotal, progress.secret, secretTotal)
                 } else {
                     secretText(progress)
                 }
@@ -392,11 +406,14 @@ private fun SetHeader(
                     )
                 }
             }
+        }
+        val price: @Composable (Modifier, Boolean) -> Unit = { modifier, stacked ->
+            val align = if (stacked) TextAlign.Start else TextAlign.End
             val priced = value?.takeIf { it.amountMinor > 0 }
             if (priced != null) {
                 Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs),
+                    horizontalAlignment = if (stacked) Alignment.Start else Alignment.End,
+                    modifier = modifier.padding(top = Spacing.xs),
                 ) {
                     // Above a partial sum, so it never reads as the set's whole worth, as on Collections (#221).
                     if (priced.unpricedCopies > 0) {
@@ -404,7 +421,7 @@ private fun SetHeader(
                             stringResource(R.string.collections_priced_copies),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
+                            textAlign = align,
                         )
                     }
                     Text(Money.format(priced.amountMinor, priced.currency), style = MaterialTheme.typography.titleMedium)
@@ -426,7 +443,7 @@ private fun SetHeader(
                         listOfNotNull(stringResource(priced.source.valueBasisName()), date),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
+                        textAlign = align,
                         separator = ", ",
                     )
                     coverage?.let {
@@ -434,7 +451,7 @@ private fun SetHeader(
                             it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
+                            textAlign = align,
                         )
                     }
                 }
@@ -444,12 +461,31 @@ private fun SetHeader(
                     stringResource(R.string.collections_not_priced, stringResource(source.marketName())),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs),
+                    textAlign = align,
+                    modifier = modifier.padding(top = Spacing.xs),
                 )
             }
         }
-        CompletionBar(progress.base, progress.printedTotal, Modifier.padding(top = Spacing.md), marks = MilestoneMarks)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
+            if (isNarrowRow(maxWidth, LocalDensity.current.fontScale)) {
+                Column {
+                    counts(Modifier.fillMaxWidth())
+                    price(Modifier.fillMaxWidth(), true)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    counts(Modifier.weight(1.6f))
+                    price(Modifier.weight(1f), false)
+                }
+            }
+        }
+        // The bar fills with the count it sits under. Milestones count the main set, so their marks show only while the
+        // two are the same (no secret rares in the set).
+        if (split) {
+            CompletionBar(owned, total, Modifier.padding(top = Spacing.md))
+        } else {
+            CompletionBar(progress.base, progress.printedTotal, Modifier.padding(top = Spacing.md), marks = MilestoneMarks)
+        }
     }
 }
 
@@ -549,6 +585,7 @@ private fun FilterRow(
 @Composable
 private fun LanguageSheet(languages: List<String>, selected: Set<String>, onToggle: (String?) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),

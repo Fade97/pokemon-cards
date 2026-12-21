@@ -123,6 +123,9 @@ interface CatalogDao {
     @Query("SELECT * FROM cached_prices WHERE cardId = :cardId")
     suspend fun prices(cardId: String): List<CachedPriceEntity>
 
+    @Query("SELECT * FROM cached_prices WHERE cardId IN (:ids)")
+    suspend fun pricesFor(ids: List<String>): List<CachedPriceEntity>
+
     /** Every cached price; small (a few rows per owned card) and needed whole to value the collection. */
     @Query("SELECT * FROM cached_prices")
     fun observeAllPrices(): Flow<List<CachedPriceEntity>>
@@ -314,7 +317,7 @@ interface CollectionDao {
     suspend fun insert(collection: CollectionEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun addCopy(ref: CollectionCopyCrossRef)
+    suspend fun addCopy(ref: CollectionCopyCrossRef): Long
 
     @Update
     suspend fun update(collection: CollectionEntity)

@@ -38,6 +38,10 @@ data class ImportResult(
     val hasAlerts: Boolean get() = alertsAdded + alertsUnchanged + alertsSkipped > 0
 }
 
+internal data class ImportFile(val data: BackupData, val names: Map<String, List<String>> = emptyMap())
+internal data class ImportPreview(val file: ImportFile, val result: ImportResult)
+private class RollbackPreview(val result: ImportResult) : RuntimeException()
+
 enum class BackupFileType { JSON, CSV }
 
 /**
@@ -89,13 +93,31 @@ class BackupRepository(
      * Reads a JSON or CSV backup (told apart by content, since SAF names and MIME types are unreliable). A file over
      * [MAX_IMPORT_BYTES] is refused before it is read into memory (#127).
      */
-    suspend fun import(input: InputStream): ImportResult {
-        val text = withContext(Dispatchers.IO) { input.use { readCapped(it) } }
-        return if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) {
-            import(BackupJson.read(text))
+    private suspend fun parse(input: InputStream): ImportFile = withContext(Dispatchers.IO) {
+        val text = input.use { readCapped(it) }
+        if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) {
+            ImportFile(BackupJson.read(text))
         } else {
             val csv = BackupCsv.read(text, clock.instant())
-            import(csv.data, csv.collectionNames)
+            ImportFile(csv.data, csv.collectionNames)
+        }
+    }
+
+    suspend fun import(input: InputStream): ImportResult = applyImport(parse(input))
+
+    internal suspend fun applyImport(file: ImportFile): ImportResult = import(file.data, file.names)
+
+    /** Run the actual merge inside a transaction that always rolls back. Never schedule alerts in a preview.
+     * Keep the parsed input so confirmation applies the exact file reviewed even if its URI changes. */
+    internal suspend fun preview(input: InputStream): ImportPreview {
+        val file = parse(input)
+        return try {
+            importInTransaction(file.data, file.names, preview = true)
+            error("Preview did not roll back")
+        } catch (done: RollbackPreview) {
+            ImportPreview(file, done.result)
+        } catch (e: SQLException) {
+            throw BackupFormatException("Backup does not fit this app's data: ${e.message}", e)
         }
     }
 
@@ -110,7 +132,7 @@ class BackupRepository(
         return result
     }
 
-    private suspend fun importInTransaction(data: BackupData, collectionNamesByCopy: Map<String, List<String>>): ImportResult =
+    private suspend fun importInTransaction(data: BackupData, collectionNamesByCopy: Map<String, List<String>>, preview: Boolean = false): ImportResult =
         db.withTransaction {
             // Catalog rows only fill gaps: a language pack's data wins over a backup's copy of it.
             catalog.insertSetsIfMissing(data.sets)
@@ -207,6 +229,7 @@ class BackupRepository(
                     else -> result
                 }
             }
+            if (preview) throw RollbackPreview(result)
             result
         }
 

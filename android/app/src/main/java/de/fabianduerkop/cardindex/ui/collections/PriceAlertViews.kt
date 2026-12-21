@@ -2,6 +2,9 @@
 package de.fabianduerkop.cardindex.ui.collections
 
 import android.Manifest
+import androidx.compose.foundation.clickable
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
+import de.fabianduerkop.cardindex.ui.settings.ConfirmDialog
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -140,9 +143,18 @@ internal fun NotificationsOffHint(visible: Boolean) {
 
 /** "Rises to €15.00", the market and printing, whether it already notified, and delete. [title] leads, e.g. the card. */
 @Composable
-internal fun PriceAlertRow(alert: PriceAlert, title: String?, onDelete: () -> Unit) {
+internal fun PriceAlertRow(alert: PriceAlert, title: String?, onDelete: () -> Unit, onOpen: (() -> Unit)? = null) {
+    var deleting by remember(alert.uuid) { mutableStateOf(false) }
+    if (deleting) ConfirmDialog(
+        title = stringResource(R.string.alerts_delete),
+        text = stringResource(R.string.dev_alert_remove, Money.format(alert.thresholdMinor, alert.currency)),
+        confirmLabel = stringResource(R.string.alerts_delete),
+        onConfirm = { deleting = false; onDelete() },
+        onDismiss = { deleting = false },
+        destructive = true,
+    )
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).then(if (onOpen == null) Modifier else Modifier.clickable(onClick = onOpen))) {
             if (title != null) Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
                 stringResource(
@@ -165,7 +177,7 @@ internal fun PriceAlertRow(alert: PriceAlert, title: String?, onDelete: () -> Un
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onDelete, modifier = Modifier.focusRing(CircleShape)) {
+        IconButton(onClick = { deleting = true }, modifier = Modifier.focusRing(CircleShape)) {
             Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.alerts_delete))
         }
     }
@@ -186,6 +198,7 @@ private fun PriceAlertDialog(
     val threshold = Money.parseMinor(amount)?.takeIf { it > 0 }
 
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.alerts_add)) },
         text = {

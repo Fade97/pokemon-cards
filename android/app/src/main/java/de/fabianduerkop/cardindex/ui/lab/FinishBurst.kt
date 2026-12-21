@@ -26,6 +26,8 @@ data class BurstLabels(
     val finish: BurstFinish = BurstFinish.NORMAL,
     val holder: BurstHolder = BurstHolder.BARE,
     val light: BurstLight = BurstLight.ROOM,
+    /** Capture Lab also knows the sleeve underneath a top loader. */
+    val sleeve: String? = null,
 )
 
 /** One saved frame of a burst: the analysed frame, its rectified crop, and the card corners in frame pixels. */
@@ -50,6 +52,7 @@ class BurstRecorder(
     val labels: BurstLabels,
     val frames: Int = DEFAULT_FRAMES,
     private val minGapMs: Long = DEFAULT_GAP_MS,
+    val torch: Boolean = false,
 ) {
     private val taken = mutableListOf<BurstFrame>()
     private var firstAt = -1L
@@ -98,6 +101,7 @@ fun burstJson(
     .put("finish", labels.finish.key)
     .put("holder", labels.holder.key)
     .put("light", labels.light.key)
+    .put("sleeve", labels.sleeve)
     .put("torch", torch)
     .put("createdAt", createdAt)
     .put("device", device)
@@ -121,3 +125,40 @@ fun burstJson(
 private fun round1(v: Double) = Math.round(v * 10) / 10.0
 
 private fun round3(v: Double) = Math.round(v * 1000) / 1000.0
+
+/** Only map labels the finish dataset understands. The outer holder takes precedence over sleeves. */
+internal fun PhotoLabels.forBurst(ambient: BurstLight, torch: Boolean): BurstLabels? {
+    val finish = when (subject) {
+        CardSubject.STANDARD -> BurstFinish.NORMAL
+        CardSubject.HOLO -> BurstFinish.HOLO
+        CardSubject.REVERSE_HOLO -> BurstFinish.REVERSE
+        else -> return null
+    }
+    val protection = when (holder) {
+        Holder.GRADING_CASE -> return null
+        Holder.TOP_LOADER -> BurstHolder.TOPLOADER
+        Holder.BINDER -> BurstHolder.BINDER
+        Holder.NONE -> when (sleeve) {
+            Sleeve.NONE -> BurstHolder.BARE
+            Sleeve.SINGLE -> BurstHolder.PENNY_SLEEVE
+            Sleeve.DOUBLE -> BurstHolder.DOUBLE_SLEEVE
+        }
+    }
+    return BurstLabels(finish, protection, if (torch) BurstLight.TORCH else ambient, sleeve.name.lowercase())
+}
+
+/** Tilt capture is user-triggered. Require consecutive matches even when inference is slow. */
+internal class TiltLock {
+    private var key: String? = null
+    private var matches = 0
+
+    fun update(current: String?): Boolean {
+        matches = when {
+            current == null -> 0
+            current == key -> matches + 1
+            else -> 1
+        }
+        key = current
+        return matches >= 3
+    }
+}
