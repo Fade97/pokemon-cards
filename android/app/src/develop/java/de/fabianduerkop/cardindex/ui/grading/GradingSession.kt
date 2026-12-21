@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package de.fabianduerkop.cardindex.ui.grading
 
+import android.content.Context
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.view.LifecycleCameraController
@@ -13,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executor
 
-internal enum class Stage { FRONT, BACK, RESULT }
+internal enum class Stage { FRONT, BACK, RESULT, QUEUED }
 
 internal data class Face(
     val shots: List<Shot> = emptyList(),
@@ -21,8 +22,15 @@ internal data class Face(
     val review: Review? = automatic,
 )
 
-/** Only this navigation entry owns the captures. Nothing goes to disk or into the collection. */
+/** Only explicitly completed calibration examples leave the inspection screen. */
 internal class GradingSession : ViewModel() {
+    var calibration by mutableStateOf(false)
+    var sample by mutableStateOf(newSample())
+        private set
+    var saveFailed by mutableStateOf(false)
+        private set
+    private fun newSample() = java.util.UUID.randomUUID().toString().take(10)
+
     var stage by mutableStateOf(Stage.FRONT)
         private set
     var front by mutableStateOf(Face())
@@ -48,6 +56,8 @@ internal class GradingSession : ViewModel() {
         if (busy) return
         front = Face()
         back = Face()
+        sample = newSample()
+        saveFailed = false
         showStage(Stage.FRONT)
     }
 
@@ -69,10 +79,42 @@ internal class GradingSession : ViewModel() {
     }
 
     fun accept() {
+        if (busy || calibration) return
         val review = current.review ?: return
         if (review.marks.any { it.verdict == Verdict.CHECK }) return
         current = current.copy(review = review.copy(reviewed = true))
-        showStage(if (stage == Stage.FRONT && back.review?.reviewed != true) Stage.BACK else Stage.RESULT)
+        when {
+            stage == Stage.FRONT && back.review?.reviewed != true -> showStage(Stage.BACK)
+            else -> showStage(Stage.RESULT)
+        }
+    }
+
+    fun submit(context: Context) {
+        if (busy || !calibration || current.shots.size != 3) return
+        if (stage == Stage.FRONT) {
+            showStage(Stage.BACK)
+            return
+        }
+        val app = context.applicationContext
+        val code = sample
+        val a = front
+        val b = back
+        busy = true
+        saveFailed = false
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { saveCalibration(app, code, a, b) }
+                stage = Stage.QUEUED
+                front = Face()
+                back = Face()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                saveFailed = true
+            } finally {
+                busy = false
+            }
+        }
     }
 
     fun shoot(camera: LifecycleCameraController, main: Executor) {

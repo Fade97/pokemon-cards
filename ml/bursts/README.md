@@ -47,3 +47,5 @@ copies on the server and Vulcan. No automatic training, publication or deletion 
 bytes. First comes `burst.json` (up to 64 KiB), then `frame-00.jpg`, `crop-00.jpg` through pair 07.
 The hash covers all lengths and bytes. A conditional R2 write at `v1/<sha256>` prevents overwrites.
 The read bearer permits paginated GET on `/v1/bursts` and retrieval by hash. No delete route is exposed.
+
+The same private Worker also transports [grading calibration sets](../grading/README.md) on a separate route and storage prefix.

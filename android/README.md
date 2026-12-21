@@ -211,9 +211,17 @@ yourself or leave it **Unsure**. Lack of reflections alone cannot establish a st
 
 Only confirmed wear affects the experimental 1–10 interval, along with centering. The report
 explains the local scoring rules. The interval has no calibrated confidence level or established
-equivalence to a grading service. Validation on physical cards is tracked in #308. Photos and marks
+equivalence to a grading service. Validation on physical cards is tracked in #308. In ordinary grading, photos and marks
 stay in memory and disappear on exit, restart or **Next card**. The app leaves the collection and
 its official grader fields untouched. Synthetic checks are in the `testDevelop` source set.
+
+### Calibration for desktop review
+
+On a paired Dev installation enable **Calibration** in **Card grading** before the first shot.
+Check the front, turn over and take the other three photos. **Finish and sync to PC** queues
+the complete example for private upload. All marking and measurement happens on the desktop.
+**Next card** keeps the capture mode for this session. Opening the tool again starts offline.
+See the [calibration desk](../ml/grading/README.md) for pairing, data handling and evaluation.
 
 ## Capture lab (Foilark Dev)
 

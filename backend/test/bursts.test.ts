@@ -42,3 +42,22 @@ it("rejects truncation, bad hashes and extra data", async () => {
   expect((await send(writer, "/" + hash, await new Blob([body, "x"]).arrayBuffer())).status).toBe(422);
   expect((await send(reader, "/" + hash)).status).toBe(404);
 });
+
+it("keeps calibration photos separate and requires six ordered images", async () => {
+  const doc = JSON.stringify({ format: 1, kind: "grading", id: "c".repeat(32), sample: "A-1",
+    createdAt: 123, automatic: { front: {}, back: {} } });
+  const image = new Uint8Array([0, 0, 0, 4, 255, 216, 255, 217]);
+  const size = new ArrayBuffer(4);
+  new DataView(size).setUint32(0, doc.length);
+  const bytes = await new Blob([size, doc, ...Array(6).fill(image)]).arrayBuffer();
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  const path = "/../grading/" + hash;
+  expect((await send(writer, "/" + hash, bytes)).status).toBe(422);
+  expect((await send(writer, path, bytes.slice(0, -8))).status).toBe(422);
+  expect((await send(reader, path, bytes)).status).toBe(401);
+  expect((await send(writer, path, bytes)).status).toBe(201);
+  expect((await send(writer, path, bytes)).status).toBe(204);
+  expect((await send(reader, "/" + hash)).status).toBe(404);
+  expect(await (await send(reader, "/../grading")).json()).toEqual({ hashes: [hash], cursor: null });
+  expect(await (await send(reader, path)).arrayBuffer()).toEqual(bytes);
+});

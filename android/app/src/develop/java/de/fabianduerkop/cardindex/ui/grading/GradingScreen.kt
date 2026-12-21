@@ -11,6 +11,12 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import de.fabianduerkop.cardindex.ui.lab.BurstUpload
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -63,9 +69,17 @@ internal fun GradingScreen(onBack: () -> Unit) {
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             key(session.stage, session.current.review != null) {
                 when {
+                    session.stage == Stage.QUEUED -> Saved(session)
+                    session.busy && session.current.review != null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     session.stage == Stage.RESULT -> Report(session)
+                    session.calibration && session.current.review != null -> PhotoCheck(session)
                     session.current.review != null -> ReviewPane(session)
                     else -> CapturePane(session)
+                }
+                if (session.saveFailed && session.current.review != null) {
+                    Surface(Modifier.align(Alignment.TopCenter), color = MaterialTheme.colorScheme.errorContainer) {
+                        Text("Could not save. Check free space and retry.", Modifier.padding(8.dp))
+                    }
                 }
             }
         }
@@ -98,7 +112,7 @@ private fun CapturePane(session: GradingSession) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = allowed() }
     if (!granted) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Inspect both sides under three lights. Photos stay on this device and are discarded on exit.")
+            Text("Inspect both sides under three lights. Standard inspections stay on this device. Calibration sync is optional.")
             Button(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
         }
         return
@@ -138,6 +152,8 @@ private fun CapturePane(session: GradingSession) {
         }
         Column(Modifier.fillMaxWidth().weight(.85f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (step == 1 && !session.busy) CalibrationOptions(session)
+            else if (session.calibration) Text("Calibration · ${session.sample}")
             Text("${session.stage.label}   ·   ${lights[n]}   ·   $step / 6", style = MaterialTheme.typography.titleLarge)
             Text(when (n) {
                 0 -> "Lay the bare card upright on a dark matte surface in soft light. Hold the phone parallel. Tap to focus."
@@ -197,5 +213,74 @@ private fun Report(session: GradingSession) {
         }
         Text("Photos and observations are discarded when you leave or start another card.", style = MaterialTheme.typography.bodySmall)
         Button(onClick = session::reset, modifier = Modifier.fillMaxWidth()) { Text("Next card") }
+    }
+}
+
+@Composable
+private fun CalibrationOptions(session: GradingSession) {
+    val context = LocalContext.current
+    if (!BurstUpload.paired(context)) {
+        Text("Calibration requires a paired Dev installation.", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Calibration", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Switch(session.calibration, { session.calibration = it })
+    }
+    if (!session.calibration) return
+    Text("Label on PC. Completed sets sync privately to Vulcan via R2. Sends six cropped photos, predictions, time, app version and phone model.",
+        style = MaterialTheme.typography.bodySmall)
+    QueueStatus()
+}
+
+@Composable
+private fun QueueStatus() {
+    val context = LocalContext.current
+    var count by remember { mutableIntStateOf(-1) }
+    var paused by remember { mutableStateOf(calibrationPaused(context)) }
+    LaunchedEffect(context) {
+        while (true) {
+            count = withContext(Dispatchers.IO) { pending(context).size }
+            delay(2000)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (count < 0) "Checking…" else if (paused) "Paused · $count pending"
+            else if (count == 0) "All sent" else "$count pending", Modifier.weight(1f))
+        if (count > 0 && !paused) TextButton(onClick = { resumeCalibration(context) }) { Text("Retry") }
+        TextButton(onClick = {
+            pauseCalibration(context, !paused)
+            paused = calibrationPaused(context)
+        }) { Text(if (paused) "Resume" else "Pause sync") }
+    }
+}
+
+@Composable
+private fun PhotoCheck(session: GradingSession) {
+    val context = LocalContext.current
+    var light by remember { mutableIntStateOf(0) }
+    val front = session.stage == Stage.FRONT
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("${session.stage.label} · ${session.sample}", style = MaterialTheme.typography.titleLarge)
+        Image(session.current.shots[light].image.asImageBitmap(), lights[light], Modifier.weight(1f).fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            lights.forEachIndexed { index, name ->
+                FilterChip(light == index, { light = index }, { Text(name) })
+            }
+        }
+        Button(onClick = { session.submit(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (front) "Turn card over" else "Finish and sync to PC")
+        }
+        TextButton(onClick = session::retry) { Text("Retake this side") }
+    }
+}
+
+@Composable
+private fun Saved(session: GradingSession) {
+    Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Calibration saved · ${session.sample}", style = MaterialTheme.typography.titleLarge)
+        Text("Vulcan checks for uploads every five minutes. You can close the screen now.")
+        QueueStatus()
+        Button(onClick = session::reset) { Text("Next card") }
     }
 }

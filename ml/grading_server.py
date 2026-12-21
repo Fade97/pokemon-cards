@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Owner-only inspection UI behind a Tailscale Serve Unix socket."""
+import json
+import os
+import socketserver
+import sqlite3
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from grading_metrics import summarize
+from grading_data import ID, NAMES, validate_reference
+
+ASSETS = Path(__file__).parent / "grading"
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
+          "/style.css": ("style.css", "text/css")}
+ROOT = Path(os.environ.get("CARDINDEX_DATA", Path.home() / "data/pokemon-cards-data"))
+INBOX = ROOT / "grading-inbox"
+DB = ROOT / "grading-reviews.sqlite3"
+
+
+class Conflict(Exception):
+    pass
+
+
+def init():
+    with closing(sqlite3.connect(DB)) as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS reviews (
+            id TEXT NOT NULL, revision INTEGER NOT NULL, reference TEXT NOT NULL,
+            saved_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id, revision))""")
+
+
+def record(ident):
+    folder = INBOX / ident
+    if not ID.fullmatch(ident) or folder.is_symlink() or not all((folder / f).is_file() for f in NAMES):
+        raise FileNotFoundError()
+    return json.loads((folder / NAMES[0]).read_bytes())
+
+
+def describe(ident, db, detail=True):
+    doc = record(ident)
+    row = db.execute("SELECT revision,reference FROM reviews WHERE id=? ORDER BY revision DESC LIMIT 1",
+                     (ident,)).fetchone()
+    ref = json.loads(row[1]) if row else None
+    result = dict(id=ident, sample=ref["sample"] if ref else doc["sample"], createdAt=doc["createdAt"],
+                  reviewed=bool(ref), revision=row[0] if row else 0)
+    if detail:
+        result.update(reference=ref, device=doc["device"])
+        if ref:
+            result["automatic"] = doc["automatic"]
+    return result
+
+
+def save(ident, revision, reference):
+    validate_reference(reference)
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if type(revision) is not int or describe(ident, db)["revision"] != revision:
+            raise Conflict()
+        db.execute("INSERT INTO reviews(id, revision, reference) VALUES (?, ?, ?)",
+                   (ident, revision + 1, json.dumps(reference, allow_nan=False)))
+        return describe(ident, db)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def address_string(self):
+        return "local"
+
+    def log_request(self, *args):
+        pass
+
+    def send(self, status, data, mime="application/json"):
+        if not isinstance(data, bytes):
+            data = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def serve(self):
+        if not self.server.owner or self.headers.get("Tailscale-User-Login") != self.server.owner:
+            return self.send(403, {"error": "Nur für den Besitzer freigegeben."})
+        path = urlsplit(self.path).path
+        if self.command == "GET" and path in STATIC:
+            name, mime = STATIC[path]
+            return self.send(200, (ASSETS / name).read_bytes(), mime)
+        if self.command == "GET" and path in ("/api", "/metrics"):
+            with closing(sqlite3.connect(DB)) as db:
+                items = []
+                for folder in INBOX.iterdir():
+                    if ID.fullmatch(folder.name):
+                        try:
+                            items.append(describe(folder.name, db, path == "/metrics"))
+                        except FileNotFoundError:
+                            continue
+            if path == "/metrics":
+                return self.send(200, summarize([row for row in items if row["reviewed"]]))
+            return self.send(200, sorted(items, key=lambda x: (x["reviewed"], -x["createdAt"])))
+        parts = path.split("/")
+        if len(parts) not in (3, 4) or parts[1] != "api" or not ID.fullmatch(parts[2]):
+            raise FileNotFoundError()
+        ident = parts[2]
+        if len(parts) == 4:
+            if self.command != "GET" or parts[3] not in NAMES[1:]:
+                raise FileNotFoundError()
+            record(ident)
+            return self.send(200, (INBOX / ident / parts[3]).read_bytes(), "image/jpeg")
+        if self.command == "GET":
+            with closing(sqlite3.connect(DB)) as db:
+                return self.send(200, describe(ident, db))
+        if self.headers.get("Origin") != self.server.origin or self.headers.get("Content-Type") != "application/json":
+            return self.send(403, {})
+        size = int(self.headers.get("Content-Length", 0))
+        if not 0 < size <= 65536:
+            return self.send(413, {})
+        body = json.loads(self.rfile.read(size))
+        return self.send(200, save(ident, body["revision"], body["reference"]))
+
+    def do_GET(self):
+        try:
+            self.serve()
+        except Conflict:
+            self.send(409, {"error": "In einem anderen Fenster geändert. Bitte neu laden."})
+        except FileNotFoundError:
+            self.send(404, {"error": "Aufnahme fehlt."})
+        except (ValueError, KeyError, TypeError, RecursionError):
+            self.send(422, {"error": "Bitte Eingaben prüfen."})
+        except sqlite3.Error:
+            self.send(503, {"error": "Datenbank nicht verfügbar. Später erneut versuchen."})
+
+    do_POST = do_GET
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    init()
+    socket = Path(os.environ["RUNTIME_DIRECTORY"]) / "lab.sock"
+    socket.unlink(missing_ok=True)
+    with socketserver.ThreadingUnixStreamServer(str(socket), Handler) as server:
+        server.owner = (Path(__file__).parent / "owner").read_text().strip()
+        server.origin = os.environ["GRADING_ORIGIN"]
+        server.serve_forever()

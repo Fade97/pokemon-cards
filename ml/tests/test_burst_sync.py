@@ -66,7 +66,8 @@ def test_paging_and_incremental_pull(tmp_path, monkeypatch):
     digest = hashlib.sha256(body).hexdigest()
     calls = []
 
-    def request(token, suffix):
+    def request(token, suffix, *, url):
+        assert url == sync.URL
         calls.append(suffix)
         return {"": b'{"hashes": [], "cursor":"a+b"}',
                 "?cursor=a%2Bb": json.dumps(dict(hashes=[digest], cursor=None)).encode(),

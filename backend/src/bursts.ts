@@ -8,13 +8,13 @@ interface BurstEnv {
 }
 
 const LIMIT = 16 * 1024 * 1024;
-const prefix = "v1/";
+
 const headers = { "Cache-Control": "private, no-store" };
 const reply = (status: number) => new Response(null, { status, headers });
 
 // One atomic object. 17 big-endian length-prefixed parts: manifest, then eight frame/crop pairs.
 // Fixed names and no compression make replays byte-identical across Python and Android.
-function valid(body: ArrayBuffer): boolean {
+function valid(body: ArrayBuffer, grading: boolean): boolean {
   const view = new DataView(body);
   let offset = 0;
   function part(max: number) {
@@ -27,6 +27,18 @@ function valid(body: ArrayBuffer): boolean {
   }
   try {
     const doc = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(part(65536)));
+    if (grading) {
+      if (doc.format !== 1 || doc.kind !== "grading" || typeof doc.id !== "string" ||
+          !/^[0-9a-f]{32}$/.test(doc.id) || typeof doc.sample !== "string" ||
+          !/^[A-Za-z0-9_-]{1,36}$/.test(doc.sample) || !Number.isSafeInteger(doc.createdAt) ||
+          !doc.automatic?.front || !doc.automatic?.back) return false;
+      // Front, then back. Each face has diffuse, left and right light, in that order.
+      for (let i = 0; i < 6; i++) {
+        const img = part(LIMIT);
+        if (img[0] !== 255 || img[1] !== 216 || img.at(-2) !== 255 || img.at(-1) !== 217) return false;
+      }
+      return offset === body.byteLength;
+    }
     if (doc.format !== 1 || typeof doc.id !== "string" ||
         !/^\d{8}-\d{6}-[a-zA-Z0-9._-]{1,160}$/.test(doc.id) ||
         !Array.isArray(doc.frames) || doc.frames.length !== 8 ||
@@ -54,14 +66,18 @@ export default {
     const token = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
     if (!expected || !token || await sha256Hex(token) !== expected) return reply(401);
 
-    if (url.pathname === "/v1/bursts" && request.method === "GET") {
+    const route = /^\/v1\/(bursts|grading)(?:\/([0-9a-f]{64}))?$/.exec(url.pathname);
+    if (!route) return reply(404);
+    const grading = route[1] === "grading";
+    const prefix = grading ? "grading-v1/" : "v1/";
+    const hash = route[2];
+    if (!hash && request.method === "GET") {
       const page = await env.BURSTS.list({ prefix, cursor: url.searchParams.get("cursor") ?? undefined, limit: 500 });
       return Response.json({
         hashes: page.objects.map(o => o.key.slice(prefix.length)),
         cursor: page.truncated ? page.cursor : null,
       }, { headers });
     }
-    const hash = /^\/v1\/bursts\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
     if (!hash) return reply(404);
     const key = prefix + hash;
     if (request.method === "GET") {
@@ -73,7 +89,7 @@ export default {
     const length = Number(request.headers.get("Content-Length"));
     if (!Number.isInteger(length) || length < 1 || length > LIMIT) return reply(413);
     const body = await request.arrayBuffer();
-    if (body.byteLength !== length || !valid(body)) return reply(422);
+    if (body.byteLength !== length || !valid(body, grading)) return reply(422);
     const digest = await crypto.subtle.digest("SHA-256", body);
     if (Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("") !== hash) return reply(422);
     const result = await env.BURSTS.put(key, body, { onlyIf: { etagDoesNotMatch: "*" }, sha256: digest });
