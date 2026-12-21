@@ -10,6 +10,15 @@ import XCTest
 final class SetDetailViewModelTests: SetDetailTestCase {
     // MARK: The grid
 
+    func testSetOpensWithCardImagesAndCanSwitchToNumbers() async throws {
+        let rig = makeRig()
+        XCTAssertEqual(rig.model.state.mode, .cards)
+        try await loaded(rig)
+        XCTAssertEqual(rig.model.state.mode, .cards)
+        rig.model.setMode(.compact)
+        XCTAssertEqual(rig.model.state.mode, .compact)
+    }
+
     func testTheSetLoadsWithOneSlotPerNumberAndTheSecretRaresBeyondTheTotal() async throws {
         let rig = makeRig()
         XCTAssertTrue(rig.model.loading)

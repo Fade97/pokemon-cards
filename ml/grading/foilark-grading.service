@@ -1,0 +1,14 @@
+[Unit]
+Description=Foilark private calibration desk
+
+[Service]
+UMask=0077
+RuntimeDirectory=foilark-grading
+RuntimeDirectoryMode=0700
+Environment=GRADING_ORIGIN=https://vulcan.langur-in.ts.net:8443
+NoNewPrivileges=yes
+ExecStart=%h/data/pokemon-cards-data/.venv-lite/bin/python %h/.local/share/foilark-grading/grading_server.py
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

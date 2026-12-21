@@ -34,7 +34,8 @@ internal object BurstUpload {
     private fun receipt(context: Context, id: String) = File(context.noBackupFilesDir, "burst-sent/$id")
     fun paired(context: Context) = BuildConfig.BUILD_TYPE == "develop" && key(context).isFile
     fun enabled(context: Context) = paired(context) && !pauseFile(context).exists()
-    fun credential(context: Context) = if (enabled(context)) {
+    fun credential(context: Context) = if (enabled(context)) pairedCredential(context) else null
+    fun pairedCredential(context: Context) = if (paired(context)) {
         key(context).readText().trim().takeIf { it.matches(Regex("[a-zA-Z0-9_-]{43}")) }
     } else null
 

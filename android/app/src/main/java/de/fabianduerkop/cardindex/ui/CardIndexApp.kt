@@ -62,6 +62,7 @@ import de.fabianduerkop.cardindex.ui.collections.collectionsGraph
 import de.fabianduerkop.cardindex.ui.contributions.ContributionConsentScreen
 import de.fabianduerkop.cardindex.ui.contributions.ContributionsScreen
 import de.fabianduerkop.cardindex.BuildConfig
+import de.fabianduerkop.cardindex.ui.grading.GradingScreen
 import de.fabianduerkop.cardindex.ui.lab.CaptureLabScreen
 import de.fabianduerkop.cardindex.ui.lab.LabScreen
 import de.fabianduerkop.cardindex.ui.components.DesignGalleryScreen
@@ -235,6 +236,7 @@ private fun AppContent(navController: NavHostController) {
                     composable(route) {
                         SettingsScreen(
                             languagesOnly = languages,
+                            onOpenGrading = { navController.navigate(GRADING_ROUTE) },
                             onOpenLab = { navController.navigate(if (BuildConfig.BUILD_TYPE == "develop") CAPTURE_ROUTE else LAB_ROUTE) },
                             onOpenCard = { id, lang -> navController.navigate(CollectionsRoutes.card(id, lang)) },
                             onBack = { navController.popBackStack() },
@@ -254,6 +256,9 @@ private fun AppContent(navController: NavHostController) {
                 if (DebugTools.AVAILABLE) {
                     composable(DESIGN_ROUTE) { DesignGalleryScreen(onBack = { navController.popBackStack() }) }
                     if (BuildConfig.BUILD_TYPE == "develop") {
+                        composable(GRADING_ROUTE) {
+                            GradingScreen(onBack = { navController.popBackStack() })
+                        }
                         composable(CAPTURE_ROUTE) {
                             CaptureLabScreen(
                                 onBack = { navController.popBackStack() },
@@ -287,6 +292,7 @@ private const val LANGUAGES_ROUTE = "settings/languages"
 private const val SETTINGS_HOME_ROUTE = "settings/home"
 
 /** Lab tools open from Settings → Developer tools. */
+private const val GRADING_ROUTE = "settings/grading"
 private const val CAPTURE_ROUTE = "lab/capture"
 private const val LAB_ROUTE = "lab"
 

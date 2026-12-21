@@ -187,6 +187,44 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
   row takes its name from the pack in the phone's language if installed, else English.
 - The backend base URL is the `API_BASE_URL` BuildConfig field (prices and packs, same Worker); see Prices below.
 
+## Card grading (Foilark Dev only)
+
+Open **Settings → Developer tools → Card grading · Beta**. Use a single bare card on a plain,
+dark matte surface. Keep the camera parallel and leave at least 5 mm of mat visible on each side. Take three photos per face,
+first in soft light, then with a low lamp from the left and from the right. Move the lamp, keeping
+the phone and card still. The app checks framing, resolution, clipping, detail and similarity.
+A low-resolution card, an inconsistent view or too little lighting change calls for another shot.
+
+The detector refits the four outer edges and rectifies the card to 1260 × 1760. Inspection photos
+include 80 additional pixels of the actual mat on each side for checking edges and corners. Only the
+central card area feeds the automated checks. The number of
+pixels in this crop says nothing about measurement error. The cyan guides show the inner rim.
+Check one edge at a time, adjust the sliders or single-pixel controls, and choose **No border**
+on layouts without a meaningful frame. The ratio gives each opposing border its share of their
+combined width. Both faces need verified borders for a numerical estimate.
+
+Select a suspected scratch or corner to magnify it, compare all three lights, and dismiss
+reflections, printed lines and duplicates. Long-press to mark missed damage. The app suggests up
+to eight rim and eight line candidates per face. It checks for asymmetric silhouettes, white stock
+against darker rims and narrow bright lines under raking light. It cannot reliably identify layer
+separation, dents or hairline marks. The finish hint compares highlights in the traditional art and
+text areas. This separate three-photo heuristic can fail on full art or glare. Confirm the finish
+yourself or leave it **Unsure**. Lack of reflections alone cannot establish a standard finish.
+
+Only confirmed wear affects the experimental 1–10 interval, along with centering. The report
+explains the local scoring rules. The interval has no calibrated confidence level or established
+equivalence to a grading service. Validation on physical cards is tracked in #308. In ordinary grading, photos and marks
+stay in memory and disappear on exit, restart or **Next card**. The app leaves the collection and
+its official grader fields untouched. Synthetic checks are in the `testDevelop` source set.
+
+### Calibration for desktop review
+
+On a paired Dev installation enable **Calibration** in **Card grading** before the first shot.
+Check the front, turn over and take the other three photos. **Finish and sync to PC** queues
+the complete example for private upload, including the narrow margin around each card. All marking and measurement happens on the desktop.
+**Next card** keeps the capture mode for this session. Opening the tool again starts offline.
+See the [calibration desk](../ml/grading/README.md) for pairing, data handling and evaluation.
+
 ## Capture lab (Foilark Dev)
 
 Open **Settings → Developer tools → Lab**. Choose **Labels** before taking a photo.

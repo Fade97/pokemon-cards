@@ -11,4 +11,7 @@ vault() {
 vault auth/token/renew-self -X POST >/dev/null
 BURST_READ_TOKEN=$(vault secret/data/services/foilark-bursts-read | jq -er .data.data.BURST_READ_TOKEN)
 export BURST_READ_TOKEN
-exec "$data/.venv-lite/bin/python" burst_sync.py pull "$data/finish-inbox"
+failed=0
+"$data/.venv-lite/bin/python" burst_sync.py pull "$data/finish-inbox" || failed=1
+"$data/.venv-lite/bin/python" burst_sync.py pull --grading "$data/grading-inbox" || failed=1
+exit "$failed"

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foilark · Kalibrierung</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/guides.js" defer></script>
+<script src="/app.js" defer></script>
+<header>
+ <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="6" width="17" height="23" rx="3" transform="rotate(-11 4 6)" stroke="#ae3923" stroke-width="2"/><rect x="11" y="3" width="18" height="25" rx="3" fill="#ae3923"/><path d="M20 8Q20 15 14 15Q20 15 20 23Q20 15 26 15Q20 15 20 8" fill="#fffcf8"/></svg>
+ <strong>foilark</strong><h1>Kalibrierung</h1>
+ <span id="state" role="status">Laden …</span><button id="stats">Auswertung</button>
+</header>
+<main>
+ <nav>
+  <div class="row"><h2>Aufnahmen</h2><button id="refresh" title="Aktualisieren" aria-label="Aktualisieren">↻</button></div>
+  <input id="filter" type="search" aria-label="Name oder Code suchen" placeholder="Name oder Code">
+  <p id="count"></p>
+  <div id="list"></div>
+  <p id="empty" hidden>In Foilark Dev die Kalibrierung einschalten und beide Seiten aufnehmen. Vulcan ruft neue Fotos alle fünf Minuten ab.</p>
+  <button id="demo">Übungskarte</button>
+ </nav>
+ <section id="desk" aria-label="Bildprüfung">
+  <div id="tools">
+   <div id="faces" class="switch"><button>Vorne</button><button>Hinten</button></div>
+   <div id="lights" class="switch"><button>Diffus</button><button>Links</button><button>Rechts</button></div>
+  </div>
+  <div id="stage"><canvas tabindex="0" id="photo" aria-label="Kartenfoto mit verschiebbaren Messlinien und markierten Schäden"></canvas></div>
+  <div class="zoom"><button id="minus" aria-label="Verkleinern">−</button><output id="scale"></output><button id="plus" aria-label="Vergrößern">+</button><button id="fit">Einpassen</button><button id="lines">Linien aus</button></div>
+  <div id="hint">Mausrad zum Zoomen · Pfeil 0,5 px · Umschalt + Pfeil 0,1 px · 1 / 2 / 3 zum Bildwechsel</div>
+ </section>
+ <aside>
+  <section id="fields">
+   <div class="row"><h2 id="side"></h2><span id="progress"></span></div>
+   <label>Kartencode <input id="sample" pattern="[a-zA-Z0-9_\-]{1,36}" required maxlength="36" title="Gleicher Code für dieselbe physische Karte"></label>
+   <p>Für dasselbe Exemplar immer denselben Code verwenden.</p>
+   <div class="row"><h3>Zentrierung</h3><label><input id="none" type="checkbox"> Kein Messrand</label></div>
+   <section id="alignment">
+    <button id="draft" hidden>Vormarkierung ansehen</button>
+    <button id="detect" hidden>Ränder erkennen</button>
+    <p id="assisted" hidden>Vormarkierte Ränder · keine unabhängige Messung</p>
+    <div class="switch" id="layers"><button id="outer">Kartenrand</button><button id="inner">Druckrand</button></div>
+    <p id="edgeHint"></p>
+    <div class="row"><span id="primary"></span><button id="choose">Als Messbild</button><button id="reset" aria-label="Linien dieses Fotos zurücksetzen"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5M3 8a7 7 0 1 1 .5 5"/></svg></button></div>
+   <div id="edges">
+    <div><label>Links<input type="number" step="0.1" min="1" max="180"></label><label>Rechts<input type="number" step="0.1" min="1" max="180"></label><output></output></div>
+    <div><label>Oben<input type="number" step="0.1" min="1" max="180"></label><label>Unten<input type="number" step="0.1" min="1" max="180"></label><output></output></div>
+   </div>
+   </section>
+   <label id="finishRow">Finish<select id="foil"><option value="UNKNOWN">Unklar</option><option value="STANDARD">Normal</option><option value="HOLO">Holo</option><option value="REVERSE">Reverse Holo</option><option value="FULL">Vollfolie</option></select></label>
+   <h3>Schadstellen</h3>
+   <div class="row"><select id="type" aria-label="Schadensart"></select><select id="severity" aria-label="Ausprägung"></select></div>
+   <button id="add">Stelle markieren</button><div id="marks"></div>
+   <label>Bekannte Note <input id="grade" type="number" step=".5" min="1" max="10" placeholder="optional"></label>
+   <label class="check"><input id="checked" type="checkbox"> <span id="checkLabel"></span></label>
+   <section id="compare" hidden><h3>Vergleich mit der Erkennung</h3><p id="summary"></p><button id="overlay">Vorschläge zeigen</button></section>
+  </section>
+  <section id="proposals" hidden>
+   <h2>Ränder prüfen</h2>
+   <p>Erkannte Linien je Foto</p>
+   <div id="choices"></div>
+   <p id="fitStatus" role="status"></p>
+   <table><thead><tr><th>Seite</th><th>Außenkante</th><th>Randbreite</th></tr></thead><tbody id="fitDetails"></tbody></table>
+   <p>Übernehmen ersetzt die Linien dieses Fotos. Du kannst sie bis zum Speichern korrigieren. Die Messung zählt separat von der manuellen Kalibrierung.</p>
+   <button id="applyEdges" class="primary">Beide Ränder übernehmen</button>
+   <button id="dismissEdges">Zurück ohne Änderungen</button>
+  </section>
+  <footer id="reviewActions"><button id="save" class="primary" disabled>Referenz speichern</button><button id="next" hidden>Nächste Aufnahme</button></footer>
+ </aside>
+</main>
+<dialog id="results">
+ <div class="row"><h2>Kalibrierung auswerten</h2><form method="dialog"><button>Schließen</button></form></div>
+ <div id="metrics"></div>
+</dialog>
+</html>

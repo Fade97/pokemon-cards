@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.fabianduerkop.cardindex.BuildConfig
 import de.fabianduerkop.cardindex.R
+import de.fabianduerkop.cardindex.ui.grading.GradingEntry
 import de.fabianduerkop.cardindex.data.alerts.PriceAlertWorker
 import de.fabianduerkop.cardindex.data.appContainer
 import de.fabianduerkop.cardindex.data.backup.BackupFileType
@@ -114,6 +115,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     languagesOnly: Boolean = false,
     onOpenLab: () -> Unit = {},
+    onOpenGrading: () -> Unit = {},
     onOpenCard: (String, String) -> Unit = { _, _ -> },
     onOpenConsent: () -> Unit = {},
     onOpenContributions: () -> Unit = {},
@@ -331,6 +333,7 @@ fun SettingsScreen(
                             stringResource(R.string.collections_debug_sample),
                             onClick = { sample = true },
                         )
+                        GradingEntry(onOpenGrading)
                         TextAction(stringResource(R.string.scan_open_lab), onClick = onOpenLab)
                         TextAction(stringResource(R.string.settings_debug_design_gallery), onClick = onOpenDesignGallery)
                     }

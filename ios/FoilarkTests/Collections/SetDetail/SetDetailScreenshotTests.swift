@@ -128,12 +128,12 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     // MARK: The Android shots (Compact and Cards of "151")
 
     func testRenderCompactLight() async throws {
-        let model = try await loadedRig()
+        let model = try await loadedRig { $0.setMode(.compact) }
         try render("compact-light", scheme: .light) { screen(model, device: .iPhone) }
     }
 
     func testRenderCompactDark() async throws {
-        let model = try await loadedRig()
+        let model = try await loadedRig { $0.setMode(.compact) }
         try render("compact-dark", scheme: .dark) { screen(model, device: .iPhone) }
     }
 
@@ -150,7 +150,7 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     // MARK: Text size and iPad
 
     func testRenderCompactLargeText() async throws {
-        let model = try await loadedRig(library: smallLibrary)
+        let model = try await loadedRig(library: smallLibrary) { $0.setMode(.compact) }
         try render("compact-light-200", scheme: .light, textSize: .accessibility2) { screen(model, device: .iPhone) }
     }
 
@@ -160,7 +160,7 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
     }
 
     func testRenderCompactIPad() async throws {
-        let model = try await loadedRig()
+        let model = try await loadedRig { $0.setMode(.compact) }
         try render("compact-ipad-light", scheme: .light, device: .iPad) { screen(model, device: .iPad) }
     }
 
@@ -173,6 +173,7 @@ final class SetDetailScreenshotTests: SetDetailTestCase {
 
     func testRenderMissingSlotBarLight() async throws {
         let model = try await loadedRig(library: smallLibrary) { model in
+            model.setMode(.compact)
             if let slot = model.detail?.slots.first(where: { $0.localId == "002" }) { _ = model.tap(slot) }
         }
         XCTAssertEqual(model.selectedSlot?.localId, "002")
