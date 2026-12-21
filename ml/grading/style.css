@@ -77,11 +77,11 @@ dialog h3{margin-top:20px}
 .reportScans a{display:grid;gap:4px;width:min(115px,45%)}
 .reportScans img{width:100%;aspect-ratio:5/7;object-fit:contain}
 #reportDetail p{margin:4px 0 0}
-#reportDetail p:nth-of-type(even){margin-top:12px;color:var(--ink);font-weight:600}
+#reportDetail p.faceTitle{margin-top:12px;color:var(--ink);font-weight:600}
 @media(max-width:500px){
   #results{padding:14px}
-  #reports{font-size:13px}
-  #reports th,#reports td{padding-inline:3px}
+  #reports,#scanScores{font-size:13px}
+  #results th,#results td{padding-inline:3px}
   #reports button{font-size:13px;padding-inline:3px}
 }
 #photo:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}

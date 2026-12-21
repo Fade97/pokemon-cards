@@ -13,7 +13,28 @@ SIZES = {(568, 768): TILT_PAD, (1420, 1920): GRADING_PAD}
 EDGES = ("left", "right", "top", "bottom")
 
 
-def fit_edge(strip, origin, scale, outer):
+def print_candidate(votes, slopes, candidates, pos, t, rows, peak):
+    """Resolve competing print frames only when a continuous transition stands out."""
+    best = votes.max()
+    remaining = votes.copy()
+    options = []
+    while remaining.max() >= .83 * best:
+        i, j = np.unravel_index(remaining.argmax(), remaining.shape)
+        center = candidates[j]
+        remaining[:, np.abs(candidates-center) <= 3] = 0
+        nearby = np.abs(pos - center - slopes[i]*t) <= 1.1
+        support = len(np.unique(rows[nearby]))
+        if support >= 144:
+            options.append((center, slopes[i], np.median(peak[nearby])))
+    if not options:
+        return None
+    # Prefer the first continuous border over a second printed frame further in.
+    # A faint foil reflection in front of a much stronger line is not a border.
+    threshold = .6 * max(o[2] for o in options)
+    return min(o for o in options if o[2] >= threshold)[:2]
+
+
+def fit_edge(strip, origin, scale, outer, *, recover=False):
     """Find a long, coherent color transition in a strip oriented from outside to inside."""
     length = len(strip)
     # Ignore rounded corners. Smooth along the edge more than across it.
@@ -43,8 +64,16 @@ def fit_edge(strip, origin, scale, outer):
     slope_idx, midpoint = np.unravel_index(votes.argmax(), votes.shape)
     slope, center = slopes[slope_idx], midpoint / 2 - 40
     # Reject competing parallel edges (e.g. mat shadow or a second printed frame).
-    if votes.max() == 0 or votes[:, np.abs(candidates-center) > 3].max() > .83 * votes.max():
+    if votes.max() == 0:
         return None
+    ambiguous = votes[:, np.abs(candidates-center) > 3].max() > .83 * votes.max()
+    if ambiguous:
+        if outer or not recover:
+            return None
+        candidate = print_candidate(votes, slopes, candidates, pos, t, r, peak)
+        if candidate is None:
+            return None
+        center, slope = candidate
     # Refit with subpixel peaks, at most one observation per scan line.
     for tolerance in (2.5, 1.6, 1.25, 1.25):
         distance = np.abs(pos - center - slope*t)
@@ -63,16 +92,21 @@ def fit_edge(strip, origin, scale, outer):
     if (coverage < .45 or scatter > .55 or np.ptp(t[keep]) < .51
             or np.any(ends < (-17 if outer else 7)) or np.any(ends > (17 if outer else 36))):
         return None
-    return dict(pair=np.round(ends*scale, 3).tolist(), coverage=round(float(coverage), 3),
-                scatter=round(float(scatter*scale), 3))
+    result = dict(pair=np.round(ends*scale, 3).tolist(), coverage=round(float(coverage), 3),
+                  scatter=round(float(scatter*scale), 3))
+    if ambiguous:
+        if coverage < .75 or scatter > .35:
+            return None
+        result["recovered"] = True
+    return result
 
 
-def measure(image, width, height, pad, outer):
+def measure(image, width, height, pad, outer, *, recover=False):
     scale = width / 504
     start, stop = (-15, 15) if outer else (8, 35)
     lo, hi = round(start*scale), round(stop*scale)
     views = (image, image[:, ::-1], image.transpose(1, 0, 2), image[::-1].transpose(1, 0, 2))
-    return [fit_edge(view[pad:pad+length, pad+lo:pad+hi], lo, scale, outer)
+    return [fit_edge(view[pad:pad+length, pad+lo:pad+hi], lo, scale, outer, recover=recover)
             for view, length in zip(views, (height, height, width, width))]
 
 
@@ -99,7 +133,7 @@ def detect(path):
         src = corners(outer, w, h) + pad - .5
         dst = np.float32([[0, 0], [w, 0], [w, h], [0, h]]) - .5
         upright = cv2.warpPerspective(image, cv2.getPerspectiveTransform(src, dst), (w, h))
-        inner = measure(upright, w, h, 0, False)
+        inner = measure(upright, w, h, 0, False, recover=True)
     # An unusually wide combined rim can indicate a second card under the first one.
     # Flag for inspection without pulling the fit towards a desired centering ratio.
     unusual = False

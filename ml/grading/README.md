@@ -48,6 +48,34 @@ assumes a LIGHT verdict for each listed finding. The reports don't supply equiva
 labels. This checks the scoring assumption only. It cannot measure image detection accuracy.
 External examples never enter the review queue, device corrections or damage matching.
 
+### Calibrating centering from local scans
+
+Run these commands from the repository root in the ML environment. Keep the report data,
+scans and derived profile in the private data directory.
+
+```sh
+python ml/grading_scans.py "$CARDINDEX_DATA"
+python ml/grading_scans.py "$CARDINDEX_DATA" --predict "$NEW_SCAN" --side back
+```
+
+The first command measures the physical outline and print edges in each portrait JPEG,
+then compares left and top percentages with the reports. Each face has one scale for both
+axes, fitted by least squares around 50%. The test drops the entire card from each fit.
+At least five complete cards are required. The saved scale stays at 1 unless the mean
+absolute error improves. **Auswertung** shows the held-out prediction on corrected faces
+and raw measurements elsewhere. The second command applies the final fit to a new scan
+with the same framing. A null result means the edge was unclear.
+
+The local `grading-tag-calibration.json` is replaced after a complete run. Rerun after changing
+scans, reports or detection code. The desk hides results if a source is missing or newer.
+This is exploratory validation. The print candidate heuristic was developed on the same
+examples. Only the scale fit holds cards out. Reserve new physical cards for independent testing.
+
+The back corner check counts near-white pixels on dark rims against the orange background
+and compares them with the German corner annotations. Unreported locations may have wear.
+Single exposures cannot check persistence under different lights or calibrate scratch detection.
+Phone measurements and the grade simulation use no scale from this file.
+
 ## Aligning a tilted card
 
 - If the crop differs from the physical outline, select **Kartenrand** first. Place the yellow guides
@@ -72,6 +100,8 @@ External examples never enter the review queue, device corrections or damage mat
 ## Assisted edge placement
 
 On padded photos select **Ränder erkennen** to preview all three angles of the current face.
+When several print lines compete, a second pass favors an early, strong transition supported
+by at least three quarters of the samples. The desk flags those edges for visual checking.
 Each count out of eight indicates how many lines could be fitted. Check the physical edge (yellow)
 and print edge (blue) at high zoom. Change angles with 1/2/3. Escape closes the preview without
 changing the reference. **Beide Ränder übernehmen** transfers only the active photo's guides into

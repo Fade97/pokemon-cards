@@ -238,6 +238,8 @@ function renderProposals(){
     !printed?"Der Druckrand ist unvollständig. Stelle ihn von Hand ein.":
     fit.unusual?"Ungewöhnliche Randbreite. Prüfe, ob eine zweite Karte oder ein Schatten sichtbar ist.":
     "Kontrolliere die gelben Außenkanten und die blauen Druckkanten im Zoom.";
+  const recovered=labels.filter((_,i)=>fit.inner[i]?.recovered);
+  if(recovered.length)$("fitStatus").textContent+=" Mehrere Drucklinien erkannt. Bitte im Zoom prüfen – "+recovered.join(", ")+".";
   $("choices").replaceChildren();
   proposals.forEach((result,i)=>{
     const count=[...result.outer,...result.inner].filter(Boolean).length;
@@ -558,10 +560,31 @@ window.onbeforeunload=e=>{if(dirty&&item.id){e.preventDefault();e.returnValue=""
 $("fields").inert=true;
 refresh();
 setInterval(refresh,60000);
-function showReports(area,reports,line,format){
+function showReports(area,reports,line,format,calibration){
   if(reports===null)return line("TAG-Vergleich konnte nicht geladen werden. Bitte die lokale Datei prüfen.");
   if(!reports?.length)return;
   line("TAG-Vergleich · "+reports.length+" Karten","h3");
+  if(calibration){
+    const {before,after,summary,corners}=calibration;
+    line("Zentrierung auf "+after+" von "+reports.length*2+" Seiten messbar. Ohne zweite Prüfung der Drucklinien waren es "+before+".");
+    const scores=document.createElement("table");
+    scores.id="scanScores";
+    const head=scores.createTHead().insertRow();
+    for(const text of ["Scan","Rohfehler","Testfehler","Korrektur"]){
+      const th=document.createElement("th");th.textContent=text;head.append(th);
+    }
+    const rows=scores.createTBody();
+    for(const [label,s] of [["Vorne",summary.front],["Hinten",summary.back]]){
+      const tr=rows.insertRow();
+      for(const value of [label,format(s.raw),format(s.heldOut),s.scale===1?"Aus":"Aktiv"]){
+        tr.insertCell().textContent=value;
+      }
+    }
+    area.append(scores);
+    line("Mittlerer absoluter Fehler in Prozentpunkten. Für den Test bleibt die jeweilige Karte beim Berechnen der Korrektur außen vor. Das Profil gilt nur für Scans.");
+    line("Weiße Stellen an den hinteren Ecken stimmen mit "+corners.matched+" von "+corners.reported+" TAG-Markierungen überein. "+corners.extra+" weitere Ecken fallen auf. Keine automatische Schadenskorrektur.");
+    line("Notensimulation","h3");
+  }
   const below=reports.filter(r=>r.high<r.grade).length;
   line("Bei "+below+" von "+reports.length+" Karten liegt die TAG-Note über unserer Spanne, wenn jede gemeldete Schadstelle als leicht zählt.");
   line("Die Simulation nutzt die Zentrierung beider Seiten. Die Schwere der Schäden ist eine Annahme. Der Vergleich hat keinen Einfluss auf deine Kalibrierung.");
@@ -599,11 +622,19 @@ function showReports(area,reports,line,format){
       }
       detail.append(scans);
     }
-    const note=text=>{const p=document.createElement("p");p.textContent=text;detail.append(p)};
+    const note=(text,title=false)=>{const p=document.createElement("p");p.textContent=text;p.classList.toggle("faceTitle",title);detail.append(p)};
     note(format(r.widthIn*25.4)+" × "+format(r.heightIn*25.4)+" mm · Höchstnote allein nach Zentrierung "+r.ceiling);
     const pair=n=>format(n)+" / "+format(100-n);
-    for(const [label,[x,y],marks] of [["Vorne",r.front,r.marksFront],["Hinten",r.back,r.marksBack]]){
-      note(label+" · Links/rechts "+pair(x)+" · Oben/unten "+pair(y));
+    for(const [label,side,marks] of [["Vorne","front",r.marksFront],["Hinten","back",r.marksBack]]){
+      const [x,y]=r[side];
+      note(label+" · TAG · Links/rechts "+pair(x)+" · Oben/unten "+pair(y),true);
+      const scan=calibration?.records[r.cert]?.[side];
+      if(scan){
+        const values=calibration.summary[side].scale!==1?scan.heldOut:scan.raw;
+        if(values&&!values.includes(null)){
+          note("Scan · Links/rechts "+pair(values[0])+" · Oben/unten "+pair(values[1]));
+        }else note("Druckrand nicht vollständig messbar.");
+      }
       note(marks.join(" · ")||"Keine bewertungsrelevante Schadstelle gemeldet.");
     }
   }
@@ -637,7 +668,7 @@ $("stats").onclick=async()=>{
     line("Sechs-Foto-Modus · "+m.cards+" Karten · "+m.records+" geprüfte Aufnahmen","h3");
     if(!m.records){
       line("Noch keine vollständige Aufnahme mit Vorder- und Rückseite geprüft.");
-      return showReports(area,m.tag,line,format);
+      return showReports(area,m.tag,line,format,m.scanCalibration);
     }
     line("Finish · "+m.correct+" von "+m.classified+" Entscheidungen richtig, "+m.unsure+" unklar.");
     line("Schäden · "+m.matched+" von "+m.expected+" bestätigten Stellen erkannt. "+
@@ -658,6 +689,6 @@ $("stats").onclick=async()=>{
     }
     line("Ab fünf verschiedenen Kartencodes pro Gerät und Messrichtung wird eine Korrektur in Prozentpunkten geschätzt. Wiederholungen derselben Karte zählen gemeinsam.");
     line("Der Testfehler gibt die mittlere absolute Abweichung an, wenn die jeweils getestete Karte beim Schätzen ausgelassen wird. Die App übernimmt diese Werte nicht automatisch.");
-    showReports(area,m.tag,line,format);
+    showReports(area,m.tag,line,format,m.scanCalibration);
   }catch(e){area.textContent=e.message}
 };

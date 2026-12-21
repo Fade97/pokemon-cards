@@ -105,6 +105,28 @@ def scan_preview(path):
         return out.getvalue()
 
 
+def scan_calibration(reports):
+    """Serve only results for the same set of unchanged scans and references."""
+    path = INBOX.parent / "grading-tag-calibration.json"
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        updated = path.stat().st_mtime_ns
+        if (INBOX.parent / "grading-tag.json").stat().st_mtime_ns > updated:
+            return None
+        result = json.loads(path.read_bytes())
+        if set(result["records"]) != {r["cert"] for r in reports}:
+            return None
+        for r in reports:
+            for side in ("front", "back"):
+                scan = report_scan(f"{r['cert']}-{side}.jpg")
+                if not scan or scan.stat().st_mtime_ns > updated:
+                    return None
+        return result
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
 def describe(ident, db, detail=True):
     folder, names = files(ident)
     doc = json.loads((folder / names[0]).read_bytes())
@@ -190,6 +212,7 @@ class Handler(BaseHTTPRequestHandler):
                     for report in metrics["tag"]:
                         report["scans"] = [side for side in ("front", "back")
                                            if report_scan(f"{report['cert']}-{side}.jpg")]
+                    metrics["scanCalibration"] = scan_calibration(metrics["tag"])
                 except (OSError, ValueError):
                     metrics["tag"] = None
                 return self.send(200, metrics)
