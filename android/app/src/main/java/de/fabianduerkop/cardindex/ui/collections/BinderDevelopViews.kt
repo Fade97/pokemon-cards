@@ -51,6 +51,7 @@ import de.fabianduerkop.cardindex.ui.components.JoinedText
 import de.fabianduerkop.cardindex.ui.components.PlaceholderText
 import de.fabianduerkop.cardindex.ui.components.PrimaryButton
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
 import de.fabianduerkop.cardindex.ui.theme.Spacing
@@ -70,6 +71,7 @@ internal fun ConfirmDeleteDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
@@ -171,7 +173,11 @@ internal fun AddCopiesSheet(collectionId: Long, binderName: String, onDismiss: (
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf(setOf<Long>()) }
     val shown = candidates.orEmpty().filter { matchesQuery(it, query) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        modifier = demoModalModifier(),
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(Modifier.navigationBarsPadding()) {
             Text(
                 stringResource(R.string.binder_add_copies_title, binderName),

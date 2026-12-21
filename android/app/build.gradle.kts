@@ -33,6 +33,34 @@ val uploadSigning: Map<String, String> = run {
     values
 }
 
+// Include only the importer’s monthly price files in credential-free development builds.
+abstract class DevHistoryAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val archive: ConfigurableFileCollection
+
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction fun collectHistory() {
+        files.sync {
+            from(archive)
+            into(output.dir("history"))
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    if (variant.buildType in setOf("debug", "develop")) {
+        val historyDir = providers.gradleProperty("cardindex.historyDir")
+            .getOrElse("${System.getProperty("user.home")}/.local/share/pokemon-cards-prices/files/history")
+        val months = fileTree(historyDir) { include("*/????-??.json") }
+        val assets = tasks.register<DevHistoryAssets>("collect${variant.name.replaceFirstChar { it.uppercase() }}History") {
+            archive.from(months)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(assets, DevHistoryAssets::output)
+    }
+}
+
 android {
     // Kotlin package. Deliberately separate from the applicationId and never renamed (#15).
     namespace = "de.fabianduerkop.cardindex"
@@ -47,7 +75,7 @@ android {
         // Every Play upload needs a higher versionCode. release-bundle.sh passes the UTC time as yyMMddHH
         // (`-Pfoilark.versionCode=26112215`); local and CI builds stay at 1.
         versionCode = providers.gradleProperty("foilark.versionCode").map(String::toInt).getOrElse(1)
-        versionName = "0.1.0"
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Backend API (backend/): prices (#11), language packs (#39), contributions (#14), deployed at cards-api.fdu.gg

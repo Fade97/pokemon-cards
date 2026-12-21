@@ -34,7 +34,7 @@ suspend fun ScanImageStore.importPhoto(
     save(copyUuid, ByteArrayInputStream(jpeg))
 }
 
-private fun decodeScaled(resolver: ContentResolver, uri: Uri, maxSide: Int): Bitmap {
+internal fun decodeScaled(resolver: ContentResolver, uri: Uri, maxSide: Int): Bitmap {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
             val longSide = maxOf(info.size.width, info.size.height)

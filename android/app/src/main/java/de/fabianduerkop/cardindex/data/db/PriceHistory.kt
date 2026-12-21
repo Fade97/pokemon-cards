@@ -51,6 +51,9 @@ interface PriceHistoryDao {
     @Query("SELECT * FROM price_history WHERE month >= :fromMonth")
     fun observeAll(fromMonth: String): Flow<List<PriceHistoryEntity>>
 
+    @Query("SELECT * FROM price_history WHERE cardId IN (:ids) AND month >= :fromMonth")
+    suspend fun historyFor(ids: List<String>, fromMonth: String): List<PriceHistoryEntity>
+
     @Query("SELECT * FROM price_history_fetches WHERE month >= :fromMonth")
     suspend fun fetchesSince(fromMonth: String): List<PriceHistoryFetchEntity>
 

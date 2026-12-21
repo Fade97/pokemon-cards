@@ -2,6 +2,7 @@
 package de.fabianduerkop.cardindex.ui.lab
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -114,26 +116,7 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
     var torch by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
 
-    val controller = remember {
-        val fourThree = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
-        LifecycleCameraController(context).apply {
-            setEnabledUseCases(CameraController.IMAGE_ANALYSIS or CameraController.IMAGE_CAPTURE)
-            previewResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()
-            imageAnalysisResolutionSelector = ResolutionSelector.Builder()
-                .setAspectRatioStrategy(fourThree)
-                .setResolutionStrategy(
-                    ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
-                )
-                .build()
-            imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-            imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
-            imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-            setImageAnalysisAnalyzer(viewModel.worker, viewModel::analyze)
-            // Same optics as Scan (#197, #199): zoom and focus fitted to the guide, a tap refocuses on its centre.
-            isTapToFocusEnabled = false
-            isPinchToZoomEnabled = false
-        }
-    }
+    val controller = remember { viewModel.analysisCamera(context, tilt = false) }
     DisposableEffect(lifecycleOwner) {
         controller.bindToLifecycle(lifecycleOwner)
         onDispose { controller.unbind() }
@@ -215,9 +198,13 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
             )
         }
         // Result below the camera; "Details" adds candidates, timings and the lab settings (scrollable).
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = if (details) 380.dp else 150.dp).verticalScroll(rememberScrollState()),
-        ) {
+        // Keep the live preview steady when a match or its finish estimate appears.
+        val panel = when {
+            details -> Modifier.heightIn(max = 380.dp)
+            still != null -> Modifier.heightIn(max = 150.dp)
+            else -> Modifier.height(150.dp)
+        }
+        Column(panel.fillMaxWidth().verticalScroll(rememberScrollState())) {
             val result = still?.result ?: if (still == null) live.result else null
             val identified = result != null && result.best.similarity >= minSimilarity
             ResultPanel(
@@ -227,7 +214,9 @@ private fun LabContent(viewModel: LabViewModel, engine: EngineState) {
                 outdated = still == null && live.outdated,
                 details = details,
                 onToggleDetails = { details = !details },
-                message = still?.error ?: still?.savedTo?.let { stringResource(R.string.scan_lab_saved, it) },
+                message = if (still != null) {
+                    still?.error ?: still?.savedTo?.let { stringResource(R.string.scan_lab_saved, it) }
+                } else if (identified && !live.outdated && live.stable) live.finish?.description() else null,
             )
             if (details) LabSettings(viewModel)
         }
@@ -300,8 +289,37 @@ private fun StatusLine(
 
 
 /** Green: identified and stable; blue: identified; faint white: outline rejected or match too weak. */
-private fun outlineColor(live: LiveState, camera: CameraColors): Color = when {
+internal fun outlineColor(live: LiveState, camera: CameraColors): Color = when {
     live.outdated -> camera.faint
     live.stable -> camera.done
     else -> camera.reading
+}
+
+/** Both diagnostics and tilt capture use the same frame size, format and recognition worker. */
+internal fun LabViewModel.analysisCamera(context: Context, tilt: Boolean): LifecycleCameraController =
+    labCameraController(context, tilt).apply {
+        setImageAnalysisAnalyzer(worker) { image -> analyze(image, tilt) }
+    }
+
+internal fun labCameraController(context: Context, tilt: Boolean): LifecycleCameraController {
+    val fourThree = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+    return LifecycleCameraController(context).apply {
+        // Tilting over a flat card can rotate analysis alone, swapping the guide's width and height.
+        // Keep burst frames in the preview's orientation for both detection and drawing.
+        isAutoRotationEnabled = !tilt
+        setEnabledUseCases(CameraController.IMAGE_ANALYSIS or (if (tilt) 0 else CameraController.IMAGE_CAPTURE))
+        previewResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(fourThree).build()
+        imageAnalysisResolutionSelector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(fourThree)
+            .setResolutionStrategy(
+                ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+            )
+            .build()
+        imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+        imageAnalysisOutputImageFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
+        imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+        // Same optics as Scan (#197, #199): zoom and focus fitted to the guide, a tap refocuses on its centre.
+        isTapToFocusEnabled = false
+        isPinchToZoomEnabled = false
+    }
 }

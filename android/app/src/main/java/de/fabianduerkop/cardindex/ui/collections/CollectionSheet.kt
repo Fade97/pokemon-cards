@@ -35,6 +35,7 @@ import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import de.fabianduerkop.cardindex.ui.components.PrimaryButton
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 
 /**
@@ -75,6 +76,7 @@ internal fun CollectionSheet(
         )
     }
     ModalBottomSheet(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),

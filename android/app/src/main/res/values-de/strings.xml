@@ -12,4 +12,6 @@
     <string name="contribute_privacy_policy_lang">de</string>
     <string name="contribute_privacy_policy">Datenschutzerklärung</string>
     <string name="contribute_privacy_policy_no_browser">Kein Browser zum Öffnen der Datenschutzerklärung. Sie steht unter %1$s</string>
+    <string name="video_demo">Videodemomodus</string>
+    <string name="video_demo_hint">Zeigt foilark und „free“ dauerhaft oben links. Blendet die Systemleisten aus und pausiert den Pro-Test bis zum Ausschalten.</string>
 </resources>

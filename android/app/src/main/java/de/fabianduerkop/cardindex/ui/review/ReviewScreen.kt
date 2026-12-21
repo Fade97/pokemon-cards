@@ -103,6 +103,7 @@ import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
 import de.fabianduerkop.cardindex.ui.components.TextActionInset
 import de.fabianduerkop.cardindex.ui.components.collectorNumberDescription
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberWithTotal
 import de.fabianduerkop.cardindex.ui.components.padCollectorNumber
@@ -139,7 +140,11 @@ fun ReviewScreen(
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
     if (choosingTarget) {
-        ModalBottomSheet(onDismissRequest = { choosingTarget = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(
+            modifier = demoModalModifier(),
+            onDismissRequest = { choosingTarget = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             ScanTargetSheet(
                 collections = collections,
                 chosenId = target?.id,
@@ -566,7 +571,7 @@ private fun CandidateRow(
 private fun CompareDialog(item: ReviewItem, chosen: ReviewCandidate?, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            Modifier
+            demoModalModifier()
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.gutter)
                 .clickable(onClickLabel = stringResource(R.string.review_compare_close), onClick = onDismiss),

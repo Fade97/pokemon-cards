@@ -33,6 +33,7 @@ import de.fabianduerkop.cardindex.data.licenses.LibraryLicense
 import de.fabianduerkop.cardindex.data.licenses.OpenSourceLicenses
 import de.fabianduerkop.cardindex.ui.components.DetailScaffold
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +91,7 @@ private fun LibraryRow(library: LibraryLicense, onClick: () -> Unit) {
 @Composable
 private fun LicenseDialog(library: LibraryLicense, onDismiss: () -> Unit) {
     AlertDialog(
+        modifier = demoModalModifier(),
         onDismissRequest = onDismiss,
         title = { Text(library.name) },
         text = {

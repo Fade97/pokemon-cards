@@ -117,6 +117,7 @@ import de.fabianduerkop.cardindex.ui.components.PrimaryButton
 import de.fabianduerkop.cardindex.ui.components.SecondaryButton
 import de.fabianduerkop.cardindex.ui.components.StatusNotice
 import de.fabianduerkop.cardindex.ui.components.TextAction
+import de.fabianduerkop.cardindex.ui.components.demoModalModifier
 import de.fabianduerkop.cardindex.ui.components.focusRing
 import de.fabianduerkop.cardindex.ui.components.numberWithTotal
 import de.fabianduerkop.cardindex.ui.components.rememberReducedMotion
@@ -250,7 +251,7 @@ private fun appSettings(context: Context): Intent =
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Why the camera can't show a picture, if it can't; null while it works. */
-private enum class CameraProblem { NONE_FOUND, IN_USE, DISABLED, DO_NOT_DISTURB, FAILED }
+internal enum class CameraProblem { NONE_FOUND, IN_USE, DISABLED, DO_NOT_DISTURB, FAILED }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -419,7 +420,11 @@ private fun LiveScan(
     if (editing != null && selected == null) LaunchedEffect(editing) { editing = null }
     if (panel != null || selected != null) androidx.compose.runtime.key(selected?.copyId) {
         val close = { if (editing != null) editing = null else panel = null }
-        ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(
+            modifier = demoModalModifier(),
+            onDismissRequest = close,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             if (selected != null) {
                 VariantSheet(selected, onChoose = { viewModel.chooseVariant(selected.copyId, it) }, onDone = close)
             } else when (panel) {
@@ -504,7 +509,7 @@ private const val DOUBLE_PULSE_GAP_MS = 110L
  * failure) from CameraX's camera state; null again once the camera opens.
  */
 @Composable
-private fun CameraProblemWatcher(
+internal fun CameraProblemWatcher(
     controller: LifecycleCameraController,
     lifecycleOwner: LifecycleOwner,
     onProblem: (CameraProblem?) -> Unit,

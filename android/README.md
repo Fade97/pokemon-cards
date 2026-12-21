@@ -30,12 +30,23 @@ release build checks the R8 keep rules.
 Build the **Foilark Dev** APK with `./gradlew :app:assembleDevelop`. Install it with
 `adb install -r app/build/outputs/apk/develop/app-develop.apk`. Its package
 `de.fabianduerkop.foilark.develop` keeps its own database, packs, preferences and scanner permissions.
-It uses the debug signing key, the coral adaptive icon and the standard API. It ships without the
-local Pro test credential. Run the shared test suite with `./gradlew :app:testDebugUnitTest`.
+It uses the debug signing key, the coral adaptive icon and the standard API. Enable **Settings → Developer tools → Pro features** to test all implemented Pro features.
+The Dev APK uses real local price history without a tester credential (see below). Run the shared test suite with `./gradlew :app:testDebugUnitTest`.
 
 For a quick test, choose **Settings → Developer tools → Add sample data**. To try your own
 collection, export JSON from the other installation and go to **Settings → Backup → Import**.
 Check the merge preview before confirming. Photos and language packs are separate from this backup.
+
+### Recording a demo
+
+In **Foilark Dev**, enable **Settings → Developer tools → Video demo mode** before starting your
+screen recorder. The logo, foilark and “free” stay at the top left. The system bars hide and a swipe
+from the edge brings them back temporarily. On narrow screens the scanner may show just the binder
+icon for the destination. Close is on the right.
+
+The setting survives a restart. It pauses the simulated Pro entitlement without changing your saved
+Pro switch. Turn demo mode off in the same menu to restore the usual controls and Pro setting.
+The mode applies to Foilark windows only. It does not record video or hide personal collection data.
 
 ## Run on a device or emulator
 
@@ -175,6 +186,74 @@ Format, checks and download rules: [`docs/packs.md`](../docs/packs.md). The app 
   scans and backups only filled in. Cards a pack drops are retired, never deleted (owned copies keep them). A set
   row takes its name from the pack in the phone's language if installed, else English.
 - The backend base URL is the `API_BASE_URL` BuildConfig field (prices and packs, same Worker); see Prices below.
+
+## Capture lab (Foilark Dev)
+
+Open **Settings → Developer tools → Lab**. Choose **Labels** before taking a photo.
+The shutter records the whole image even for **No card**, without using a detector, OCR or
+language pack. **Gallery** opens a preview. Tap the check mark to save a copy or discard it.
+The original gallery item stays untouched. Labels carry over to the next shot.
+For a card in a binder pocket, select **Holder → Binder** and choose its sleeve separately.
+
+For **Split card**, choose **First half**, take the photo, then photograph the counterpart.
+The lab selects **Second half** automatically. Only consecutive first and second halves are
+linked. **Together** saves both in one frame. Select the photo count to review and edit labels.
+Changing a half's position or card type breaks its link. **Undo** removes the last saved copy.
+The session persists across app restarts. Use **⋯ → Recognition diagnostics** for the existing
+recognition and finish-burst tools.
+
+The app keeps the JPEGs and a versioned manifest in its own external files directory. No
+images from this workflow are added to the collection, device gallery, backups or upload queue.
+Pull the directory before uninstalling Foilark Dev or clearing its storage.
+
+```sh
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/lab-captures ./lab-captures
+```
+
+`session.json` format 1 contains an ordered `photos` array. Each row gives the image UUID,
+relative JPEG filename, UTC timestamp, source, subject, sleeve and holder. Split photos also
+have a `part`. Only linked halves share a `pairId`. Camera JPEGs retain their orientation
+metadata. Gallery copies are re-encoded with a target long edge of at most 4096 px.
+
+### Tilt bursts in Capture lab
+
+Choose **Tilt burst** at the top. Install the card language in Settings first. Under **Labels**, select Standard,
+Holo or Reverse holo and the sleeve and holder. For single frames with other labels, switch back to **Photo**.
+The left control switches between room light and daylight. Turning on the torch overrides that choice.
+
+Hold one card upright until the name and language match your card. In a Dev build with the finish model,
+tilt slowly to see a live estimate without recording. The Lab samples eight matching frames at least 200 ms
+apart. A change of card or a gap over 1.5 seconds starts a new preview. The prediction is experimental,
+especially for holo cards. The reverse score is a classifier output from 0 to 1. At or below 0.35 the
+model suggests Standard or Holo, at or above 0.65 it suggests Reverse holo. Scores between those thresholds
+show **Unsure**. Too much glare or very little change (all four ranges below three Lab units) prompts a retry.
+**Catalog** means the installed pack lists a single finish. Missing or unsupported options get no estimate.
+
+To save a burst, set the labels yourself. Tap the centre button once and tilt slowly.
+The recorder saves eight matching frames at least 200 ms apart. If the card leaves the frame, bring it back
+to continue. Tap the square or Back to discard a partial burst. Leaving the camera also cancels it.
+**Last burst** shows a separate estimate for the recorded crops before JPEG compression. Neither estimate
+changes your labels, the burst manifest, the scanner or your collection.
+
+To build with the classifier, copy only the [training output](../ml/README.md#offline-finish-prototype-146)
+`model.json` into the ignored Dev asset path before assembling. Run from `android/`.
+
+```sh
+mkdir -p app/src/develop/assets
+cp "$CARDINDEX_DATA/finish-run/model.json" app/src/develop/assets/finish-model.json
+./gradlew :app:assembleDevelop
+```
+
+Without this optional asset, recording still works. Debug and release builds do not package it.
+
+Saved bursts use the finish dataset format in [the ML guide](../ml/README.md). Each folder holds full frames,
+rectified crops and a `burst.json` manifest. A top loader or binder takes priority for `holder`, and the optional
+`sleeve` field keeps the sleeve underneath it. Burst capture leaves the photo history and undo list unchanged.
+
+```sh
+adb pull /sdcard/Android/data/de.fabianduerkop.foilark.develop/files/finish-bursts/. ./finish-bursts/
+python3 ml/finish_set.py summary --root ./finish-bursts
+```
 
 ## Recognition lab (debug builds)
 
@@ -343,11 +422,19 @@ its preference with **Settings → Appearance**. Closing Scan returns to the scr
 
 - **Entitlements** (`data/pro/`): `Entitlements.isPro` decides whether the Pro screens show; the backend checks Pro
   again on every Pro request (ADR 0007). Sign-in and billing (#16) don't exist yet, so release builds are never Pro.
-  Debug builds have **Settings → Pro (debug build) → Pro features**, and send the tester token from the Gradle property
-  `cardindex.proTestToken` (put it in `~/.gradle/gradle.properties`, never in the repo; the backend needs its SHA-256
-  in `PRO_TEST_TOKENS`, see `backend/README.md`, "Price history"). Without the token, longer ranges and portfolio history can show a
-  refusal. The card opens on 7D for everyone and uses the public price response for that range. The token is compiled into the debug APK, so a debug APK that leaves your machine
-  is a Pro credential: remove its digest from `PRO_TEST_TOKENS` then.
+  In Dev and debug, **Settings → Developer tools → Pro features** enables card and portfolio charts, weekly
+  amounts, recaps and alerts. Video demo mode temporarily presents the free app. The 7D card chart always uses
+  the public price response.
+- **Dev history without a token** (#300): Dev and debug builds package the nightly importer's monthly price
+  files from `~/.local/share/pokemon-cards-prices/files/history/<set>/YYYY-MM.json` when available. Set
+  `-Pcardindex.historyDir=/path/to/history` to use another archive. Only include price files intended for
+  everyone receiving the APK. Release builds exclude the archive and local reader.
+  For each requested card, the app merges the available months with previously observed prices and the
+  latest public week, including its week-ago comparison. Without an archive, history starts with that week.
+  Gaps can remain if the app misses more than a week. Rebuilding with a newer archive fills those gaps.
+- **Private debug builds** can still use the protected monthly API by setting `cardindex.proTestToken`
+  (see `backend/README.md`, "Price history"). The debug APK then contains the credential and must stay private.
+  The develop variant always ignores this property.
 - **History cache** (`data/prices/PriceHistory*.kt`, Room `price_history` + `price_history_fetches`, DB v2): one row
   per card, market, printing and month, with the month's days and amounts packed as text. Fetched from
   `GET /v1/history/<month>?sets=…` (20 sets per call), for owned, saved or opened cards. A past month is fetched

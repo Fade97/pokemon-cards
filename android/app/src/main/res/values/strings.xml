@@ -457,7 +457,7 @@
     <string name="settings_debug_pro_title">Pro (debug build)</string>
     <string name="settings_debug_pro">Pro features</string>
     <string name="settings_debug_check_alerts">Check price alerts now</string>
-    <string name="settings_debug_pro_hint">Shows price history, portfolio charts and price alerts before sign-in and billing exist. The price service needs the test token from the Gradle property cardindex.proTestToken.</string>
+    <string name="settings_debug_pro_hint">Enable price history, portfolio charts, weekly changes and price alerts. Charts use available daily prices.</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_hint">Save your collection to a file, free. Use JSON to back up your copies, binders and wishlist; it does not hold your own photos (Android\'s backup does not keep them either). Use CSV to open your copies in a spreadsheet. Importing a file twice adds nothing twice.</string>
     <string name="settings_export_json">Export JSON</string>
@@ -1007,4 +1007,6 @@
     <string name="library_no_price">No prices yet</string>
     <string name="library_more">Price details and offers</string>
     <string name="library_seven_days">7 days</string>
+    <string name="video_demo">Video demo mode</string>
+    <string name="video_demo_hint">Keep foilark and “free” in the top left. Hides system bars and pauses Pro testing until you switch this off.</string>
 </resources>
