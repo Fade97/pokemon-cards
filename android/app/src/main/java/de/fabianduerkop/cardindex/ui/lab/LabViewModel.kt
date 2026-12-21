@@ -142,7 +142,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var torchOn = false
 
     private var finishWindow: FinishWindow? = null
-    private val finishSampler by lazy { FinishSampler() }
+    private val finishSampler by lazy { FinishSampler(rim = finishWindow?.usesRim == true) }
     private val stability = MatchStability()
     private val tiltLock = TiltLock()
     private var lastFrameAt = 0L
@@ -153,7 +153,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             if (BuildConfig.BUILD_TYPE == "develop") {
                 finishWindow = runCatching {
                     val json = application.assets.open("finish-model.json").bufferedReader().use { it.readText() }
-                    FinishWindow(FinishModel(JSONObject(json)))
+                    FinishWindow(loadFinishModel(JSONObject(json)))
                 }.onFailure { Log.w(TAG, "Optional Lab finish model unavailable", it) }.getOrNull()
             }
             _engineState.value = try {
@@ -245,18 +245,11 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Optional inference must never interrupt recognition or discard a good training burst. */
-    private fun estimate(result: RecognitionResult, now: Long, recorded: Boolean, crop: () -> Bitmap): FinishPrediction? {
+    private fun estimate(result: RecognitionResult, now: Long, recorded: Boolean, sample: () -> FinishFrame?): FinishPrediction? {
         val window = finishWindow ?: return null
         val card = result.best.card
         return try {
-            window.observe(card.key, card.printings, now, recorded) {
-                val bitmap = crop()
-                try {
-                    finishSampler.measure(bitmap)
-                } finally {
-                    if (!recorded) bitmap.recycle()
-                }
-            }
+            window.observe(card.key, card.printings, now, recorded, sample)
         } catch (e: Exception) {
             Log.w(TAG, "Lab finish prediction failed", e)
             window.clear()
@@ -275,8 +268,10 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
                 writeJpeg(frame, File(dir, BurstRecorder.frameName(index)))
                 val crop = rectifiedCrop(frame, result.quad)
                 try {
-                    writeJpeg(crop, File(dir, BurstRecorder.cropName(index)))
-                    prediction = estimate(result, now, recorded = true) { crop }
+                    val file = File(dir, BurstRecorder.cropName(index))
+                    writeJpeg(crop, file)
+                    // Match the training inputs, including the JPEG compression at the card edges.
+                    prediction = estimate(result, now, recorded = true) { finishSampler.measureSaved(file.path) }
                 } finally {
                     crop.recycle()
                 }
@@ -387,7 +382,10 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
             }
             val stable = if (tilt) tiltLock.update(result.best.card.key) else stability.add(now, result.best.card.key)
             val finish = if (recorder == null) {
-                estimate(result, now, recorded = false) { rectifiedCrop(bitmap, result.quad) }
+                estimate(result, now, recorded = false) {
+                    val crop = rectifiedCrop(bitmap, result.quad)
+                    try { finishSampler.measure(crop) } finally { crop.recycle() }
+                }
             } else null
             _live.value = LiveState(result, stable, fps, detection, w, h, gate, null, finish)
             recordBurstFrame(bitmap, result, now)

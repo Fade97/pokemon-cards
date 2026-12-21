@@ -32,7 +32,7 @@ class TiltStatusLayoutTest {
     @Test fun previewKeepsItsHeightWhenTheFrameTurnsGreen() {
         val scales = listOf(Density(4f, .9f), Density(1.875f), Density(2.625f), Density(3.5f), Density(2.625f, 1.4f))
         val states = listOf(null, FinishPrediction.Sampling(3), FinishPrediction.Estimate(Finish.REVERSE_HOLO, .81),
-            FinishPrediction.Glare, FinishPrediction.Catalog(Finish.HOLO), null, null)
+            FinishPrediction.Rim(Finish.REVERSE_HOLO, .96), FinishPrediction.Glare, FinishPrediction.Catalog(Finish.HOLO), null, null)
         val heights = Array(scales.size) { IntArray(states.size) }
         val measured = CountDownLatch(scales.size * states.size)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

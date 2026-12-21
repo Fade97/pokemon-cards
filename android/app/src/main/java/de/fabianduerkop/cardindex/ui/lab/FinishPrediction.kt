@@ -8,6 +8,7 @@ import de.fabianduerkop.cardindex.model.Printings
 import org.json.JSONObject
 import org.opencv.android.Utils
 import org.opencv.core.Mat
+import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -18,6 +19,7 @@ import kotlin.math.round
 sealed interface FinishPrediction {
     data class Sampling(val frames: Int) : FinishPrediction
     data class Catalog(val finish: Finish) : FinishPrediction
+    data class Rim(val finish: Finish, val score: Double) : FinishPrediction
     data class Estimate(val finish: Finish?, val reverseScore: Double) : FinishPrediction
     data object TooStill : FinishPrediction
     data object Glare : FinishPrediction
@@ -27,25 +29,51 @@ sealed interface FinishPrediction {
 /** Median OpenCV Lab channels in the two regions of an upright 504 × 704 crop. */
 internal data class RegionColor(val l: Double, val a: Double, val b: Double)
 
-internal data class FinishFrame(val art: RegionColor, val body: RegionColor)
+internal data class FinishFrame(
+    val art: RegionColor,
+    val body: RegionColor,
+    val artTiles: List<RegionColor?> = emptyList(),
+    val bodyTiles: List<RegionColor?> = emptyList(),
+    val rim: List<RegionColor?> = emptyList(),
+)
 
 /** Same masks and even-sample medians as ml/finish_features.py. Reuse the scratch buffer on the Lab worker. */
-internal class FinishSampler {
+internal class FinishSampler(private val rim: Boolean = false) {
     private val pixels = ByteArray(504 * 704 * 3)
 
     fun measure(crop: Bitmap): FinishFrame? {
         require(crop.width == 504 && crop.height == 704)
         val rgba = Mat()
-        val lab = Mat()
         try {
             Utils.bitmapToMat(crop, rgba)
-            Imgproc.cvtColor(rgba, lab, Imgproc.COLOR_RGB2Lab)
-            lab.get(0, 0, pixels)
+            return measure(rgba, Imgproc.COLOR_RGB2Lab)
         } finally {
-            lab.release()
             rgba.release()
         }
-        return FinishFrame(region(100, 312) ?: return null, region(361, 570) ?: return null)
+    }
+
+    fun measureSaved(path: String): FinishFrame? {
+        val bgr = Imgcodecs.imread(path)
+        try {
+            require(bgr.cols() == 504 && bgr.rows() == 704)
+            return measure(bgr, Imgproc.COLOR_BGR2Lab)
+        } finally {
+            bgr.release()
+        }
+    }
+
+    private fun measure(source: Mat, conversion: Int): FinishFrame? {
+        val lab = Mat()
+        try {
+            Imgproc.cvtColor(source, lab, conversion)
+            lab.get(0, 0, pixels)
+            val art = region(100, 312) ?: return null
+            val body = region(361, 570) ?: return null
+            if (!rim) return FinishFrame(art, body)
+            return FinishFrame(art, body, localTiles(lab, 100, 312), localTiles(lab, 361, 570), rimTiles(pixels))
+        } finally {
+            lab.release()
+        }
     }
 
     private fun region(top: Int, bottom: Int): RegionColor? {
@@ -89,8 +117,15 @@ internal fun finishFeatures(frames: List<FinishFrame>): List<Double> {
     ).map { round(ln1p(it) * 1e6) / 1e6 }
 }
 
+internal interface FinishClassifier {
+    fun predict(printings: Printings?, frames: List<FinishFrame?>): FinishPrediction
+}
+
+internal fun loadFinishModel(json: JSONObject): FinishClassifier =
+    if (json.optString("format") == "finish-three-way-v1") RimFinishModel(json) else FinishModel(json)
+
 /** Format 1 from ml/train_finish.py. Scores are model outputs, not calibrated probabilities. */
-internal class FinishModel(json: JSONObject) {
+internal class FinishModel(json: JSONObject) : FinishClassifier {
     private val low = json.getDouble("low")
     private val high = json.getDouble("high")
     private val minimum = json.getInt("min_frames")
@@ -114,7 +149,7 @@ internal class FinishModel(json: JSONObject) {
     }
 
     /** Return a catalog result immediately, or wait for a full tilt before estimating the finish. */
-    fun predict(printings: Printings?, frames: List<FinishFrame?>): FinishPrediction {
+    override fun predict(printings: Printings?, frames: List<FinishFrame?>): FinishPrediction {
         printings?.onlyFinish?.let { return FinishPrediction.Catalog(it) }
         val base = when (printings?.values) {
             setOf(Printing.NORMAL, Printing.REVERSE) -> Printing.NORMAL
@@ -140,7 +175,8 @@ internal class FinishModel(json: JSONObject) {
 }
 
 /** Rolling preview, or exactly the eight saved crops during recording. Null samples are clipped frames. */
-internal class FinishWindow(private val model: FinishModel) {
+internal class FinishWindow(private val model: FinishClassifier) {
+    val usesRim = model is RimFinishModel
     private val samples = ArrayDeque<FinishFrame?>()
     private var key: String? = null
     private var lastAt = 0L

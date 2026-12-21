@@ -75,6 +75,8 @@
     <string name="tilt_card">%1$s · %2$s</string>
     <string name="tilt_more">Unsure · Tilt a little more</string>
     <string name="tilt_catalog">Catalog · %1$s</string>
+    <string name="tilt_rim_score">Rim model · %1$s · Score %2$.2f</string>
+    <string name="tilt_rim_result">Rim · %1$s</string>
     <string name="tilt_prediction">Model · %1$s · Reverse score %2$.2f</string>
     <string name="tilt_verdict">Model · %1$s</string>
     <string name="tilt_unsure">Unsure</string>
