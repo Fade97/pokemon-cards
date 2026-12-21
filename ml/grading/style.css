@@ -76,7 +76,7 @@ dialog h3{margin-top:20px}
 #alignment .row button{font-size:13px;min-height:32px;padding:4px 7px}
 #primary{font-size:13px;font-weight:600;margin-right:auto}
 #reset{display:grid;place-items:center;color:var(--sub);border-color:transparent}
-#detect{width:100%;margin-bottom:8px;color:var(--accent)}
+#detect,#draft{width:100%;margin-bottom:8px;color:var(--accent)}
 #proposals{padding:18px}
 #proposals>button{width:100%;margin-top:8px}
 #choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

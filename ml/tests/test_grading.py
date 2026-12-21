@@ -118,7 +118,26 @@ def test_front_only_tilt_review(tmp_path, monkeypatch):
             web.save(ident, 0, ref | bad)
     with pytest.raises(ValueError):
         data.validate_reference(ref)
+    photo = dict(inner=[[18, 19]] * 4, outer=[[-2, 1]] * 4, assisted=True)
+    draft = dict(disabled=False, primary=2, photos=[photo] * 3)
+    guides = root / ident / "guides.json"
+    guides.write_text(json.dumps(draft))
+    with sqlite3.connect(web.DB) as db:
+        item = web.describe(ident, db)
+        assert "draft" not in item  # No padded photos yet.
+        context = root / ident / "context"
+        context.mkdir()
+        for name in data.TILT_IMAGES:
+            Image.new("RGB", (568, 768)).save(context / name)
+        item = web.describe(ident, db)
+        assert item["draft"] == draft and not item["reviewed"] and item["reference"] is None
+        assert "draft" not in web.describe(ident, db, False)
+        for bad in [dict(primary=None), dict(primary=3), dict(photos=[photo, photo, dict(photo, assisted=False)])]:
+            guides.write_text(json.dumps(draft | bad))
+            assert "draft" not in web.describe(ident, db)
+        guides.write_text(json.dumps(draft))
     saved = web.save(ident, 0, ref)
+    assert saved["draft"] == draft and saved["revision"] == 1
     assert saved["reference"] == ref and saved["automatic"]["front"]["borders"] is None
     stats = summarize([saved])
     assert stats["tilts"] == dict(records=1, classified=1, correct=1)

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from grading_data import ID, LIGHTS, NAMES, TILT_IMAGES, TILT_PAD, validate_reference
+from grading_data import ID, LIGHTS, NAMES, TILT_IMAGES, TILT_PAD, validate_guides, validate_reference
 from grading_metrics import summarize
 
 ASSETS = Path(__file__).parent / "grading"
@@ -70,6 +70,21 @@ def edge_proposals(folder, names, face):
     return [detect(path) for path in paths]
 
 
+def read_draft(folder):
+    """Optional assisted guides are separate from the review history."""
+    path = folder / "guides.json"
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        draft = json.loads(path.read_bytes())
+        validate_guides(draft, 72)
+    except (OSError, ValueError):
+        return None
+    if not draft["disabled"] and draft["primary"] is not None and all(p.get("assisted") for p in draft["photos"]):
+        return draft
+    return None
+
+
 def describe(ident, db, detail=True):
     folder, names = files(ident)
     doc = json.loads((folder / names[0]).read_bytes())
@@ -84,6 +99,10 @@ def describe(ident, db, detail=True):
         result["padding"] = doc.get("padding", 0)
     if detail:
         result.update(reference=ref, device=doc["device"])
+        if result.get("tilt") and result["padding"]:
+            draft = read_draft(folder)
+            if draft:
+                result["draft"] = draft
         if ref:
             result["automatic"] = doc["automatic"]
     return result

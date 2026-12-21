@@ -67,10 +67,15 @@ async function openItem(id) {
     [...$("lights").children].forEach((b,i)=>b.textContent=item.tilt?"Winkel "+(i+1):["Diffus","Links","Rechts"][i]);
     inputs.forEach(input=>input.max=item.tilt?72:180);
     for(const f of [ref.front,ref.back])if(f)prepare(f,!!item.reference);
+    if(item.draft&&!item.reference){
+      ref.front.alignment=structuredClone(item.draft);
+      ref.front.borders=Guides.widths(item.draft.photos[item.draft.primary]);
+    }
     $("grade").value=ref.grade??""; $("sample").value=ref.sample;
     face=0;light=alignment().primary??0;layer="inner";selection=drag=null;overlay=false;guides=true;marking=false;
     image=null;list(); fit(); loadPhoto(); render(); $("fields").scrollTop=0;
-    statusText(!id?"Übung · wird nicht gespeichert":item.reviewed?"Referenz gespeichert":item.tilt?"Kippserie · nur Vorderseite":"Offene Aufnahme");
+    statusText(!id?"Übung · wird nicht gespeichert":item.reviewed?"Referenz gespeichert":
+      item.draft?"Ränder vormarkiert · bitte prüfen":item.tilt?"Kippserie · nur Vorderseite":"Offene Aufnahme");
   } catch(e) {statusText(e.message,true)}
   finally {loading=false;$("fields").inert=false;controls();draw()}
 }
@@ -86,6 +91,7 @@ function controls(){
   $("checked").checked=checked[face];
   $("checked").disabled=!image;
   $("detect").disabled=detecting||!image;
+  $("draft").disabled=detecting||!image;
   $("detect").textContent=detecting?"Suche Ränder …":"Ränder erkennen";
   $("applyEdges").disabled=!image||!guides;
   $("compare").hidden=!item.automatic||dirty;
@@ -117,6 +123,7 @@ function updateBorders(){
 function measure(){
   const {primary,disabled}=alignment();
   $("assisted").hidden=!photo().assisted;
+  $("draft").hidden=!item.draft||(!item.reviewed&&photo().assisted);
   $("alignment").hidden=disabled;
   $("none").checked=disabled;
   if(disabled)return;
@@ -265,15 +272,22 @@ function paintProposals(){
   }
   ctx.restore();
 }
+function showProposals(series){
+  proposals=series;
+  selection=drag=null;marking=overlay=false;guides=true;
+  render();
+}
+$("draft").onclick=()=>{
+  const lines=pairs=>pairs.map(pair=>({pair:[...pair]}));
+  showProposals(item.draft.photos.map(p=>({outer:lines(p.outer),inner:lines(p.inner)})));
+};
 $("detect").onclick=async()=>{
   const current=item,which=face;
   detecting=true;controls();
   try{
     const series=await api("/api/"+item.id+"/edges-"+faces[face]);
     if(item!==current||face!==which||saving||loading||alignment().disabled)return;
-    proposals=series;
-    selection=drag=null;marking=overlay=false;guides=true;
-    render();
+    showProposals(series);
   }catch(e){if(item===current)statusText(e.message,true)}
   finally{detecting=false;controls()}
 };

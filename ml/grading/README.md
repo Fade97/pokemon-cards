@@ -88,7 +88,7 @@ the rim, stacked cards and shadows. For an independent check use known physical 
 ## Existing tilt bursts
 
 The desk can also review three front crops from a bare-card Lab burst. Choose the view with the clearest
-rim and use 1/2/3 to inspect changes in reflection. The guides start at 20 px. Choose
+rim and use 1/2/3 to inspect changes in reflection. Without a draft the guides start at 20 px. Choose
 **Kein Messrand** if the physical rim is clipped. Positions use the 504×704 card area and each mark's
 `light` records the selected angle (0–2). The crop may move slightly between angles. Fine scratches
 cannot be ruled out from these images. Check the front once to save. Back and grade remain null.
@@ -105,6 +105,12 @@ coordinates. The desk falls back to the original crops for incomplete sets. The 
 full camera frames. On both tilt and six-photo captures, coordinates start at the nominal top left
 of the card. Only the displayed image extends beyond it, so existing reviews retain their positions.
 A manually marked edge just outside that origin can have negative coordinates.
+
+For padded tilt series, an optional private `guides.json` next to `tilt.json` supplies an editable
+starting point. It contains the front alignment object with `disabled: false`, a zero-based
+`primary` angle and three `photos` with `assisted: true` and both sets of offsets. Loading it leaves
+the series unreviewed. A saved reference always takes precedence. **Vormarkierung ansehen** opens
+the original draft for comparison on saved references or after resetting an angle.
 
 After saving, the desk compares the finish with the audit's held-out three-class rim prediction and,
 where measurable, the printed margins with a simple edge estimate on the first crop. There is no

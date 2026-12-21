@@ -26,7 +26,7 @@ def check(ok):
         raise ValueError("Invalid grading record")
 
 
-def validate_alignment(alignment, borders, limit):
+def validate_guides(alignment, limit):
     check(isinstance(alignment, dict) and set(alignment) == {"disabled", "primary", "photos"})
     primary, photos = alignment["primary"], alignment["photos"]
     check(type(alignment["disabled"]) is bool and (primary is None or integer(primary, 0, 2)))
@@ -40,6 +40,11 @@ def validate_alignment(alignment, borders, limit):
             for pair in edges:
                 check(isinstance(pair, list) and len(pair) == 2)
                 check(all(type(n) in (float, int) and low <= n <= limit for n in pair))
+
+
+def validate_alignment(alignment, borders, limit):
+    validate_guides(alignment, limit)
+    primary, photos = alignment["primary"], alignment["photos"]
     if alignment["disabled"] or primary is None:
         check(borders is None)
     else:
