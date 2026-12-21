@@ -40,6 +40,12 @@ const Guides = (() => {
     return layer==="outer"?p:transform.project(...p);
   }
 
+  // Measure from pointer-down, independent of fit, zoom, perspective and event frequency.
+  function dragDelta(edge,dx,dy) {
+    const distance=edge<2?dx:dy;
+    return (edge%2?-1:1)*Math.sign(distance)*Math.round(Math.abs(distance))/2;
+  }
+
   function move(pair,handle,delta,low,high) {
     // A grip pivots the line around the opposite grip. A body drag translates it.
     const [near,far]=handles,span=far-near;
@@ -48,7 +54,8 @@ const Guides = (() => {
       const l=(low-pair[i])/weights[i],r=(high-pair[i])/weights[i];
       delta=Math.max(Math.min(l,r),Math.min(Math.max(l,r),delta));
     }
-    return pair.map((n,i)=>Math.round((n+delta*weights[i])*1000)/1000);
+    // Rounding the extrapolated endpoints would accumulate drift on repeated grip moves.
+    return pair.map((n,i)=>Math.max(low,Math.min(high,n+delta*weights[i])));
   }
-  return {straight,widths,projection,line,move,handles};
+  return {straight,widths,projection,line,move,handles,dragDelta};
 })();

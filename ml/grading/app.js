@@ -131,6 +131,7 @@ function measure(){
 function applyLine(hit,delta){
   const max=item.tilt?72:180;
   const pair=Guides.move(hit.pair,hit.handle,delta,layer==="inner"?1:-max,max);
+  if(pair.every((n,i)=>n===photo()[layer][hit.edge][i]))return;
   photo()[layer][hit.edge]=pair;
   if(layer==="inner"&&alignment().primary===null)alignment().primary=light;
   updateBorders();
@@ -193,7 +194,7 @@ function paintGuides(){
     }
   }
   if(drag?.guide){
-    const {edge,t}=drag.guide;
+    const {edge,t,pair}=drag.guide;
     const {x,y,w,h,s}=geometry(),r=Math.min(74,w/5,h/5);
     const [u,v]=screenLine(edge,t),[a,b]=screenLine(edge,0),[c,d]=screenLine(edge,1);
     const mx=u<w/2?w-r-14:r+14,my=clamp(v,r+14,h-r-14);
@@ -202,6 +203,11 @@ function paintGuides(){
     drawPhoto(mx+(x-u)*z,my+(y-v)*z,s*z);
     ctx.beginPath();ctx.moveTo(mx+(a-u)*z,my+(b-v)*z);ctx.lineTo(mx+(c-u)*z,my+(d-v)*z);
     ctx.lineWidth=1;ctx.stroke();
+    const [start,end]=photo()[layer][edge];
+    const distance=Math.abs((start-pair[0])*(1-t)+(end-pair[1])*t);
+    ctx.fillStyle="#19161c";ctx.fillRect(mx-r,my+r-32,2*r,32);
+    ctx.textAlign="center";ctx.font="600 13px system-ui";ctx.fillStyle="#fffcf8";
+    ctx.fillText(distance.toFixed(1).replace(".",",")+" px",mx,my+r-13);
   }
   ctx.restore();
 }
@@ -349,7 +355,7 @@ canvas.onpointerdown=e=>{
     selection.pair=photo()[layer][selection.edge].slice();
     measure();
   }
-  drag={mark,guide:selection,x:e.offsetX,y:e.offsetY,cx,cy,plane:Guides.projection(photo().outer,W,H)};
+  drag={mark,guide:selection,x:e.offsetX,y:e.offsetY,cx,cy};
   canvas.setPointerCapture(e.pointerId);
   updateCursor();draw();
 };
@@ -366,13 +372,7 @@ canvas.onpointermove=e=>{
     changed();
   } else if(!drag.guide){cx=clamp(drag.cx-(e.offsetX-drag.x)/s,-pad,W+pad);cy=clamp(drag.cy-(e.offsetY-drag.y)/s,-pad,H+pad)}
   else {
-    const {edge}=drag.guide;
-    const offset=(u,v)=>{
-      let a=(u-x)/s,b=(v-y)/s;
-      if(layer==="inner")[a,b]=drag.plane.inverse(a,b);
-      return [a,W-a,b,H-b][edge];
-    };
-    applyLine(drag.guide,offset(e.offsetX,e.offsetY)-offset(drag.x,drag.y));
+    applyLine(drag.guide,Guides.dragDelta(drag.guide.edge,e.offsetX-drag.x,e.offsetY-drag.y));
     return;
   }
   draw();
@@ -384,7 +384,7 @@ canvas.onkeydown=e=>{
   const keys=edge<2?["ArrowLeft","ArrowRight"]:["ArrowUp","ArrowDown"];
   if(!keys.includes(e.key))return;
   e.preventDefault();
-  const delta=(keys.indexOf(e.key)===edge%2? -1:1)*(e.shiftKey ? 0.1 : 1);
+  const delta=(keys.indexOf(e.key)===edge%2? -1:1)*(e.shiftKey ? 0.1 : 0.5);
   applyLine({...selection,pair:photo()[layer][edge]},delta);
 };
 new ResizeObserver(draw).observe(canvas);

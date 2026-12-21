@@ -37,3 +37,28 @@ test("perspective guides measure the original print in card coordinates",()=>{
     close(Guides.widths(photo)[0],22);
   }
 });
+
+test("two mouse pixels move each guide one image pixel along its own axis",()=>{
+  for(const edge of [0,1,2,3]){
+    for(const distance of [-11,-2,-1,0,1,2,11]){
+      const [x,y]=edge<2?[distance,31]:[31,distance];
+      const delta=Guides.dragDelta(edge,x,y);
+      close(delta,(edge%2?-1:1)*distance/2);
+      const pair=Guides.move([20.1,22.1],null,delta,1,72);
+      close(pair[0],20.1+delta);
+      close(pair[1],22.1+delta);
+    }
+  }
+  close(Guides.dragDelta(0,-1.5,0),-1);
+  close(Guides.dragDelta(0,1.5,0),1);
+});
+
+test("repeated half-pixel grip adjustments keep the opposite grip fixed",()=>{
+  for(const handle of [0,1]){
+    let pair=[20,20];
+    for(let i=0;i<20;i++)pair=Guides.move(pair,handle,Guides.dragDelta(2,0,1),1,72);
+    const at=t=>pair[0]+(pair[1]-pair[0])*t;
+    close(at(Guides.handles[handle]),30);
+    close(at(Guides.handles[1-handle]),20);
+  }
+});

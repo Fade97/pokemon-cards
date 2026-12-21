@@ -39,9 +39,10 @@ localization or recover detail lost during resampling or JPEG compression.
   If edges are clipped, choose another photo. Perspective correction cannot recover missing edges.
 - Switch to **Druckrand** and position the blue guides along the printed inner rim. Drag a round grip
   to pivot around the other grip or drag the line itself to translate it. The resize cursor shows the
-  direction of travel. A magnifier appears while dragging. After selecting a grip or line, use the
-  corresponding arrow keys for one pixel or Shift + arrow for 0.1 pixel. The step size describes the
-  control and does not imply measurement accuracy.
+  direction of travel. Each CSS pixel of mouse travel along that axis moves the guide or grip by
+  0.5 image pixels at any zoom. The magnifier shows the displacement since the drag began.
+  After selecting a grip or line, use the corresponding arrow keys for 0.5 pixel or Shift + arrow
+  for 0.1 pixel. The step size describes the control and does not imply measurement accuracy.
 - The initial print offsets (50 px for full captures, 20 px for tilt crops) are placeholders. The first
   print edit selects the measurement photo. Use **Als Messbild** to explicitly select another or confirm
   unchanged print offsets. Reset affects the current photo only. With no measurement photo, the face
