@@ -1,0 +1,162 @@
+name: Foilark
+
+# Swift 6 language mode: the placeholder app is tiny, so strict concurrency costs nothing now
+# and every later file is written against it from the start.
+options:
+  bundleIdPrefix: de.fabianduerkop
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.2.0"
+    # CI overrides this on the xcodebuild command line (release job: GITHUB_RUN_NUMBER).
+    CURRENT_PROJECT_VERSION: "1"
+    # Signing is off by default; the release job injects team, profile and identity.
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  FoilarkCore:
+    path: Packages/FoilarkCore
+  # On-device recognition (LiteRT embedder and corner model, OpenCV detection via FoilarkCV, Vision OCR) for the
+  # live scan (Features/Scan/VisionScanEngine.swift).
+  FoilarkVision:
+    path: Packages/FoilarkVision
+  # SQLite persistence (Platform/Persistence), the iOS counterpart of Room. Exact pin: schema and query behaviour
+  # are tested against this version.
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    exactVersion: 7.12.1
+
+targets:
+  Foilark:
+    type: application
+    platform: iOS
+    sources:
+      - path: Foilark
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: FoilarkCore
+      - package: FoilarkVision
+      - package: GRDB
+        product: GRDB
+    info:
+      path: Foilark/Info.plist
+      properties:
+        CFBundleDisplayName: Foilark
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # Recognition runs on the device; only "Contribute my scans" (off by default) uploads card crops (#14).
+        NSCameraUsageDescription: >-
+          Foilark uses the camera to recognize your cards on this device. Pictures of cards are uploaded only if you
+          turn on Contribute my scans.
+        ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - SchibstedGrotesk-Variable.ttf
+        UILaunchScreen: {}
+        # Deep links foilark://card/{cardId}/{language} (AppRoute(deepLink:)), e.g. from price-alert notifications.
+        CFBundleURLTypes:
+          - CFBundleURLName: de.fabianduerkop.foilark
+            CFBundleURLSchemes: [foilark]
+        # Background work: language packs (PackSyncCoordinator) and the daily price-alert check (ADR 0013) as
+        # refresh tasks, scan contribution uploads (ContributionBackground) as a processing task with a network.
+        UIBackgroundModes: [fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers:
+          - de.fabianduerkop.foilark.pack-sync
+          - de.fabianduerkop.foilark.alerts
+          - de.fabianduerkop.foilark.contributions
+        # Debug builds: the Pro tester token for the price history (ProTestToken), from the build setting
+        # FOILARK_PRO_TEST_TOKEN; empty unless a developer sets it locally. Never committed. Release leaves the value
+        # empty (FOILARK_PRO_TEST_TOKEN_PLIST below) and the script "Drop the Pro test token" deletes the key; the
+        # release workflow fails if an archive still has it.
+        FoilarkProTestToken: "$(FOILARK_PRO_TEST_TOKEN_PLIST)"
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.fabianduerkop.foilark
+        PRODUCT_NAME: Foilark
+        # Only the app takes the profile. The release job sets FOILARK_PROFILE_SPECIFIER; passing
+        # PROVISIONING_PROFILE_SPECIFIER on the command line would also hit package targets such as GRDB's resource
+        # bundle, which refuse a profile.
+        PROVISIONING_PROFILE_SPECIFIER: "$(FOILARK_PROFILE_SPECIFIER)"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        # The script below deletes a folder Xcode copied into the bundle; a sandboxed script may only write its
+        # declared outputs.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        Debug:
+          FOILARK_PRO_TEST_TOKEN_PLIST: "$(FOILARK_PRO_TEST_TOKEN)"
+        Release:
+          FOILARK_PRO_TEST_TOKEN_PLIST: ""
+    postBuildScripts:
+      # FoilarkCV's OpenCV xcframework is static (linked into the app binary), but Xcode still copies its
+      # opencv2.framework folder into the app's Frameworks, without an executable: the simulator and the App Store
+      # refuse such a bundle ("missing or invalid CFBundleExecutable"). Nothing loads it at run time.
+      - name: Remove static opencv2.framework copy
+        basedOnDependencyAnalysis: false
+        # The copy as input: the build system runs the script after the copy, not alongside it.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/opencv2.framework
+        script: |
+          rm -rf "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/opencv2.framework"
+      # The Pro tester token is a Debug-only key: any other configuration (Release, TestFlight, App Store) ships
+      # without it, even when FOILARK_PRO_TEST_TOKEN is set in the environment (review d5a).
+      - name: Drop the Pro test token outside Debug
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "${CONFIGURATION}" != "Debug" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :FoilarkProTestToken" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}" 2>/dev/null || true
+          fi
+
+  FoilarkTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: FoilarkTests
+    dependencies:
+      - target: Foilark
+      - package: FoilarkCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.fabianduerkop.foilark.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+  FoilarkUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: FoilarkUITests
+    dependencies:
+      - target: Foilark
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.fabianduerkop.foilark.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Foilark:
+    build:
+      targets:
+        Foilark: all
+    test:
+      targets:
+        - FoilarkTests
+        - FoilarkUITests

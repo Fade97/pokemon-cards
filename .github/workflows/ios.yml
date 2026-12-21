@@ -1,0 +1,318 @@
+name: iOS
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Integration branches keep every run (each merge must be checked); task branches cancel superseded runs.
+  group: ios-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/foilark-ios-app') && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/feat/foilark-ios-app' }}
+
+jobs:
+  core:
+    # Pure Swift core: must build and test on Linux (ADR 0017).
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    defaults:
+      run:
+        working-directory: ios/Packages/FoilarkCore
+    steps:
+      - uses: actions/checkout@v7
+      - name: Swift version
+        run: swift --version
+      - name: Build and test FoilarkCore
+        run: swift test
+
+  app:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      # Build number for CI builds; the release job sets its own (GITHUB_RUN_NUMBER).
+      CURRENT_PROJECT_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+          sw_vers
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios/.spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate --spec project.yml
+
+      - name: Pick simulators
+        id: sims
+        run: |
+          pick() {
+            xcrun simctl list devices available -j |
+              jq -r --arg kind "$1" '
+                [.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                 | select(.name | startswith($kind))] | last | .udid'
+          }
+          iphone="$(pick iPhone)"
+          ipad="$(pick iPad)"
+          echo "iPhone: $iphone / iPad: $ipad"
+          test -n "$iphone" && test -n "$ipad"
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+          echo "ipad=$ipad" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -E "iPhone|iPad" | head -20
+
+      - name: Unit tests (iPhone simulator)
+        env:
+          # DesignGalleryScreenshotTests writes its PNGs here (the simulator shares the host file system).
+          TEST_RUNNER_FOILARK_SHOTS_DIR: ${{ runner.temp }}/foilark-shots
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.iphone }}" \
+            -only-testing:FoilarkTests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/iphone.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Unit tests (iPad simulator)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.ipad }}" \
+            -only-testing:FoilarkTests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/ipad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Upload design gallery screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-gallery
+          path: ${{ runner.temp }}/foilark-shots
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-xcresult
+          path: ios/build/*.xcresult
+          retention-days: 7
+
+  ui:
+    # The UI flow on demo data (`-FoilarkDemo`, FoilarkUITests): every tab and the main routes on an iPhone and an iPad
+    # simulator. Each step's screenshot is uploaded as the artifact `ui-flow`.
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      CURRENT_PROJECT_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios/.spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate --spec project.yml
+
+      - name: Pick simulators
+        id: sims
+        run: |
+          pick() {
+            xcrun simctl list devices available -j |
+              jq -r --arg kind "$1" '
+                [.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                 | select(.name | startswith($kind))] | last | .udid'
+          }
+          iphone="$(pick iPhone)"
+          ipad="$(pick iPad)"
+          echo "iPhone: $iphone / iPad: $ipad"
+          test -n "$iphone" && test -n "$ipad"
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+          echo "ipad=$ipad" >> "$GITHUB_OUTPUT"
+
+      - name: UI flow (iPhone simulator)
+        env:
+          # FoilarkUIFlowTests writes each step's PNG here (the simulator shares the host file system).
+          TEST_RUNNER_FOILARK_SHOTS_DIR: ${{ runner.temp }}/ui-flow
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.iphone }}" \
+            -only-testing:FoilarkUITests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/ui-iphone.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: UI flow (iPad simulator)
+        if: success() || failure()
+        env:
+          TEST_RUNNER_FOILARK_SHOTS_DIR: ${{ runner.temp }}/ui-flow
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Foilark.xcodeproj -scheme Foilark \
+            -destination "id=${{ steps.sims.outputs.ipad }}" \
+            -only-testing:FoilarkUITests \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/ui-ipad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Export screenshot attachments from the result bundles
+        if: always()
+        run: |
+          for device in iphone ipad; do
+            if [ -d "build/ui-$device.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "build/ui-$device.xcresult" \
+                --output-path "$RUNNER_TEMP/ui-flow/xcresult-$device" || true
+            fi
+          done
+          ls -R "$RUNNER_TEMP/ui-flow" || true
+
+      - name: Upload UI flow screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-flow
+          path: ${{ runner.temp }}/ui-flow
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload UI test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-xcresult
+          path: ios/build/ui-*.xcresult
+          retention-days: 7
+
+  vision:
+    # FoilarkVision (recognition engine: OpenCV detection, LiteRT embedder + corner model, Vision OCR) on an iPhone
+    # simulator. The synthetic tests download the current pack models from the public catalog (network, no secrets);
+    # the parity tests need the private fixture bundle (repo secrets FIXTURES_S3_*) and skip without it (fork PRs).
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios/Packages/FoilarkVision
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode 26.6 (newest as fallback)
+        run: |
+          if [ -d /Applications/Xcode_26.6.app ]; then
+            xcode=/Applications/Xcode_26.6.app
+          else
+            xcode="$(ls -d /Applications/Xcode_*.app | sed -E 's#.*/Xcode_([0-9.]+)\.app#\1 &#' | sort -V | tail -n1 | cut -d' ' -f2-)"
+          fi
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: Pick iPhone simulator
+        id: sim
+        run: |
+          iphone="$(xcrun simctl list devices available -j |
+            jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+                    | select(.name | startswith("iPhone"))] | last | .udid')"
+          echo "iPhone: $iphone"
+          test -n "$iphone" && test "$iphone" != null
+          echo "iphone=$iphone" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch parity fixtures (private R2 bucket; skipped without the secrets)
+        env:
+          FIXTURES_S3_ENDPOINT: ${{ secrets.FIXTURES_S3_ENDPOINT }}
+          FIXTURES_S3_KEY_ID: ${{ secrets.FIXTURES_S3_KEY_ID }}
+          FIXTURES_S3_SECRET: ${{ secrets.FIXTURES_S3_SECRET }}
+          FIXTURES_S3_OBJECT: ${{ secrets.FIXTURES_S3_OBJECT }}
+        run: bash ../../scripts/ci/fetch-fixtures.sh
+
+      - name: Test FoilarkVision (iPhone simulator)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -scheme FoilarkVision \
+            -destination "id=${{ steps.sim.outputs.iphone }}" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/vision.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/xcodebuild.log
+
+      - name: Measurements and binary sizes
+        if: always()
+        run: |
+          mkdir -p build
+          # Report lines in test order, each once; the parity table is printed as Markdown.
+          {
+            grep -h '\[FoilarkVision\]' build/xcodebuild.log || true
+            xcrun xcresulttool get log --legacy --path build/vision.xcresult --type console 2>/dev/null \
+              | grep '\[FoilarkVision\]' || true
+          } | sed -E 's/^.*\[FoilarkVision\] //' | awk '!seen[$0]++' > build/report.txt
+          {
+            echo "## FoilarkVision"
+            grep -E '^\|' build/report.txt || true
+            echo
+            echo '```'
+            grep -vE '^\|' build/report.txt || true
+            echo
+            for f in $(find build/DerivedData/SourcePackages/artifacts -type f -path '*.framework/*' \
+                         \( -name CLiteRT -o -name LiteRtMetalAccelerator \) 2>/dev/null); do
+              echo "$(stat -f %z "$f") bytes  $(lipo -archs "$f" 2>/dev/null)  ${f#build/DerivedData/SourcePackages/artifacts/}"
+            done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vision-xcresult
+          path: ios/Packages/FoilarkVision/build/vision.xcresult
+          retention-days: 7
