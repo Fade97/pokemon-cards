@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from grading_data import ID, NAMES, TILT_IMAGES, TILT_PAD, validate_reference
+from grading_data import ID, LIGHTS, NAMES, TILT_IMAGES, TILT_PAD, validate_reference
 from grading_metrics import summarize
 
 ASSETS = Path(__file__).parent / "grading"
@@ -54,6 +54,20 @@ def has_context(folder):
     context = folder / "context"
     return (not context.is_symlink() and context.is_dir() and
             all((context / f).is_file() and not (context / f).is_symlink() for f in TILT_IMAGES))
+
+
+def edge_proposals(folder, names, face):
+    from grading_edges import detect
+
+    if names[0] == "tilt.json":
+        if face != "front" or not has_context(folder):
+            raise FileNotFoundError()
+        paths = [folder / "context" / name for name in TILT_IMAGES]
+    else:
+        if not json.loads((folder / names[0]).read_bytes()).get("padding"):
+            raise FileNotFoundError()
+        paths = [folder / f"{face}-{light}.jpg" for light in LIGHTS]
+    return [detect(path) for path in paths]
 
 
 def describe(ident, db, detail=True):
@@ -133,6 +147,8 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 4:
             folder, names = files(ident)
             name = parts[3]
+            if self.command == "GET" and name in ("edges-front", "edges-back"):
+                return self.send(200, edge_proposals(folder, names, name.removeprefix("edges-")))
             if names[0] == "tilt.json" and name.startswith("context-") and has_context(folder):
                 folder = folder / "context"
                 name = name.removeprefix("context-")

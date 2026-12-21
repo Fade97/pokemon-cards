@@ -36,6 +36,8 @@
    <p>Für dasselbe Exemplar immer denselben Code verwenden.</p>
    <div class="row"><h3>Zentrierung</h3><label><input id="none" type="checkbox"> Kein Messrand</label></div>
    <section id="alignment">
+    <button id="detect" hidden>Ränder erkennen</button>
+    <p id="assisted" hidden>Vorschlag übernommen · keine unabhängige Messung</p>
     <div class="switch" id="layers"><button id="outer">Kartenrand</button><button id="inner">Druckrand</button></div>
     <p id="edgeHint"></p>
     <div class="row"><span id="primary"></span><button id="choose">Als Messbild</button><button id="reset" aria-label="Linien dieses Fotos zurücksetzen"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5M3 8a7 7 0 1 1 .5 5"/></svg></button></div>
@@ -52,7 +54,17 @@
    <label class="check"><input id="checked" type="checkbox"> <span id="checkLabel"></span></label>
    <section id="compare" hidden><h3>Vergleich mit der Erkennung</h3><p id="summary"></p><button id="overlay">Vorschläge zeigen</button></section>
   </section>
-  <footer><button id="save" class="primary" disabled>Referenz speichern</button><button id="next" hidden>Nächste Aufnahme</button></footer>
+  <section id="proposals" hidden>
+   <h2>Ränder prüfen</h2>
+   <p>Erkannte Linien je Foto</p>
+   <div id="choices"></div>
+   <p id="fitStatus" role="status"></p>
+   <table><thead><tr><th>Seite</th><th>Außenkante</th><th>Randbreite</th></tr></thead><tbody id="fitDetails"></tbody></table>
+   <p>Übernehmen ersetzt die Linien dieses Fotos. Du kannst sie bis zum Speichern korrigieren. Die Messung zählt separat von der manuellen Kalibrierung.</p>
+   <button id="applyEdges" class="primary">Beide Ränder übernehmen</button>
+   <button id="dismissEdges">Zurück ohne Änderungen</button>
+  </section>
+  <footer id="reviewActions"><button id="save" class="primary" disabled>Referenz speichern</button><button id="next" hidden>Nächste Aufnahme</button></footer>
  </aside>
 </main>
 <dialog id="results">

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exploratory calibration. The sampling unit for the offset fit is a physical copy."""
 from collections import defaultdict
-from statistics import median, mean
+from statistics import mean, median
 
 from grading_data import SIDES
 
@@ -55,6 +55,7 @@ def summarize(records):
                                     for r in labelled))
     devices = defaultdict(lambda: {axis: defaultdict(list) for axis in ("frontX", "frontY", "backX", "backY")})
     copies = set()
+    assisted = 0
     correct = classified = unsure = expected = proposed = matched = 0
     for row in records:
         ref, auto = row["reference"], row["automatic"]
@@ -71,12 +72,17 @@ def summarize(records):
             expected += len(b["marks"])
             proposed += len(a["marks"])
             matched += matches(a["marks"], b["marks"])
+            alignment = b.get("alignment", {})
+            primary = alignment.get("primary")
+            if b["borders"] and primary is not None and alignment["photos"][primary].get("assisted"):
+                assisted += 1
+                continue
             if a["borders"] and b["borders"]:
                 for axis, i in [("X", 0), ("Y", 2)]:
                     def share(face):
                         widths = face["borders"]
                         return 100 * widths[i] / (widths[i] + widths[i + 1])
                     axes[side + axis][ref["sample"]].append(share(a) - share(b))
-    return dict(tilts=tilt_results, cards=len(copies), records=len(records), correct=correct, classified=classified, unsure=unsure,
+    return dict(tilts=tilt_results, assisted=assisted, cards=len(copies), records=len(records), correct=correct, classified=classified, unsure=unsure,
                 expected=expected, proposed=proposed, matched=matched,
                 devices={device: {k: estimate(v) for k, v in axes.items()} for device, axes in devices.items()})

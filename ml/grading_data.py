@@ -32,7 +32,8 @@ def validate_alignment(alignment, borders, limit):
     check(type(alignment["disabled"]) is bool and (primary is None or integer(primary, 0, 2)))
     check(isinstance(photos, list) and len(photos) == 3)
     for photo in photos:
-        check(isinstance(photo, dict) and set(photo) == {"inner", "outer"})
+        check(isinstance(photo, dict) and set(photo) in ({"inner", "outer"}, {"inner", "outer", "assisted"}))
+        check(type(photo.get("assisted", False)) is bool)
         for layer, low in (("inner", 1), ("outer", -limit)):
             edges = photo[layer]
             check(isinstance(edges, list) and len(edges) == 4)

@@ -58,7 +58,7 @@ async function openItem(id) {
   $("fields").inert=true;
   try {
     item=id?await api("/api/"+id):{sample:"TEST-01",revision:0};
-    images.clear();
+    proposals=null;images.clear();
     [W,H]=item.tilt?[504,704]:[1260,1760];
     pad=item.padding??0;
     dirty=false; checked=Array(item.tilt?1:2).fill(!!item.reviewed);
@@ -85,6 +85,9 @@ function controls(){
   $("progress").textContent=checked.filter(Boolean).length+" / "+checked.length+" geprüft";
   $("checked").checked=checked[face];
   $("checked").disabled=!image;
+  $("detect").disabled=detecting||!image;
+  $("detect").textContent=detecting?"Suche Ränder …":"Ränder erkennen";
+  $("applyEdges").disabled=!image||!guides;
   $("compare").hidden=!item.automatic||dirty;
   $("overlay").textContent=overlay?"Vorschläge ausblenden":"Vorschläge zeigen";
   $("save").textContent=item.tilt||checked.every(Boolean)?(item.id?"Referenz speichern":"Übung auswerten"):"Andere Seite prüfen";
@@ -113,6 +116,7 @@ function updateBorders(){
 }
 function measure(){
   const {primary,disabled}=alignment();
+  $("assisted").hidden=!photo().assisted;
   $("alignment").hidden=disabled;
   $("none").checked=disabled;
   if(disabled)return;
@@ -136,9 +140,9 @@ function applyLine(hit,delta){
   if(layer==="inner"&&alignment().primary===null)alignment().primary=light;
   updateBorders();
 }
-function screenLine(i,t,plane=layer){
+function screenLine(i,t,plane=layer,model=photo()){
   const {x,y,s}=geometry();
-  const [u,v]=Guides.line(photo(),plane,i,t,W,H,Guides.projection(photo().outer,W,H));
+  const [u,v]=Guides.line(model,plane,i,t,W,H,Guides.projection(model.outer,W,H));
   return [x+u*s,y+v*s];
 }
 function visibleLayers(){
@@ -163,6 +167,7 @@ function hitGuide(x,y){
   return hit;
 }
 function pointerTarget(x,y){
+  if(proposals)return {};
   const {s,x:left,y:top}=geometry();
   const mark=side().marks.find(m=>m.light===light&&Math.hypot(x-left-m.x*s,y-top-m.y*s)<12);
   return {mark,guide:mark?null:hitGuide(x,y)};
@@ -211,6 +216,82 @@ function paintGuides(){
   }
   ctx.restore();
 }
+// Proposals are separate from the editable reference until explicitly accepted.
+let proposals=null,detecting=false;
+function renderProposals(){
+  $("detect").hidden=!pad;
+  $("fields").hidden=$("reviewActions").hidden=!!proposals;
+  $("proposals").hidden=!proposals;
+  if(!proposals)return;
+  const fit=proposals[light],labels=["Links","Rechts","Oben","Unten"];
+  const complete=fit.outer.every(Boolean),printed=fit.inner.every(Boolean);
+  $("applyEdges").textContent=printed?"Beide Ränder übernehmen":"Nur Kartenrand übernehmen";
+  $("applyEdges").hidden=!complete;
+  $("fitStatus").textContent=!complete?"Außenkante unklar. Prüfe ein anderes Foto.":
+    !printed?"Der Druckrand ist unvollständig. Stelle ihn von Hand ein.":
+    fit.unusual?"Ungewöhnliche Randbreite. Prüfe, ob eine zweite Karte oder ein Schatten sichtbar ist.":
+    "Kontrolliere die gelben Außenkanten und die blauen Druckkanten im Zoom.";
+  $("choices").replaceChildren();
+  proposals.forEach((result,i)=>{
+    const count=[...result.outer,...result.inner].filter(Boolean).length;
+    const b=button($("lights").children[i].textContent,()=>switchView(face,i));
+    const total=document.createElement("strong");
+    total.textContent=count+" / 8";b.append(total);
+    b.setAttribute("aria-pressed",light===i);
+    $("choices").append(b);
+  });
+  const table=$("fitDetails");
+  table.replaceChildren();
+  for(let i=0;i<4;i++){
+    const row=table.insertRow();
+    const edge=fit.inner[i];
+    const px=edge?((edge.pair[0]+edge.pair[1])/2).toFixed(1).replace(".",",")+" px":"–";
+    for(const text of [labels[i],fit.outer[i]?"Erkannt":"Unklar",px])row.insertCell().textContent=text;
+  }
+}
+function paintProposals(){
+  if(!guides)return;
+  const fit=proposals[light],model=initial();
+  ctx.save();
+  ctx.setLineDash([6,3]);
+  for(const plane of ["outer","inner"]){
+    ctx.strokeStyle=plane==="outer"?"#ffd05e":"#5ce5ee";
+    fit[plane].forEach((line,i)=>{
+      if(!line)return;
+      model[plane][i]=line.pair;
+      ctx.beginPath();
+      ctx.moveTo(...screenLine(i,0,plane,model));ctx.lineTo(...screenLine(i,1,plane,model));ctx.stroke();
+    });
+  }
+  ctx.restore();
+}
+$("detect").onclick=async()=>{
+  const current=item,which=face;
+  detecting=true;controls();
+  try{
+    const series=await api("/api/"+item.id+"/edges-"+faces[face]);
+    if(item!==current||face!==which||saving||loading||alignment().disabled)return;
+    proposals=series;
+    selection=drag=null;marking=overlay=false;guides=true;
+    render();
+  }catch(e){if(item===current)statusText(e.message,true)}
+  finally{detecting=false;controls()}
+};
+$("dismissEdges").onclick=()=>{proposals=null;render()};
+$("applyEdges").onclick=()=>{
+  const fit=proposals[light];
+  if(!image||!guides||!fit.outer.every(Boolean))return;
+  const target=photo();
+  target.outer=fit.outer.map(edge=>edge.pair);
+  target.assisted=true;
+  if(fit.inner.every(Boolean)){
+    target.inner=fit.inner.map(edge=>edge.pair);
+    if(alignment().primary===null)alignment().primary=light;
+  }
+  proposals=null;layer="inner";guides=true;
+  updateBorders();render();
+};
+
 function render(){
   const f=side();
   for(const [id,index] of [["faces",face],["lights",light]]) {
@@ -241,7 +322,7 @@ function render(){
     if(!face) d.push((item.tilt?"Finish im Kippmodell · ":"Finish der App · ")+[...$("foil").options].find(o=>o.value===a.foil).text);
     $("summary").textContent=d.join("\n");
   }
-  controls(); measure(); draw();
+  renderProposals();controls(); measure(); draw();
 }
 
 // Synthetic optical target. Practice data never reaches the server.
@@ -328,6 +409,7 @@ function draw(){
   }
   ctx.shadowColor="#151119";ctx.shadowBlur=3;
   if(!drag)updateCursor();
+  if(proposals){paintProposals();return}
   paintGuides();
   plot(side(),false);if(overlay&&!dirty)plot(item.automatic[faces[face]],true);
 }
@@ -391,7 +473,7 @@ new ResizeObserver(draw).observe(canvas);
 function switchView(next,angle) {
   if(!item||saving||loading||(item.tilt&&next!==0))return;
   selection=drag=null;marking=false;overlay=false;
-  if(face!==next){face=next;angle=alignment().primary??0;fit()}
+  if(face!==next){proposals=null;face=next;angle=alignment().primary??0;fit()}
   light=angle;loadPhoto();render();
 }
 [...$("faces").children].forEach((b,i)=>b.onclick=()=>switchView(i,light));
@@ -456,7 +538,7 @@ $("save").onclick=async()=>{
 window.onkeydown=e=>{
   if(!item||$("results").open||e.target.matches("input,select")||e.ctrlKey||e.altKey||e.metaKey)return;
   if(["1","2","3"].includes(e.key))switchView(face,Number(e.key)-1);
-  if(e.key==="Escape"){marking=false;controls()}
+  if(e.key==="Escape"){marking=false;proposals=null;render()}
 };
 window.onbeforeunload=e=>{if(dirty&&item.id){e.preventDefault();e.returnValue=""}};
 $("fields").inert=true;
@@ -487,6 +569,7 @@ $("stats").onclick=async()=>{
       line("Schäden · "+m.matched+" von "+m.expected+" bestätigten Stellen erkannt. "+
         (m.proposed-m.matched)+" zusätzliche Vorschläge. Gleiche Art und höchstens 40 Pixel Abstand zählen als Treffer.");
     }
+    if(m.assisted)line(m.assisted+" Seiten mit übernommenen Randvorschlägen sind vom Zentrierungsfehler ausgenommen.");
     for(const [device,axes] of Object.entries(m.devices)){
       line("Zentrierung · "+device,"h3");
       const table=document.createElement("table");

@@ -53,6 +53,38 @@ localization or recover detail lost during resampling or JPEG compression.
   the existing comparison. The automatic guides are drawn only on the first photo and damage markers
   on the photo where they were placed. Original images and previous review revisions stay unchanged.
 
+## Assisted edge placement
+
+On padded photos select **Ränder erkennen** to preview all three angles of the current face.
+Each count out of eight indicates how many lines could be fitted. Check the physical edge (yellow)
+and print edge (blue) at high zoom. Change angles with 1/2/3. Escape closes the preview without
+changing the reference. **Beide Ränder übernehmen** transfers only the active photo's guides into
+the editable draft. When just the outer outline is complete, **Nur Kartenrand übernehmen** keeps
+the current print settings. A partial physical outline cannot be applied. Check the measurement
+photo before saving. Finish, grade and damage annotations are unaffected.
+
+An accepted photo carries `assisted: true`, including after manual refinements. If it is the measurement
+photo, the desk excludes that side from device centering corrections and error estimates. For a blind
+measurement, leave the preview closed until after recording the reference. The estimator reads only
+the padded images. It does not read app predictions or user labels.
+
+Run the same estimator locally with the ML environment. Keep the report and overlays private.
+The optional inspection directory must be new. Omitting it produces JSON lines only.
+
+```sh
+python ml/grading_edges.py --inspect "$work/overlays" "$capture"/context/angle-*.jpg > "$work/edges.jsonl"
+python ml/grading_edges.py "$six_photo_capture"/front-*.jpg
+```
+
+The CLI reports left, right, top and bottom in desk order. Each accepted line contains two inward
+endpoint offsets in pixels, the fraction of supporting profiles and the median absolute residual
+in pixels. A missing line is null. The numbered overlays use dashed strokes so the underlying
+transition remains visible. The tool samples 192 color profiles per edge, interpolates gradient peaks,
+votes for a line and robustly refits it. Four physical lines are required to rectify the card before
+fitting the print. Weak, short or competing transitions can lead to abstention. Residuals describe
+the fit to the image, not physical accuracy. Check for foil reflections, artwork that extends through
+the rim, stacked cards and shadows. For an independent check use known physical measurements.
+
 ## Existing tilt bursts
 
 The desk can also review three front crops from a bare-card Lab burst. Choose the view with the clearest
