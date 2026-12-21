@@ -5,14 +5,14 @@ const levels = {LIGHT:"Leicht", CLEAR:"Deutlich", SEVERE:"Stark"};
 const faces = ["front","back"], lights = ["diffuse","left","right"];
 const canvas = $("photo"), ctx = canvas.getContext("2d");
 const inputs = [...document.querySelectorAll("#edges input")];
-const W = 1260, H = 1760, center = [W/2,H/2];
+let W = 1260, H = 1760;
 let rows = [], item, ref, face = 0, light = 0, image, dirty = false, saving = false;
-let checked = [], zoom = 1, cx = center[0], cy = center[1], drag, marking = false;
+let checked = [], zoom = 1, cx = W/2, cy = H/2, drag, marking = false;
 let guides = true, overlay = false, generation = 0, loading = false;
 const images = new Map();
 const side = () => ref[faces[face]];
 const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
-const blank = () => ({borders:[50,50,50,50], marks:[], foil:"UNKNOWN"});
+const blank = () => ({borders:Array(4).fill(item.tilt?20:50), marks:[], foil:"UNKNOWN"});
 const statusText = (message,warn=false) => {
   $("state").textContent=message;
   $("state").classList.toggle("warn",warn);
@@ -35,10 +35,11 @@ function list() {
   $("count").textContent=count+" offen · "+(rows.length-count)+" geprüft";
   $("empty").hidden=!!rows.length;
   $("list").replaceChildren();
-  for(const row of rows.filter(r=>r.sample.toLowerCase().includes($("filter").value.toLowerCase()))) {
-    const b=button(row.sample,()=>openItem(row.id));
+  const query=$("filter").value.trim().toLowerCase();
+  for(const row of rows.filter(r=>[r.sample,r.name].some(v=>v?.toLowerCase().includes(query)))) {
+    const b=button(row.tilt?row.name+" · "+row.sample:row.sample,()=>openItem(row.id));
     const info=document.createElement("small");
-    info.textContent=(row.reviewed?"Geprüft":"Offen")+" · "+new Date(row.createdAt).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    info.textContent=(row.reviewed?"Geprüft":"Offen")+(row.tilt?" · Kippserie":"")+" · "+new Date(row.createdAt).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
     b.classList.toggle("active",row.id===item?.id);
     b.append(info); $("list").append(b);
   }
@@ -58,12 +59,19 @@ async function openItem(id) {
   try {
     item=id?await api("/api/"+id):{sample:"TEST-01",revision:0};
     images.clear();
-    dirty=false; checked=[!!item.reviewed,!!item.reviewed];
-    ref=item.reference||{sample:item.sample,grade:null,front:blank(),back:blank()};
+    [W,H]=item.tilt?[504,704]:[1260,1760];
+    dirty=false; checked=Array(item.tilt?1:2).fill(!!item.reviewed);
+    ref=item.reference||{sample:item.sample,grade:null,front:blank(),back:item.tilt?null:blank()};
+    $("faces").hidden=$("grade").parentElement.hidden=!!item.tilt;
+    [...$("lights").children].forEach((b,i)=>b.textContent=item.tilt?"Winkel "+(i+1):["Diffus","Links","Rechts"][i]);
+    inputs.forEach(input=>input.max=item.tilt?72:180);
+    $("edgeHint").textContent=item.tilt
+      ?"In Winkel 1 die Linien zur inneren Druckkante ziehen. Start bei 20 px. Bei abgeschnittenen Rändern „Kein Messrand“ wählen."
+      :"Linien zur inneren Druckkante ziehen. Die Werte starten bei 50 Pixeln.";
     $("grade").value=ref.grade??""; $("sample").value=ref.sample;
     face=0;light=0;overlay=false;guides=true;marking=false;
     list(); fit(); loadPhoto(); render(); $("fields").scrollTop=0;
-    statusText(!id?"Übung · wird nicht gespeichert":item.reviewed?"Referenz gespeichert":"Offene Aufnahme");
+    statusText(!id?"Übung · wird nicht gespeichert":item.reviewed?"Referenz gespeichert":item.tilt?"Kippserie · nur Vorderseite":"Offene Aufnahme");
   } catch(e) {statusText(e.message,true)}
   finally {loading=false;$("fields").inert=false;controls()}
 }
@@ -75,12 +83,12 @@ function changed(recheck=true) {
 }
 function controls(){
   if(!item) return;
-  $("progress").textContent=checked.filter(Boolean).length+" / 2 geprüft";
+  $("progress").textContent=checked.filter(Boolean).length+" / "+checked.length+" geprüft";
   $("checked").checked=checked[face];
   $("checked").disabled=!image;
   $("compare").hidden=!item.automatic||dirty;
   $("overlay").textContent=overlay?"Vorschläge ausblenden":"Vorschläge zeigen";
-  $("save").textContent=checked.every(Boolean)?(item.id?"Referenz speichern":"Übung auswerten"):"Andere Seite prüfen";
+  $("save").textContent=item.tilt||checked.every(Boolean)?(item.id?"Referenz speichern":"Übung auswerten"):"Andere Seite prüfen";
   $("save").disabled=saving||loading||!image||!checked[face]||(!dirty&&item.reviewed);
   $("next").disabled=saving;
   $("add").textContent=marking?"Ins Foto klicken · Abbrechen":"Stelle markieren";
@@ -115,13 +123,14 @@ function render(){
   });
   if(item.automatic&&!dirty) {
     const a=item.automatic[faces[face]];
-    const d=[a.marks.length+" Vorschläge · "+f.marks.length+" bestätigte Stellen"];
+    $("overlay").hidden=!!item.tilt&&!a.borders;
+    const d=item.tilt?["Kippserie · keine automatische Schadensprüfung"]:[a.marks.length+" Vorschläge · "+f.marks.length+" bestätigte Stellen"];
     if(f.borders&&a.borders) {
       const percent=(b,i)=>100*b[i]/(b[i]+b[i+1]);
       const delta=i=>Math.abs(percent(a.borders,i)-percent(f.borders,i)).toFixed(1).replace(".",",");
       d.push("Abweichung in Prozentpunkten", "Links/rechts "+delta(0)+" · Oben/unten "+delta(2));
     } else d.push("Zentrierung nicht vergleichbar");
-    if(!face) d.push("Finish der App · "+[...$("foil").options].find(o=>o.value===a.foil).text);
+    if(!face) d.push((item.tilt?"Finish im Kippmodell · ":"Finish der App · ")+[...$("foil").options].find(o=>o.value===a.foil).text);
     $("summary").textContent=d.join("\n");
   }
   controls(); measure(); draw();
@@ -157,9 +166,10 @@ function loadPhoto(){
   const n=++generation;image=null;
   if(!item.id){image=target();return}
   // Keep the current card in RAM so cycling between the three lights has no network round trip.
-  const key=faces[face]+"-"+lights[light];
-  for(const angle of [lights[light], ...lights]) {
-    const name=faces[face]+"-"+angle;
+  const photoKey=i=>item.tilt?"angle-"+(i+1):faces[face]+"-"+lights[i];
+  const key=photoKey(light);
+  for(const angle of [light,0,1,2]) {
+    const name=photoKey(angle);
     if(images.has(name))continue;
     const img=new Image();
     images.set(name,img);
@@ -197,7 +207,7 @@ function draw(){
       ctx.stroke();
     }
     ctx.lineWidth=2;
-    f.marks.forEach((m,i)=>{
+    (f.marks??[]).forEach((m,i)=>{
       const u=x+m.x*s,v=y+m.y*s;
       ctx.beginPath();ctx.arc(u,v,auto?15:11,0,2*Math.PI);ctx.stroke();
       if(!auto){ctx.font="bold 13px system-ui";ctx.fillStyle="white";ctx.fillText(i+1,u+13,v-9)}
@@ -206,7 +216,7 @@ function draw(){
   ctx.shadowColor="#151119";ctx.shadowBlur=3;
   plot(side(),false);if(overlay&&!dirty)plot(item.automatic[faces[face]],true);
 }
-function fit(){zoom=1;[cx,cy]=center;draw()}
+function fit(){zoom=1;cx=W/2;cy=H/2;draw()}
 function zoomAt(mult,u=canvas.clientWidth/2,v=canvas.clientHeight/2){
   const {s,w,h}=geometry(),z=clamp(zoom*mult,1,18);
   if(z===1)return fit();
@@ -241,7 +251,7 @@ canvas.onpointermove=e=>{
   } else if(drag.edge<0){cx=clamp(drag.cx-(e.offsetX-drag.x)/s,0,W);cy=clamp(drag.cy-(e.offsetY-drag.y)/s,0,H)}
   else {
     const u=(e.offsetX-x)/s,v=(e.offsetY-y)/s;
-    side().borders[drag.edge]=clamp(Math.round([u,W-u,v,H-v][drag.edge]),1,180);
+    side().borders[drag.edge]=clamp(Math.round([u,W-u,v,H-v][drag.edge]),1,Number(inputs[drag.edge].max));
     changed();measure();
   }
   draw();
@@ -249,7 +259,7 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=()=>drag=null;
 new ResizeObserver(draw).observe(canvas);
 function switchView(next,angle) {
-  if(!item||saving||loading)return;
+  if(!item||saving||loading||(item.tilt&&next!==0))return;
   drag=null;marking=false;overlay=false;
   if(face!==next){face=next;fit()}
   light=angle;loadPhoto();render();
@@ -317,9 +327,15 @@ $("stats").onclick=async()=>{
   try {
     const m=await api("/metrics");
     area.replaceChildren();
-    line(m.cards+" Karten · "+m.records+" geprüfte Aufnahmen","h3");
+    if(m.tilts.records||rows.some(r=>r.tilt)){
+      line("Kippserien · "+m.tilts.records+" geprüfte Vorderseiten","h3");
+      if(m.tilts.classified)line("Finish im Kippmodell · "+m.tilts.correct+" von "+m.tilts.classified+" stimmen mit deiner Bewertung überein.");
+      line("Diese Archivbilder zählen separat. Für feine Kratzer und exakte Außenkanten reicht die Auflösung nur bedingt.");
+    }
+    line("Sechs-Foto-Modus · "+m.cards+" Karten · "+m.records+" geprüfte Aufnahmen","h3");
     if(!m.records){
-      line("Die erste gespeicherte Referenz startet die Auswertung. Die Übungskarte bleibt außen vor.");
+      line("Noch keine vollständige Aufnahme mit Vorder- und Rückseite geprüft.");
+      return;
     } else {
       line("Finish · "+m.correct+" von "+m.classified+" Entscheidungen richtig, "+m.unsure+" unklar.");
       line("Schäden · "+m.matched+" von "+m.expected+" bestätigten Stellen erkannt. "+

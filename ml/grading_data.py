@@ -10,6 +10,7 @@ SAMPLE = re.compile("[A-Za-z0-9_-]{1,36}")
 SIDES = ("front", "back")
 LIGHTS = ("diffuse", "left", "right")
 NAMES = ["grading.json"] + [f"{side}-{light}.jpg" for side in SIDES for light in LIGHTS]
+TILT_IMAGES = ("angle-1.jpg", "angle-2.jpg", "angle-3.jpg")
 FOILS = {"STANDARD", "HOLO", "REVERSE", "FULL", "UNKNOWN"}
 
 
@@ -22,25 +23,29 @@ def check(ok):
         raise ValueError("Invalid grading record")
 
 
-def validate_face(face, automatic=False):
+def validate_face(face, automatic=False, tilt=False):
     check(isinstance(face, dict) and set(face) == {"borders", "marks", "foil"})
     b = face["borders"]
-    check(b is None or isinstance(b, list) and len(b) == 4 and all(integer(n, 1, 180) for n in b))
+    check(b is None or isinstance(b, list) and len(b) == 4 and all(integer(n, 1, 72 if tilt else 180) for n in b))
     check(face["foil"] in FOILS)
     marks = face["marks"]
     check(isinstance(marks, list) and len(marks) <= 128)
     for m in marks:
         check(isinstance(m, dict) and set(m) == {"type", "x", "y", "light", "verdict"})
-        check(integer(m["x"], 0, 1259) and integer(m["y"], 0, 1759) and integer(m["light"], 0, 2))
+        check(integer(m["x"], 0, 503 if tilt else 1259) and integer(m["y"], 0, 703 if tilt else 1759) and integer(m["light"], 0, 2))
         check(m["type"] in ("LINE", "SURFACE", "CORNER", "EDGE"))
         check(m["verdict"] in (("CHECK",) if automatic else ("LIGHT", "CLEAR", "SEVERE")))
 
 
-def validate_reference(ref):
+def validate_reference(ref, tilt=False):
     check(isinstance(ref, dict) and set(ref) == {"front", "back", "grade", "sample"})
     check(isinstance(ref["sample"], str) and SAMPLE.fullmatch(ref["sample"]))
     check(ref["grade"] is None or type(ref["grade"]) in (int, float) and
           1 <= ref["grade"] <= 10 and (ref["grade"] * 2) % 1 == 0)
+    if tilt:
+        check(ref["back"] is None and ref["grade"] is None)
+        validate_face(ref["front"], tilt=True)
+        return
     for side in SIDES:
         validate_face(ref[side])
     check(ref["back"]["foil"] == "UNKNOWN")

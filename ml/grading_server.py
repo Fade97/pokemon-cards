@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from grading_metrics import summarize
-from grading_data import ID, NAMES, validate_reference
+from grading_data import ID, NAMES, TILT_IMAGES, validate_reference
 
 ASSETS = Path(__file__).parent / "grading"
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
@@ -31,20 +31,34 @@ def init():
             saved_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id, revision))""")
 
 
-def record(ident):
-    folder = INBOX / ident
-    if not ID.fullmatch(ident) or folder.is_symlink() or not all((folder / f).is_file() for f in NAMES):
+def collections():
+    return (INBOX, INBOX.parent / "grading-tilts")
+
+
+def files(ident):
+    if not ID.fullmatch(ident):
         raise FileNotFoundError()
-    return json.loads((folder / NAMES[0]).read_bytes())
+    for root in collections():
+        folder = root / ident
+        if not folder.exists():
+            continue
+        names = NAMES if root == INBOX else ("tilt.json", *TILT_IMAGES)
+        if folder.is_symlink() or any((folder / f).is_symlink() or not (folder / f).is_file() for f in names):
+            raise FileNotFoundError()
+        return folder, names
+    raise FileNotFoundError()
 
 
 def describe(ident, db, detail=True):
-    doc = record(ident)
+    folder, names = files(ident)
+    doc = json.loads((folder / names[0]).read_bytes())
     row = db.execute("SELECT revision,reference FROM reviews WHERE id=? ORDER BY revision DESC LIMIT 1",
                      (ident,)).fetchone()
     ref = json.loads(row[1]) if row else None
     result = dict(id=ident, sample=ref["sample"] if ref else doc["sample"], createdAt=doc["createdAt"],
                   reviewed=bool(ref), revision=row[0] if row else 0)
+    if names[0] == "tilt.json":
+        result.update(tilt=True, name=doc["name"])
     if detail:
         result.update(reference=ref, device=doc["device"])
         if ref:
@@ -53,10 +67,11 @@ def describe(ident, db, detail=True):
 
 
 def save(ident, revision, reference):
-    validate_reference(reference)
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        if type(revision) is not int or describe(ident, db)["revision"] != revision:
+        current = describe(ident, db, False)
+        validate_reference(reference, tilt=current.get("tilt", False))
+        if type(revision) is not int or current["revision"] != revision:
             raise Conflict()
         db.execute("INSERT INTO reviews(id, revision, reference) VALUES (?, ?, ?)",
                    (ident, revision + 1, json.dumps(reference, allow_nan=False)))
@@ -92,10 +107,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and path in ("/api", "/metrics"):
             with closing(sqlite3.connect(DB)) as db:
                 items = []
-                for folder in INBOX.iterdir():
-                    if ID.fullmatch(folder.name):
+                ids = {f.name for root in collections() if root.is_dir() for f in root.iterdir()}
+                for ident in ids:
+                    if ID.fullmatch(ident):
                         try:
-                            items.append(describe(folder.name, db, path == "/metrics"))
+                            items.append(describe(ident, db, path == "/metrics"))
                         except FileNotFoundError:
                             continue
             if path == "/metrics":
@@ -106,10 +122,10 @@ class Handler(BaseHTTPRequestHandler):
             raise FileNotFoundError()
         ident = parts[2]
         if len(parts) == 4:
-            if self.command != "GET" or parts[3] not in NAMES[1:]:
+            folder, names = files(ident)
+            if self.command != "GET" or parts[3] not in names[1:]:
                 raise FileNotFoundError()
-            record(ident)
-            return self.send(200, (INBOX / ident / parts[3]).read_bytes(), "image/jpeg")
+            return self.send(200, (folder / parts[3]).read_bytes(), "image/jpeg")
         if self.command == "GET":
             with closing(sqlite3.connect(DB)) as db:
                 return self.send(200, describe(ident, db))

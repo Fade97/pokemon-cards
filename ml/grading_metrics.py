@@ -46,6 +46,13 @@ def estimate(errors):
 
 
 def summarize(records):
+    # Archive crops use different optics and have neither backs nor a damage detector.
+    tilts = [r for r in records if r.get("tilt")]
+    records = [r for r in records if not r.get("tilt")]
+    labelled = [r for r in tilts if r["reference"]["front"]["foil"] != "UNKNOWN"]
+    tilt_results = dict(records=len(tilts), classified=len(labelled),
+                        correct=sum(r["reference"]["front"]["foil"] == r["automatic"]["front"]["foil"]
+                                    for r in labelled))
     devices = defaultdict(lambda: {axis: defaultdict(list) for axis in ("frontX", "frontY", "backX", "backY")})
     copies = set()
     correct = classified = unsure = expected = proposed = matched = 0
@@ -70,6 +77,6 @@ def summarize(records):
                         widths = face["borders"]
                         return 100 * widths[i] / (widths[i] + widths[i + 1])
                     axes[side + axis][ref["sample"]].append(share(a) - share(b))
-    return dict(cards=len(copies), records=len(records), correct=correct, classified=classified, unsure=unsure,
+    return dict(tilts=tilt_results, cards=len(copies), records=len(records), correct=correct, classified=classified, unsure=unsure,
                 expected=expected, proposed=proposed, matched=matched,
                 devices={device: {k: estimate(v) for k, v in axes.items()} for device, axes in devices.items()})

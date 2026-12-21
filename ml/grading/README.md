@@ -32,6 +32,25 @@ one-to-one pairing on the same face and type within 40 rectified pixels. Nothing
 automatically. Only rectified crops are available for review, so this dataset cannot validate raw corner
 localization or recover detail lost during resampling or JPEG compression.
 
+## Existing tilt bursts
+
+The desk can also review three front crops from a bare-card Lab burst. Select **Winkel 1** for the
+rim measurement and use 1/2/3 to inspect changes in reflection. The guides start at 20 px. Choose
+**Kein Messrand** if the physical rim is clipped. Positions use the native 504×704 crop and each mark's
+`light` records the selected angle (0–2). The crop may move slightly between angles. Fine scratches
+cannot be ruled out from these images. Check the front once to save. Back and grade remain null.
+
+For a local import, pass the rim audit directory, a private JSON selection and the destination next to
+`grading-inbox` to `python ml/grading_tilts.py AUDIT SELECTION DATA/grading-tilts`. The selection is an array
+of objects with `source` (audit input burst ID), `name` (display name) and `frames` (three distinct crop
+indices from 0 to 7, reference image first). The importer copies the original JPEGs. Repeating the
+same import is safe and a changed selection for an existing burst is rejected.
+
+After saving, the desk compares the finish with the audit's held-out three-class rim prediction and,
+where measurable, the printed margins with a simple edge estimate on the first crop. There is no
+automatic damage prediction for these bursts. Tilt finish agreement is reported separately. These
+references never enter the six-photo metrics or device corrections.
+
 ## Operation
 
 - The dedicated Lab Worker and pairing are described in [private burst sync](../bursts/README.md).

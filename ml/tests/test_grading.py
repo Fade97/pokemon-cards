@@ -84,3 +84,42 @@ def test_calibration_groups_repeated_shots_and_checks_position():
     stats = summarize(rows)
     assert stats["matched"] == 12 and stats["proposed"] == 36
     assert stats["devices"]["phone"]["frontX"] == dict(cards=5, correction=-3, mae=3, heldOut=0)
+
+
+def test_front_only_tilt_review(tmp_path, monkeypatch):
+    from grading_metrics import summarize
+    from grading_tilts import add
+
+    monkeypatch.setattr(web, "INBOX", tmp_path / "grading-inbox")
+    monkeypatch.setattr(web, "DB", tmp_path / "reviews.sqlite")
+    web.init()
+    source = tmp_path / "burst"
+    source.mkdir()
+    frames = [{"crop": f"crop-{i:02}.jpg"} for i in range(8)]
+    burst = dict(id=source.name, createdAt="2026-10-01T10:00:00Z", device="test", holder="bare", frames=frames)
+    (source / "burst.json").write_text(json.dumps(burst))
+    indices = [5, 0, 3]
+    for i in indices:
+        Image.new("RGB", (504, 704), (i*30, 30, 80)).save(source / frames[i]["crop"])
+    root = tmp_path / "grading-tilts"
+    ident = add(root, source, indices, "Test", "A-1", "REVERSE")
+    assert add(root, source, indices, "Test", "A-1", "REVERSE") == ident
+    for i, name in zip(indices, data.TILT_IMAGES):
+        assert (root / ident / name).read_bytes() == (source / frames[i]["crop"]).read_bytes()
+    with sqlite3.connect(web.DB) as db:
+        item = web.describe(ident, db)
+        assert item["tilt"] and item["name"] == "Test" and "automatic" not in item
+    mark = dict(x=503, y=703, light=2, type="CORNER", verdict="LIGHT")
+    face = dict(borders=[21, 19, 20, 20], foil="REVERSE", marks=[mark])
+    ref = dict(front=face, back=None, grade=None, sample="A-1")
+    for bad in [dict(back=face), dict(grade=8), dict(front=dict(face, marks=[dict(mark, x=504)])),
+                dict(front=dict(face, borders=[20, 73, 20, 20]))]:
+        with pytest.raises(ValueError):
+            web.save(ident, 0, ref | bad)
+    with pytest.raises(ValueError):
+        data.validate_reference(ref)
+    saved = web.save(ident, 0, ref)
+    assert saved["reference"] == ref and saved["automatic"]["front"]["borders"] is None
+    stats = summarize([saved])
+    assert stats["tilts"] == dict(records=1, classified=1, correct=1)
+    assert stats["records"] == stats["expected"] == 0 and not stats["devices"]

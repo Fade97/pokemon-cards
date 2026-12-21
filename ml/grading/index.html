@@ -13,7 +13,7 @@
 <main>
  <nav>
   <div class="row"><h2>Aufnahmen</h2><button id="refresh" title="Aktualisieren" aria-label="Aktualisieren">↻</button></div>
-  <input id="filter" type="search" aria-label="Kartencode suchen" placeholder="Kartencode suchen">
+  <input id="filter" type="search" aria-label="Name oder Code suchen" placeholder="Name oder Code suchen">
   <p id="count"></p>
   <div id="list"></div>
   <p id="empty" hidden>In Foilark Dev die Kalibrierung einschalten und beide Seiten aufnehmen. Vulcan ruft neue Fotos alle fünf Minuten ab.</p>
@@ -26,19 +26,19 @@
   </div>
   <div id="stage"><canvas id="photo" aria-label="Kartenfoto mit verschiebbaren Messlinien und markierten Schäden"></canvas></div>
   <div class="zoom"><button id="minus" aria-label="Verkleinern">−</button><output id="scale"></output><button id="plus" aria-label="Vergrößern">+</button><button id="fit">Einpassen</button><button id="lines">Linien aus</button></div>
-  <div id="hint">Mausrad zum Zoomen · Bild oder Linien ziehen · 1 / 2 / 3 für Licht</div>
+  <div id="hint">Mausrad zum Zoomen · Bild oder Linien ziehen · 1 / 2 / 3 zum Bildwechsel</div>
  </section>
  <aside>
   <section id="fields">
    <div class="row"><h2 id="side"></h2><span id="progress"></span></div>
-   <label>Kartencode <input id="sample" pattern="[a-zA-Z0-9_-]{1,36}" required maxlength="36" title="Gleicher Code für dieselbe physische Karte"></label>
+   <label>Kartencode <input id="sample" pattern="[a-zA-Z0-9_\-]{1,36}" required maxlength="36" title="Gleicher Code für dieselbe physische Karte"></label>
    <p>Für dasselbe Exemplar immer denselben Code verwenden.</p>
    <div class="row"><h3>Zentrierung</h3><label><input id="none" type="checkbox"> Kein Messrand</label></div>
    <div id="edges">
     <div><label>Links<input type="number" min="1" max="180"></label><label>Rechts<input type="number" min="1" max="180"></label><output></output></div>
     <div><label>Oben<input type="number" min="1" max="180"></label><label>Unten<input type="number" min="1" max="180"></label><output></output></div>
    </div>
-   <p>Linien zur inneren Druckkante ziehen. Die Werte starten bei 50 Pixeln.</p>
+   <p id="edgeHint">Linien zur inneren Druckkante ziehen. Die Werte starten bei 50 Pixeln.</p>
    <label id="finishRow">Finish<select id="foil"><option value="UNKNOWN">Unklar</option><option value="STANDARD">Normal</option><option value="HOLO">Holo</option><option value="REVERSE">Reverse Holo</option><option value="FULL">Vollfolie</option></select></label>
    <h3>Schadstellen</h3>
    <div class="row"><select id="type" aria-label="Schadensart"></select><select id="severity" aria-label="Ausprägung"></select></div>
