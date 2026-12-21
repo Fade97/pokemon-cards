@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.fabianduerkop.cardindex.data.contributions.ContributionConsent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,6 +17,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ContributionConsentSettingsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun reviewOfferIsConsumedBeforeAnyAnswerAndDoesNotGrantConsent() {
+        val settings = AppSettings(context)
+        assertTrue(settings.takeReviewContributionPrompt())
+        assertFalse(settings.takeReviewContributionPrompt())
+
+        val reopened = AppSettings(context)
+        assertFalse(reopened.takeReviewContributionPrompt())
+        assertNull(reopened.contributionConsent)
+    }
+
+    @Test
+    fun reviewDoesNotAskCurrentContributorsOrUsersWhoTurnedSharingOff() {
+        val settings = AppSettings(context)
+        settings.acceptContributionConsent(ContributionConsent.VERSION)
+        assertFalse(settings.takeReviewContributionPrompt())
+
+        settings.stopContributing()
+        assertFalse(AppSettings(context).takeReviewContributionPrompt())
+    }
 
     @Test
     fun consentIsKeptInItsOwnFile() {

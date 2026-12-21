@@ -527,6 +527,9 @@
     <string name="scan_packs_waiting">Card languages download as soon as the phone is online.</string>
 
     <!-- Scan contributions (issue #14) -->
+    <string name="review_contribute_title">Help improve card recognition?</string>
+    <string name="review_contribute_body">Thanks for correcting that match. Would you like to share cropped images of the cards you scan and add from now on? They help us train and test the scanner.</string>
+    <string name="review_contribute_details">Learn more</string>
     <string name="contribute_section">Improve recognition</string>
     <string name="contribute_toggle">Contribute my scans</string>
     <string name="contribute_toggle_hint">Off by default. When on, the cropped picture of each card the app adds, automatically or after you confirm it in Review, is sent to help train and test the card recognition. The pictures are not published.</string>

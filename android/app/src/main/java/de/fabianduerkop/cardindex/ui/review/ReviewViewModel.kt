@@ -81,6 +81,7 @@ data class ReviewUndo(
 class ReviewViewModel(application: Application) : AndroidViewModel(application) {
     private val queue = ReviewQueueRepository(CardIndexDatabase.get(application), application.filesDir)
     private val contributions = application.appContainer.contributions
+    private val settings = application.appContainer.settings
     private val scanTarget = application.appContainer.scanTarget
 
     /** Where Confirm adds the card besides All Cards: the scan target chosen now (#139); null is All Cards only. */
@@ -138,6 +139,12 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
     private val _undo = MutableStateFlow<ReviewUndo?>(null)
     val undo: StateFlow<ReviewUndo?> = _undo.asStateFlow()
 
+    private val _showContributionPrompt = MutableStateFlow(false)
+    val showContributionPrompt = _showContributionPrompt.asStateFlow()
+
+    fun dismissContributionPrompt() {
+        _showContributionPrompt.value = false
+    }
 
     private class Progress(val busy: Set<Long>, val failed: Long?, val written: Set<Long>, val request: Request?)
 
@@ -285,6 +292,10 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
                         null
                     }
                     _undo.value = candidate?.let { ReviewUndo(confirmed, it, draft, contribution) }
+                    // Only a saved correction counts. Consent given later applies to future scans.
+                    if (predicted != null && settings.takeReviewContributionPrompt()) {
+                        _showContributionPrompt.value = true
+                    }
                 }
                 .onFailure {
                     Log.e(TAG, "confirming review item $id failed", it)
