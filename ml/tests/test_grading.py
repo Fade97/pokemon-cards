@@ -86,6 +86,25 @@ def test_calibration_groups_repeated_shots_and_checks_position():
     assert stats["devices"]["phone"]["frontX"] == dict(cards=5, correction=-3, mae=3, heldOut=0)
 
 
+def test_report_scenarios_are_separate_and_assume_light_marks(tmp_path):
+    from grading_metrics import report_scenarios
+
+    path = tmp_path / "grading-tag.json"
+    assert report_scenarios(path) == []
+    card = dict(cert="A1", name="Test", grade=9, front=[50, 50], back=[50, 55.5],
+                widthIn=2.48, heightIn=3.46, marksFront=[], marksBack=[])
+    wear = dict(card, cert="A2", marksFront=["corner"], marksBack=["edge", "line"])
+    path.write_text(json.dumps([card, wear]))
+    assert report_scenarios(path) == [
+        dict(card, ceiling=9, low=7, high=9),
+        dict(wear, ceiling=9, low=5, high=7),
+    ]
+    for bad in [[card, card], [dict(card, front=[50])], [dict(wear, grade=11)], [dict(wear, cert="../")]]:
+        path.write_text(json.dumps(bad))
+        with pytest.raises(ValueError):
+            report_scenarios(path)
+
+
 def test_front_only_tilt_review(tmp_path, monkeypatch):
     from grading_metrics import summarize
     from grading_tilts import add

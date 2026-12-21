@@ -32,6 +32,20 @@ one-to-one pairing on the same face and type within 40 rectified pixels. Nothing
 automatically. Only rectified crops are available for review, so this dataset cannot validate raw corner
 localization or recover detail lost during resampling or JPEG compression.
 
+## External report comparison
+
+The optional private file `grading-tag.json` next to `grading-inbox` supplies the TAG section
+of **Auswertung**. Select a card name to see both sides and follow its link to the original images.
+The desk makes no automatic requests to TAG. Each JSON array entry has a unique `cert`, a display
+`name`, a numeric `grade`, dimensions `widthIn` and `heightIn` in inches, and `front` and `back`
+arrays giving the left and top percentages. The two string arrays `marksFront` and `marksBack`
+describe individual wear or print findings. Exclude centering from those arrays to count it only once.
+
+The simulation applies the Develop rubric from `Inspection.kt` to the published centering and
+assumes a LIGHT verdict for each listed finding. The reports don't supply equivalent severity
+labels. This checks the scoring assumption only. It cannot measure image detection accuracy.
+External examples never enter the review queue, device corrections or damage matching.
+
 ## Aligning a tilted card
 
 - If the crop differs from the physical outline, select **Kartenrand** first. Place the yellow guides

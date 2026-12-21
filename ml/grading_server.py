@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from grading_data import ID, LIGHTS, NAMES, TILT_IMAGES, TILT_PAD, validate_guides, validate_reference
-from grading_metrics import summarize
+from grading_metrics import report_scenarios, summarize
 
 ASSETS = Path(__file__).parent / "grading"
 STATIC = {"/guides.js": ("guides.js", "text/javascript"),
@@ -157,7 +157,12 @@ class Handler(BaseHTTPRequestHandler):
                         except FileNotFoundError:
                             continue
             if path == "/metrics":
-                return self.send(200, summarize([row for row in items if row["reviewed"]]))
+                metrics = summarize([row for row in items if row["reviewed"]])
+                try:
+                    metrics["tag"] = report_scenarios(INBOX.parent / "grading-tag.json")
+                except (OSError, ValueError):
+                    metrics["tag"] = None
+                return self.send(200, metrics)
             return self.send(200, sorted(items, key=lambda x: (x["reviewed"], -x["createdAt"])))
         parts = path.split("/")
         if len(parts) not in (3, 4) or parts[1] != "api" or not ID.fullmatch(parts[2]):

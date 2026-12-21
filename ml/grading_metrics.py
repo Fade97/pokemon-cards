@@ -1,9 +1,44 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exploratory calibration. The sampling unit for the offset fit is a physical copy."""
+import json
+import re
 from collections import defaultdict
 from statistics import mean, median
 
-from grading_data import SIDES
+from grading_data import SIDES, check
+
+
+def report_scenarios(path):
+    """Compare published measurements with Inspection.kt's Dev rubric, without fitting it."""
+    if path.is_symlink() or not path.is_file():
+        return []
+    reports = json.loads(path.read_bytes())
+    check(isinstance(reports, list))
+    seen = set()
+    result = []
+    for r in reports:
+        check(isinstance(r, dict) and set(r) == {
+            "cert", "name", "grade", "front", "back", "widthIn", "heightIn", "marksFront", "marksBack"})
+        cert = r["cert"]
+        check(isinstance(cert, str) and re.fullmatch("[A-Z0-9]+", cert) and cert not in seen)
+        seen.add(cert)
+        check(isinstance(r["name"], str) and r["name"])
+        check(type(r["grade"]) in (int, float) and 1 <= r["grade"] <= 10)
+        for key in ("widthIn", "heightIn"):
+            check(type(r[key]) in (int, float) and 0 < r[key] < 100)
+        for key in SIDES:
+            check(isinstance(r[key], list) and len(r[key]) == 2)
+            check(all(type(n) in (int, float) and 0 < n < 100 for n in r[key]))
+        for key in ("marksFront", "marksBack"):
+            check(isinstance(r[key], list) and all(isinstance(s, str) and s for s in r[key]))
+        # Kotlin rounds positive halves up before taking the maximum over both sides.
+        offset = max(abs(int(n + .5) - 50) for n in r["front"] + r["back"])
+        ceiling = 10 - sum(offset > threshold for threshold in (5, 10, 15, 20))
+        # Hypothesis only. TAG does not assign our verdicts to its annotations.
+        light = len(r["marksFront"]) + len(r["marksBack"])
+        upper = max(2, min(ceiling, 10 - light))
+        result.append(dict(r, ceiling=ceiling, low=max(1, upper - 2), high=upper))
+    return result
 
 
 def matches(proposals, labels):

@@ -558,6 +558,53 @@ window.onbeforeunload=e=>{if(dirty&&item.id){e.preventDefault();e.returnValue=""
 $("fields").inert=true;
 refresh();
 setInterval(refresh,60000);
+function showReports(area,reports,line,format){
+  if(reports===null)return line("TAG-Vergleich konnte nicht geladen werden. Bitte die lokale Datei prüfen.");
+  if(!reports?.length)return;
+  line("TAG-Vergleich · "+reports.length+" Karten","h3");
+  const below=reports.filter(r=>r.high<r.grade).length;
+  line("Bei "+below+" von "+reports.length+" Karten liegt die TAG-Note über unserer Spanne, wenn jede gemeldete Schadstelle als leicht zählt.");
+  line("Die Simulation nutzt die Zentrierung beider Seiten. Die Schwere der Schäden ist eine Annahme. Der Vergleich hat keinen Einfluss auf deine Kalibrierung.");
+  const table=document.createElement("table"),detail=document.createElement("section");
+  table.id="reports";
+  detail.id="reportDetail";
+  detail.setAttribute("aria-live","polite");
+  const head=table.createTHead().insertRow();
+  for(const name of ["Karte","Stellen","TAG","Simulation"]){
+    const th=document.createElement("th");th.textContent=name;head.append(th);
+  }
+  const body=table.createTBody(),detailRow=document.createElement("tr");
+  const detailCell=detailRow.insertCell();
+  detailCell.colSpan=head.cells.length;
+  detailCell.append(detail);
+  function show(r,selected){
+    for(const b of table.querySelectorAll("button"))b.setAttribute("aria-pressed",b===selected);
+    selected.closest("tr").after(detailRow);
+    detail.replaceChildren();
+    const link=document.createElement("a");
+    link.href="https://my.taggrading.com/card/"+encodeURIComponent(r.cert);
+    link.target="_blank";link.rel="noopener noreferrer";
+    link.textContent=r.name+" · Bilder und TAG-Bericht öffnen ↗";
+    detail.append(link);
+    const note=text=>{const p=document.createElement("p");p.textContent=text;detail.append(p)};
+    note(format(r.widthIn*25.4)+" × "+format(r.heightIn*25.4)+" mm · Höchstnote allein nach Zentrierung "+r.ceiling);
+    const pair=n=>format(n)+" / "+format(100-n);
+    for(const [label,[x,y],marks] of [["Vorne",r.front,r.marksFront],["Hinten",r.back,r.marksBack]]){
+      note(label+" · Links/rechts "+pair(x)+" · Oben/unten "+pair(y));
+      note(marks.join(" · ")||"Keine bewertungsrelevante Schadstelle gemeldet.");
+    }
+  }
+  for(const r of reports){
+    const row=body.insertRow(),b=button(r.name,()=>show(r,b));
+    b.setAttribute("aria-controls",detail.id);
+    row.insertCell().append(b);
+    for(const v of [r.marksFront.length+r.marksBack.length,format(r.grade),r.low+"–"+r.high]){
+      row.insertCell().textContent=v;
+    }
+  }
+  area.append(table);
+  show(reports[0],table.querySelector("button"));
+}
 $("stats").onclick=async()=>{
   const area=$("metrics");
   area.textContent="Laden …";
@@ -577,12 +624,11 @@ $("stats").onclick=async()=>{
     line("Sechs-Foto-Modus · "+m.cards+" Karten · "+m.records+" geprüfte Aufnahmen","h3");
     if(!m.records){
       line("Noch keine vollständige Aufnahme mit Vorder- und Rückseite geprüft.");
-      return;
-    } else {
-      line("Finish · "+m.correct+" von "+m.classified+" Entscheidungen richtig, "+m.unsure+" unklar.");
-      line("Schäden · "+m.matched+" von "+m.expected+" bestätigten Stellen erkannt. "+
-        (m.proposed-m.matched)+" zusätzliche Vorschläge. Gleiche Art und höchstens 40 Pixel Abstand zählen als Treffer.");
+      return showReports(area,m.tag,line,format);
     }
+    line("Finish · "+m.correct+" von "+m.classified+" Entscheidungen richtig, "+m.unsure+" unklar.");
+    line("Schäden · "+m.matched+" von "+m.expected+" bestätigten Stellen erkannt. "+
+      (m.proposed-m.matched)+" zusätzliche Vorschläge. Gleiche Art und höchstens 40 Pixel Abstand zählen als Treffer.");
     if(m.assisted)line(m.assisted+" Seiten mit übernommenen Randvorschlägen sind vom Zentrierungsfehler ausgenommen.");
     for(const [device,axes] of Object.entries(m.devices)){
       line("Zentrierung · "+device,"h3");
@@ -599,5 +645,6 @@ $("stats").onclick=async()=>{
     }
     line("Ab fünf verschiedenen Kartencodes pro Gerät und Messrichtung wird eine Korrektur in Prozentpunkten geschätzt. Wiederholungen derselben Karte zählen gemeinsam.");
     line("Der Testfehler gibt die mittlere absolute Abweichung an, wenn die jeweils getestete Karte beim Schätzen ausgelassen wird. Die App übernimmt diese Werte nicht automatisch.");
+    showReports(area,m.tag,line,format);
   }catch(e){area.textContent=e.message}
 };

@@ -69,6 +69,18 @@ dialog table{border-collapse:collapse;width:100%;margin:12px 0}
 dialog th,dialog td{border-bottom:1px solid var(--edge);text-align:right;padding:8px 5px}
 dialog th:first-child,dialog td:first-child{text-align:left}
 dialog h3{margin-top:20px}
+#reports td{padding-block:3px}
+#reports button{padding:4px 8px;min-height:32px;text-align:left;border-color:transparent;color:var(--accent)}
+#reportDetail{padding:14px;background:var(--soft);border-radius:8px}
+#reportDetail a{color:var(--accent);font-weight:600;text-underline-offset:3px}
+#reportDetail p{margin:4px 0 0}
+#reportDetail p:nth-of-type(even){margin-top:12px;color:var(--ink);font-weight:600}
+@media(max-width:500px){
+  #results{padding:14px}
+  #reports{font-size:13px}
+  #reports th,#reports td{padding-inline:3px}
+  #reports button{font-size:13px;padding-inline:3px}
+}
 #photo:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
 #layers button{flex:1}
 #edgeHint{margin:8px 0}
