@@ -123,3 +123,25 @@ def test_front_only_tilt_review(tmp_path, monkeypatch):
     stats = summarize([saved])
     assert stats["tilts"] == dict(records=1, classified=1, correct=1)
     assert stats["records"] == stats["expected"] == 0 and not stats["devices"]
+
+
+def test_perspective_review_uses_only_selected_crop(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "INBOX", tmp_path)
+    monkeypatch.setattr(web, "DB", tmp_path / "reviews.sqlite")
+    web.init()
+    ident = sample(tmp_path).name
+    blank = dict(borders=None, foil="UNKNOWN", marks=[])
+    straight = dict(inner=[[50, 50]] * 4, outer=[[0, 0]] * 4)
+    angled = dict(inner=[[44.5, 50], [50, 52], [49, 51], [48, 47]], outer=[[4, -2], [1, 7], [5, 2], [-3, 5]])
+    alignment = dict(primary=1, disabled=False, photos=[straight, angled, straight])
+    face = dict(blank, borders=[47.25, 51, 50, 47.5], alignment=alignment)
+    ref = dict(front=face, back=blank, sample="TEST", grade=None)
+    assert web.save(ident, 0, ref)["reference"] == ref
+    for bad in (dict(primary=0), dict(primary=3), dict(disabled=True), dict(photos=[angled]),
+                dict(photos=[straight, angled, dict(straight, outer=[[181, 0]] * 4)])):
+        with pytest.raises(ValueError):
+            web.save(ident, 1, dict(ref, front=dict(face, alignment=alignment | bad)))
+    with pytest.raises(ValueError):
+        data.validate_face(face, automatic=True)
+    for skip in (dict(primary=None), dict(disabled=True)):
+        data.validate_face(dict(face, borders=None, alignment=alignment | skip))

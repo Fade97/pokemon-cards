@@ -65,15 +65,13 @@ async function openItem(id) {
     $("faces").hidden=$("grade").parentElement.hidden=!!item.tilt;
     [...$("lights").children].forEach((b,i)=>b.textContent=item.tilt?"Winkel "+(i+1):["Diffus","Links","Rechts"][i]);
     inputs.forEach(input=>input.max=item.tilt?72:180);
-    $("edgeHint").textContent=item.tilt
-      ?"In Winkel 1 die Linien zur inneren Druckkante ziehen. Start bei 20 px. Bei abgeschnittenen Rändern „Kein Messrand“ wählen."
-      :"Linien zur inneren Druckkante ziehen. Die Werte starten bei 50 Pixeln.";
+    for(const f of [ref.front,ref.back])if(f)prepare(f,!!item.reference);
     $("grade").value=ref.grade??""; $("sample").value=ref.sample;
-    face=0;light=0;overlay=false;guides=true;marking=false;
-    list(); fit(); loadPhoto(); render(); $("fields").scrollTop=0;
+    face=0;light=alignment().primary??0;layer="inner";selection=drag=null;overlay=false;guides=true;marking=false;
+    image=null;list(); fit(); loadPhoto(); render(); $("fields").scrollTop=0;
     statusText(!id?"Übung · wird nicht gespeichert":item.reviewed?"Referenz gespeichert":item.tilt?"Kippserie · nur Vorderseite":"Offene Aufnahme");
   } catch(e) {statusText(e.message,true)}
-  finally {loading=false;$("fields").inert=false;controls()}
+  finally {loading=false;$("fields").inert=false;controls();draw()}
 }
 function changed(recheck=true) {
   if(recheck) checked[face]=false;
@@ -93,16 +91,118 @@ function controls(){
   $("next").disabled=saving;
   $("add").textContent=marking?"Ins Foto klicken · Abbrechen":"Stelle markieren";
   $("add").setAttribute("aria-pressed",marking);
-  canvas.classList.toggle("mark",marking);
+  updateCursor();
   $("lines").textContent=guides?"Linien aus":"Linien an";
 }
 function ratio(a,b){ const v=Math.round(100*a/(a+b)); return v+" / "+(100-v) }
+let layer="inner",selection=null;
+const alignment=()=>side().alignment;
+const photo=()=>alignment().photos[light];
+const initial=()=>Guides.straight(blank().borders);
+function prepare(f,legacy){
+  if(f.alignment)return;
+  f.alignment={primary:legacy&&f.borders?0:null,disabled:!!legacy&&!f.borders,
+    photos:[f.borders?Guides.straight(f.borders):initial(),initial(),initial()]};
+  if(!legacy)f.borders=null;
+}
+function updateBorders(){
+  const {primary,disabled,photos}=alignment();
+  side().borders=disabled||primary===null?null:Guides.widths(photos[primary]);
+  changed();measure();draw();
+}
 function measure(){
-  const b=side().borders;
-  $("edges").hidden=!b;
-  if(!b) return;
-  inputs.forEach((input,i)=>{if(input!==document.activeElement)input.value=b[i]});
+  const {primary,disabled}=alignment();
+  $("alignment").hidden=disabled;
+  $("none").checked=disabled;
+  if(disabled)return;
+  $("outer").setAttribute("aria-pressed",layer==="outer");
+  $("inner").setAttribute("aria-pressed",layer==="inner");
+  $("edgeHint").textContent=layer==="outer"
+    ?"Gelbe Linien an die Außenkanten ziehen. Die Griffe neigen die Linien. Danach den Druckrand prüfen."
+    :"Blaue Linien an die Druckkante ziehen. Griffe zum Neigen ziehen. Jedes Foto hat eigene Linien.";
+  $("primary").textContent=primary===null?"Startwerte":"Messbild "+(primary+1);
+  $("choose").hidden=primary===light;
+  $("reset").title="Beide Ränder nur für dieses Bild zurücksetzen";
+  const b=Guides.widths(photo());
+  inputs.forEach((input,i)=>{if(input!==document.activeElement)input.value=Math.round(b[i]*10)/10});
   document.querySelectorAll("#edges output").forEach((out,i)=>out.textContent=ratio(b[i*2],b[i*2+1]));
+}
+function applyLine(hit,delta){
+  const max=item.tilt?72:180;
+  const pair=Guides.move(hit.pair,hit.handle,delta,layer==="inner"?1:-max,max);
+  photo()[layer][hit.edge]=pair;
+  if(layer==="inner"&&alignment().primary===null)alignment().primary=light;
+  updateBorders();
+}
+function screenLine(i,t,plane=layer){
+  const {x,y,s}=geometry();
+  const [u,v]=Guides.line(photo(),plane,i,t,W,H,Guides.projection(photo().outer,W,H));
+  return [x+u*s,y+v*s];
+}
+function visibleLayers(){
+  if(layer==="outer")return ["inner","outer"];
+  return photo().outer.every(p=>p.every(n=>n===0))?["inner"]:["outer","inner"];
+}
+function hitGuide(x,y){
+  if(!guides||alignment().disabled||marking)return null;
+  let hit=null,best=10;
+  for(const plane of visibleLayers()){
+    for(let i=0;i<4;i++){
+      if(plane===layer)for(const [handle,t] of Guides.handles.entries()){
+        const [u,v]=screenLine(i,t);
+        if(Math.hypot(u-x,v-y)<11)return {plane,edge:i,handle,t};
+      }
+      const [a,b]=screenLine(i,0,plane),[c,d]=screenLine(i,1,plane);
+      const t=clamp(((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2),0,1);
+      const dist=Math.hypot(a+t*(c-a)-x,b+t*(d-b)-y);
+      if(dist<=best){best=dist;hit={plane,edge:i,handle:null,t}}
+    }
+  }
+  return hit;
+}
+function pointerTarget(x,y){
+  const {s,x:left,y:top}=geometry();
+  const mark=side().marks.find(m=>m.light===light&&Math.hypot(x-left-m.x*s,y-top-m.y*s)<12);
+  return {mark,guide:mark?null:hitGuide(x,y)};
+}
+let pointer=null;
+function updateCursor(){
+  if(!image||loading||saving){canvas.style.cursor="";return}
+  if(marking){canvas.style.cursor="crosshair";return}
+  const target=drag||(pointer&&pointerTarget(...pointer));
+  canvas.style.cursor=target?.guide?(target.guide.edge<2?"ew-resize":"ns-resize"):
+    target?.mark?"move":drag?"grabbing":"grab";
+}
+function paintGuides(){
+  if(!guides||alignment().disabled)return;
+  const color=plane=>plane==="outer"?"#ffd05e":"#5ce5ee";
+  ctx.save();
+  for(const plane of visibleLayers()){
+    ctx.strokeStyle=color(plane);
+    ctx.setLineDash(plane===layer?[]:[5,5]);
+    for(let i=0;i<4;i++){
+      ctx.lineWidth=plane===layer&&selection?.edge===i?1.8:1;
+      ctx.beginPath();ctx.moveTo(...screenLine(i,0,plane));ctx.lineTo(...screenLine(i,1,plane));ctx.stroke();
+      if(plane!==layer)continue;
+      for(const [handle,t] of Guides.handles.entries()){
+        const active=selection?.edge===i&&selection.handle===handle;
+        ctx.beginPath();ctx.arc(...screenLine(i,t),active?6:5,0,Math.PI*2);
+        ctx.fillStyle=active?color(plane):"#211b23";ctx.fill();ctx.lineWidth=2;ctx.stroke();
+      }
+    }
+  }
+  if(drag?.guide){
+    const {edge,t}=drag.guide;
+    const {x,y,w,h,s}=geometry(),r=Math.min(74,w/5,h/5);
+    const [u,v]=screenLine(edge,t),[a,b]=screenLine(edge,0),[c,d]=screenLine(edge,1);
+    const mx=u<w/2?w-r-14:r+14,my=clamp(v,r+14,h-r-14);
+    const z=Math.max(4,5/s);
+    ctx.beginPath();ctx.arc(mx,my,r,0,Math.PI*2);ctx.fillStyle="#19161c";ctx.fill();ctx.stroke();ctx.clip();
+    ctx.drawImage(image,mx+(x-u)*z,my+(y-v)*z,W*s*z,H*s*z);
+    ctx.beginPath();ctx.moveTo(mx+(a-u)*z,my+(b-v)*z);ctx.lineTo(mx+(c-u)*z,my+(d-v)*z);
+    ctx.lineWidth=1;ctx.stroke();
+  }
+  ctx.restore();
 }
 function render(){
   const f=side();
@@ -111,21 +211,22 @@ function render(){
   }
   $("side").textContent=face?"Rückseite":"Vorderseite";
   $("checkLabel").textContent=$("side").textContent+" geprüft";
-  $("none").checked=!f.borders;
+
   $("foil").value=f.foil;$("finishRow").hidden=!!face;
   $("marks").replaceChildren();
   f.marks.forEach((m,i)=>{
     const row=document.createElement("div");row.className="row";
     row.append(button((i+1)+" · "+types[m.type]+" · "+levels[m.verdict],()=>{
-      light=m.light; cx=m.x;cy=m.y;zoom=5;loadPhoto();render();
+      cx=m.x;cy=m.y;zoom=5;switchView(face,m.light);
     }),button("Entfernen",()=>{f.marks.splice(i,1);changed();render()}));
     $("marks").append(row);
   });
   if(item.automatic&&!dirty) {
     const a=item.automatic[faces[face]];
-    $("overlay").hidden=!!item.tilt&&!a.borders;
+    $("overlay").hidden=!(light===0&&a.borders)&&!a.marks?.some(m=>m.light===light);
     const d=item.tilt?["Kippserie · keine automatische Schadensprüfung"]:[a.marks.length+" Vorschläge · "+f.marks.length+" bestätigte Stellen"];
     if(f.borders&&a.borders) {
+      d.push("Messbild "+(alignment().primary+1)+" im Vergleich zu Bild 1");
       const percent=(b,i)=>100*b[i]/(b[i]+b[i+1]);
       const delta=i=>Math.abs(percent(a.borders,i)-percent(f.borders,i)).toFixed(1).replace(".",",");
       d.push("Abweichung in Prozentpunkten", "Links/rechts "+delta(0)+" · Oben/unten "+delta(2));
@@ -190,16 +291,16 @@ function geometry(){
   return {s,x:w/2-cx*s,y:h/2-cy*s,w,h};
 }
 function draw(){
-  if(!item)return;
+  if(!item||!ref)return;
   const {s,x,y,w,h}=geometry(),d=devicePixelRatio;
   canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
   $("scale").textContent=Math.round(zoom*100)+"%";
-  if(!image||s<=0)return;
+  if(loading||!image||s<=0)return;
   ctx.drawImage(image,x,y,W*s,H*s);
   function plot(f,auto){
     ctx.strokeStyle=auto?"#ff8b67":"#5ce5ee";
     ctx.setLineDash(auto?[6,4]:[]);
-    if(guides&&f.borders) {
+    if(auto&&light===0&&guides&&f.borders) {
       const [l,r,t,b]=f.borders;
       ctx.beginPath();
       for(const u of [l,W-r]){ctx.moveTo(x+u*s,y-9);ctx.lineTo(x+u*s,y+H*s+9)}
@@ -208,12 +309,15 @@ function draw(){
     }
     ctx.lineWidth=2;
     (f.marks??[]).forEach((m,i)=>{
+      if(m.light!==light)return;
       const u=x+m.x*s,v=y+m.y*s;
       ctx.beginPath();ctx.arc(u,v,auto?15:11,0,2*Math.PI);ctx.stroke();
       if(!auto){ctx.font="bold 13px system-ui";ctx.fillStyle="white";ctx.fillText(i+1,u+13,v-9)}
     });
   }
   ctx.shadowColor="#151119";ctx.shadowBlur=3;
+  if(!drag)updateCursor();
+  paintGuides();
   plot(side(),false);if(overlay&&!dirty)plot(item.automatic[faces[face]],true);
 }
 function fit(){zoom=1;cx=W/2;cy=H/2;draw()}
@@ -223,9 +327,9 @@ function zoomAt(mult,u=canvas.clientWidth/2,v=canvas.clientHeight/2){
   cx=clamp(cx+(u-w/2)*(1-zoom/z)/s,0,W);cy=clamp(cy+(v-h/2)*(1-zoom/z)/s,0,H);
   zoom=z;draw();
 }
-canvas.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY)};
+canvas.onwheel=e=>{e.preventDefault();if(!drag)zoomAt(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY)};
 canvas.onpointerdown=e=>{
-  if(!image||saving||loading||e.button!==0)return;
+  if(!image||saving||loading||drag||e.button!==0)return;
   const {s,x,y}=geometry(),u=(e.offsetX-x)/s,v=(e.offsetY-y)/s;
   const f=side();
   if(marking){
@@ -233,35 +337,56 @@ canvas.onpointerdown=e=>{
     f.marks.push({type:$("type").value,verdict:$("severity").value,x:Math.floor(u),y:Math.floor(v),light});
     marking=false;changed();render();return;
   }
-  const mark=f.marks.find(m=>Math.hypot(u-m.x,v-m.y)*s<12);
-  let edge=-1;
-  if(guides&&f.borders){
-    const dist=f.borders.map((b,i)=>Math.abs(b-[u,W-u,v,H-v][i])*s);
-    if(Math.min(...dist)<9)edge=dist.indexOf(Math.min(...dist));
+  const {mark,guide}=pointerTarget(e.offsetX,e.offsetY);
+  selection=guide;
+  if(selection){
+    layer=guide.plane;
+    selection.pair=photo()[layer][selection.edge].slice();
+    measure();
   }
-  drag={mark,edge,x:e.offsetX,y:e.offsetY,cx,cy};canvas.setPointerCapture(e.pointerId);
+  drag={mark,guide:selection,x:e.offsetX,y:e.offsetY,cx,cy,plane:Guides.projection(photo().outer,W,H)};
+  canvas.setPointerCapture(e.pointerId);
+  updateCursor();draw();
 };
+canvas.onpointerleave=()=>{pointer=null;updateCursor()};
+canvas.onpointerenter=e=>{pointer=[e.offsetX,e.offsetY];updateCursor()};
 canvas.onpointermove=e=>{
-  if(!drag)return;
+  pointer=[e.offsetX,e.offsetY];
+  if(!image||saving||loading)return;
+  if(!drag){updateCursor();return}
   const {s,x,y}=geometry();
   if(drag.mark){
     drag.mark.x=clamp(Math.round((e.offsetX-x)/s),0,W-1);
     drag.mark.y=clamp(Math.round((e.offsetY-y)/s),0,H-1);
     changed();
-  } else if(drag.edge<0){cx=clamp(drag.cx-(e.offsetX-drag.x)/s,0,W);cy=clamp(drag.cy-(e.offsetY-drag.y)/s,0,H)}
+  } else if(!drag.guide){cx=clamp(drag.cx-(e.offsetX-drag.x)/s,0,W);cy=clamp(drag.cy-(e.offsetY-drag.y)/s,0,H)}
   else {
-    const u=(e.offsetX-x)/s,v=(e.offsetY-y)/s;
-    side().borders[drag.edge]=clamp(Math.round([u,W-u,v,H-v][drag.edge]),1,Number(inputs[drag.edge].max));
-    changed();measure();
+    const {edge}=drag.guide;
+    const offset=(u,v)=>{
+      let a=(u-x)/s,b=(v-y)/s;
+      if(layer==="inner")[a,b]=drag.plane.inverse(a,b);
+      return [a,W-a,b,H-b][edge];
+    };
+    applyLine(drag.guide,offset(e.offsetX,e.offsetY)-offset(drag.x,drag.y));
+    return;
   }
   draw();
 };
-canvas.onlostpointercapture=()=>drag=null;
+canvas.onlostpointercapture=()=>{drag=null;updateCursor();draw()};
+canvas.onkeydown=e=>{
+  if(!image||!selection||drag||saving||loading||!guides||alignment().disabled||marking)return;
+  const {edge}=selection;
+  const keys=edge<2?["ArrowLeft","ArrowRight"]:["ArrowUp","ArrowDown"];
+  if(!keys.includes(e.key))return;
+  e.preventDefault();
+  const delta=(keys.indexOf(e.key)===edge%2? -1:1)*(e.shiftKey ? 0.1 : 1);
+  applyLine({...selection,pair:photo()[layer][edge]},delta);
+};
 new ResizeObserver(draw).observe(canvas);
 function switchView(next,angle) {
   if(!item||saving||loading||(item.tilt&&next!==0))return;
-  drag=null;marking=false;overlay=false;
-  if(face!==next){face=next;fit()}
+  selection=drag=null;marking=false;overlay=false;
+  if(face!==next){face=next;angle=alignment().primary??0;fit()}
   light=angle;loadPhoto();render();
 }
 [...$("faces").children].forEach((b,i)=>b.onclick=()=>switchView(i,light));
@@ -275,7 +400,21 @@ $("refresh").onclick=refresh;
 $("demo").onclick=()=>openItem();
 $("overlay").onclick=()=>{overlay=!overlay;controls();draw()};
 $("add").onclick=()=>{marking=!marking;controls()};
-$("none").onchange=()=>{side().borders=$("none").checked?null:blank().borders;changed();render()};
+for(const mode of ["inner","outer"])$(mode).onclick=()=>{
+  layer=mode;selection=drag=null;guides=true;marking=false;render();
+};
+$("choose").onclick=()=>{alignment().primary=light;updateBorders()};
+$("reset").onclick=()=>{
+  selection=drag=null;
+  alignment().photos[light]=initial();
+  if(alignment().primary===light)alignment().primary=null;
+  updateBorders();
+};
+$("none").onchange=()=>{
+  selection=drag=null;
+  alignment().disabled=$("none").checked;
+  updateBorders();
+};
 $("checked").onchange=()=>{checked[face]=$("checked").checked;changed(false)};
 $("foil").onchange=()=>{side().foil=$("foil").value;changed();draw()};
 $("sample").oninput=()=>{ref.sample=$("sample").value;changed(false)};
@@ -283,9 +422,11 @@ $("grade").oninput=()=>{ref.grade=$("grade").value===""?null:$("grade").valueAsN
 inputs.forEach((input,i)=>{
   input.oninput=()=>{
     if(!input.value||!input.validity.valid)return;
-    side().borders[i]=input.valueAsNumber;changed();measure();draw();
+    const pair=photo().inner[i];
+    layer="inner";guides=true;selection=drag=null;
+    applyLine({edge:i,handle:null,pair},input.valueAsNumber-Guides.widths(photo())[i]);
   };
-  input.onblur=()=>{if(side().borders)input.value=side().borders[i]};
+  input.onblur=()=>{input.value=Math.round(Guides.widths(photo())[i]*10)/10};
 });
 $("next").onclick=()=>openItem(rows.find(r=>!r.reviewed&&r.id!==item.id)?.id);
 $("save").onclick=async()=>{
@@ -308,7 +449,7 @@ $("save").onclick=async()=>{
   finally{saving=false;$("fields").inert=false;controls()}
 };
 window.onkeydown=e=>{
-  if(!item||e.target.matches("input,select")||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(!item||$("results").open||e.target.matches("input,select")||e.ctrlKey||e.altKey||e.metaKey)return;
   if(["1","2","3"].includes(e.key))switchView(face,Number(e.key)-1);
   if(e.key==="Escape"){marking=false;controls()}
 };

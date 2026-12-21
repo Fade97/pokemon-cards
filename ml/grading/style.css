@@ -43,8 +43,6 @@ small{display:block;color:var(--sub);font-weight:450;margin-top:3px}
 #desk button[aria-pressed=true]{color:var(--ink);background:#fff3ec}
 #stage{flex:1;min-height:0;position:relative;background:#19161c;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
-canvas.mark{cursor:crosshair}
 .zoom{padding-top:12px}
 #scale{width:54px}
 #hint{font-size:13px;color:#dad2db;padding:8px 8px 14px}
@@ -71,3 +69,10 @@ dialog table{border-collapse:collapse;width:100%;margin:12px 0}
 dialog th,dialog td{border-bottom:1px solid var(--edge);text-align:right;padding:8px 5px}
 dialog th:first-child,dialog td:first-child{text-align:left}
 dialog h3{margin-top:20px}
+#photo:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+#layers button{flex:1}
+#edgeHint{margin:8px 0}
+#alignment .row{flex-wrap:wrap;gap:4px;margin:6px 0}
+#alignment .row button{font-size:13px;min-height:32px;padding:4px 7px}
+#primary{font-size:13px;font-weight:600;margin-right:auto}
+#reset{display:grid;place-items:center;color:var(--sub);border-color:transparent}

@@ -23,10 +23,38 @@ def check(ok):
         raise ValueError("Invalid grading record")
 
 
+def validate_alignment(alignment, borders, limit):
+    check(isinstance(alignment, dict) and set(alignment) == {"disabled", "primary", "photos"})
+    primary, photos = alignment["primary"], alignment["photos"]
+    check(type(alignment["disabled"]) is bool and (primary is None or integer(primary, 0, 2)))
+    check(isinstance(photos, list) and len(photos) == 3)
+    for photo in photos:
+        check(isinstance(photo, dict) and set(photo) == {"inner", "outer"})
+        for layer, low in (("inner", 1), ("outer", -limit)):
+            edges = photo[layer]
+            check(isinstance(edges, list) and len(edges) == 4)
+            for pair in edges:
+                check(isinstance(pair, list) and len(pair) == 2)
+                check(all(type(n) in (float, int) and low <= n <= limit for n in pair))
+    if alignment["disabled"] or primary is None:
+        check(borders is None)
+    else:
+        check(isinstance(borders, list) and len(borders) == 4)
+        for width, pair in zip(borders, photos[primary]["inner"]):
+            check(type(width) in (float, int) and width == sum(pair) / 2)
+
+
 def validate_face(face, automatic=False, tilt=False):
-    check(isinstance(face, dict) and set(face) == {"borders", "marks", "foil"})
+    check(isinstance(face, dict))
+    keys = {"borders", "marks", "foil"}
+    limit = 72 if tilt else 180
     b = face["borders"]
-    check(b is None or isinstance(b, list) and len(b) == 4 and all(integer(n, 1, 72 if tilt else 180) for n in b))
+    if not automatic and "alignment" in face:
+        check(set(face) == keys | {"alignment"})
+        validate_alignment(face["alignment"], b, limit)
+    else:
+        check(set(face) == keys)
+        check(b is None or isinstance(b, list) and len(b) == 4 and all(integer(n, 1, limit) for n in b))
     check(face["foil"] in FOILS)
     marks = face["marks"]
     check(isinstance(marks, list) and len(marks) <= 128)

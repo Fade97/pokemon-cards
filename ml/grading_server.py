@@ -13,7 +13,8 @@ from grading_metrics import summarize
 from grading_data import ID, NAMES, TILT_IMAGES, validate_reference
 
 ASSETS = Path(__file__).parent / "grading"
-STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
+STATIC = {"/guides.js": ("guides.js", "text/javascript"),
+          "/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
 ROOT = Path(os.environ.get("CARDINDEX_DATA", Path.home() / "data/pokemon-cards-data"))
 INBOX = ROOT / "grading-inbox"
