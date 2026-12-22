@@ -53,7 +53,7 @@ jobs:
           sw_vers
 
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ios/.spm
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
@@ -147,7 +147,7 @@ jobs:
           xcodebuild -version
 
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ios/.spm
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml', 'ios/Packages/**/Package.swift') }}
