@@ -288,6 +288,7 @@ internal fun LibraryEntry(
     totalCurrency: String? = null,
     showSet: Boolean = false,
     ownedMark: Boolean = showSet,
+    preferOwnPhoto: Boolean = false,
     enabled: Boolean = true,
     dense: Boolean = false,
     divider: Boolean = true,
@@ -342,7 +343,14 @@ internal fun LibraryEntry(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp),
         ) {
-            CardImage(card = card, localId = card.localId, printedTotal = row.total, modifier = Modifier.width(43.dp))
+            CardImage(
+                card = card,
+                localId = card.localId,
+                printedTotal = row.total,
+                modifier = Modifier.width(43.dp),
+                ownPhoto = row.ownPhoto,
+                preferOwnPhoto = preferOwnPhoto,
+            )
             Column(Modifier.weight(1f)) {
                 Text(
                     card.name,

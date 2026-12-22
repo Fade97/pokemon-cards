@@ -304,6 +304,7 @@ internal fun LibraryScreen(
                             row,
                             onClick = { open(row) },
                             totalCurrency = currency,
+                            preferOwnPhoto = overview.photos.preferOwn,
                             divider = index < rows.lastIndex,
                             modifier = Modifier.animateItem(),
                         )
@@ -390,6 +391,7 @@ private fun LazyListScope.copyItems(
             item = item,
             memberships = emptyList(),
             showCard = true,
+            photos = state.photos,
             shownLanguage = item.card.language,
             onClick = { onOpen(item) },
             trailing = { stacked ->

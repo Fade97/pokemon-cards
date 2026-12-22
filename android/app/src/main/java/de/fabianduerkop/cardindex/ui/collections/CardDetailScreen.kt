@@ -84,6 +84,7 @@ import de.fabianduerkop.cardindex.data.alerts.PriceAlert
 import de.fabianduerkop.cardindex.data.collections.CardDetail
 import de.fabianduerkop.cardindex.data.db.CopyWithCard
 import de.fabianduerkop.cardindex.data.db.OwnedCopyEntity
+import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import de.fabianduerkop.cardindex.data.prices.PriceQuote
 import de.fabianduerkop.cardindex.data.prices.PriceSelection
 import de.fabianduerkop.cardindex.model.Money
@@ -428,6 +429,7 @@ private fun DetailList(
                 item = item,
                 memberships = state.memberships[item.copy.id].orEmpty(),
                 showCard = false,
+                photos = state.photos,
                 onClick = { onEdit(item.copy) },
             )
         }
@@ -716,6 +718,7 @@ internal fun CopyRow(
     item: CopyWithCard,
     memberships: List<String>,
     showCard: Boolean,
+    photos: OwnPhotos,
     onClick: () -> Unit,
     trailing: @Composable ((stacked: Boolean) -> Unit)? = null,
     /** "Copy 2" when this row would otherwise read exactly like another one in the list (#221). */
@@ -743,6 +746,8 @@ internal fun CopyRow(
                         localId = item.card.localId,
                         printedTotal = item.set.printedTotal,
                         modifier = Modifier.padding(end = Spacing.md).width(44.dp),
+                        ownPhoto = photos.of(copy.uuid),
+                        preferOwnPhoto = photos.preferOwn,
                     )
                 }
                 Column(Modifier.weight(1f)) {
