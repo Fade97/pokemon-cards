@@ -43,12 +43,16 @@ private val Grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSatur
  * Which image a card shows: the user's own photo when they prefer it or the CDN has none (ADR 0009), else the TCGdex
  * CDN image, else nothing (the numbered placeholder).
  */
-fun cardImageModel(card: CardEntity?, ownPhoto: File?, preferOwnPhoto: Boolean, quality: ImageQuality): Any? {
-    val cdn = cardImageUrl(card?.imageUrl, quality)
-    return when {
-        ownPhoto != null && (preferOwnPhoto || cdn == null) -> ownPhoto
-        else -> cdn
-    }
+fun cardImageModel(
+    card: CardEntity?,
+    ownPhoto: File?,
+    preferOwnPhoto: Boolean,
+    quality: ImageQuality,
+    failed: Set<Any> = emptySet(),
+): Any? {
+    val cdn = cardImageUrl(card?.imageUrl, quality)?.takeUnless { it in failed }
+    val photo = ownPhoto?.takeUnless { it in failed }
+    return if (preferOwnPhoto) photo ?: cdn else cdn ?: photo
 }
 
 /**

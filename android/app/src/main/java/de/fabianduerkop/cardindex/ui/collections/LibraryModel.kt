@@ -12,12 +12,15 @@ import de.fabianduerkop.cardindex.data.db.CachedPriceEntity
 import de.fabianduerkop.cardindex.data.db.OwnedCopyEntity
 import de.fabianduerkop.cardindex.data.db.PriceHistoryEntity
 import de.fabianduerkop.cardindex.data.db.WantedWithCard
+import de.fabianduerkop.cardindex.data.images.ImageQuality
+import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import de.fabianduerkop.cardindex.data.prices.*
 import de.fabianduerkop.cardindex.data.scan.CopyDefaults
 import de.fabianduerkop.cardindex.model.PriceSource
+import de.fabianduerkop.cardindex.ui.components.cardImageModel
 import de.fabianduerkop.cardindex.ui.containerViewModelFactory
+import java.io.File
 import java.time.LocalDate
-import de.fabianduerkop.cardindex.data.images.OwnPhotos
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +37,7 @@ internal data class LibraryRow(
     val weekly: PublicWeeklyChange?,
     val points: List<PricePoint>,
     val setName: String?,
+    val ownPhoto: File? = null,
 )
 
 internal enum class LibrarySort(val title: Int) {
@@ -52,6 +56,17 @@ internal fun List<LibraryRow>.ordered(sort: LibrarySort, currency: String): List
     LibrarySort.NEWEST -> this
 }
 
+/** Rank once by unit price across sets. Resolve only enough images for the fan, back to front. */
+internal class LibraryFan(owned: List<LibraryRow>, currency: String, private val preferOwn: Boolean) {
+    private val ranked = owned.ordered(LibrarySort.VALUE, currency)
+
+    fun images(failed: Set<Any> = emptySet()): List<Any> = ranked.asSequence()
+        .mapNotNull { cardImageModel(it.card, it.ownPhoto, preferOwn, ImageQuality.LOW, failed) }
+        .take(3)
+        .toList()
+        .asReversed()
+}
+
 /** One row per language-specific print. Price the same variant as detail, while totals count every copy. */
 internal class LibraryPrices(
     val source: PriceSource,
@@ -60,7 +75,14 @@ internal class LibraryPrices(
     private val today: LocalDate,
     private val latestCopies: Map<PrintKey, OwnedCopyEntity> = emptyMap(),
 ) {
-    fun row(card: CardEntity, total: Int?, quantity: Int, set: String?, copy: OwnedCopyEntity? = latestCopies[card.key]): LibraryRow {
+    fun row(
+        card: CardEntity,
+        total: Int?,
+        quantity: Int,
+        set: String?,
+        copy: OwnedCopyEntity? = latestCopies[card.key],
+        ownPhoto: File? = null,
+    ): LibraryRow {
         val finish = copy?.finish ?: CopyDefaults.finishFor(card.printings)
         val edition = copy?.edition ?: CopyDefaults.edition
         val cached = prices[card.id].orEmpty()
@@ -74,7 +96,7 @@ internal class LibraryPrices(
             .takeIf { it.size >= 2 && !it.last().date.isBefore(today.minusDays(WeeklyPriceChange.MAX_GAP_DAYS)) }
             .orEmpty()
         val weekly = quote?.let { WeeklyPriceChange.publicQuote(cached, it, today) }
-        return LibraryRow(card, total, quantity, quote, weekly, points, set)
+        return LibraryRow(card, total, quantity, quote, weekly, points, set, ownPhoto)
     }
 
     /**
@@ -195,7 +217,10 @@ internal class LibraryModel(
         val groups = copies.groupBy { it.card.key }
         val owned = groups.values.map { group ->
             val item = group.first()
-            market.row(item.card, item.set.printedTotal, group.sumOf { it.copy.quantity }, item.set.name, item.copy)
+            market.row(
+                item.card, item.set.printedTotal, group.sumOf { it.copy.quantity }, item.set.name, item.copy,
+                ownPhoto = group.firstNotNullOfOrNull { photos.of(it.copy.uuid) },
+            )
         }
         // The manager groups found wishes separately. Here "Newest" is chronological across both groups.
         val wishlist = saved.sortedWith(compareByDescending<WantedWithCard> { it.wanted.createdAt }

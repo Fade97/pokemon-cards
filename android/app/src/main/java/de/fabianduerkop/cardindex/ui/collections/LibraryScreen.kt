@@ -55,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -183,7 +184,7 @@ internal fun LibraryScreen(
                     LibraryPage.SAVED -> library.saved.ordered(sort, currency)
                 }
             }
-            val fan = remember(library) { fanRows(library.owned, currency) }
+            val fan = remember(library) { LibraryFan(library.owned, currency, overview.photos.preferOwn) }
             val open: (LibraryRow) -> Unit = { row ->
                 browse.cards = rows.map { it.card.key }
                 onOpenCard(row.card.id, row.card.language)
@@ -303,6 +304,7 @@ internal fun LibraryScreen(
                             row,
                             onClick = { open(row) },
                             totalCurrency = currency,
+                            preferOwnPhoto = overview.photos.preferOwn,
                             divider = index < rows.lastIndex,
                             modifier = Modifier.animateItem(),
                         )
@@ -389,6 +391,7 @@ private fun LazyListScope.copyItems(
             item = item,
             memberships = emptyList(),
             showCard = true,
+            photos = state.photos,
             shownLanguage = item.card.language,
             onClick = { onOpen(item) },
             trailing = { stacked ->
@@ -535,21 +538,12 @@ private fun LoadingNote() {
     }
 }
 
-/** The fan's cards: the most valuable owned prints, one per set first, then the next most valuable. */
-private fun fanRows(owned: List<LibraryRow>, currency: String): List<LibraryRow> {
-    val byValue = owned.ordered(LibrarySort.VALUE, currency)
-    val spread = byValue.distinctBy { it.card.setId }.take(FAN_SIZE)
-    return (spread + byValue.filterNot { it in spread }).take(FAN_SIZE).reversed()
-}
-
-private const val FAN_SIZE = 3
-
 /**
  * `.summary`: "Collection value", the total and its change, with the fan behind on the right. The value is one button
  * to its breakdown (market, coverage, Pro portfolio, binder overlap, recaps).
  */
 @Composable
-private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<LibraryRow>, onOpen: () -> Unit) {
+private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: LibraryFan, onOpen: () -> Unit) {
     val partial = value.unpricedCopies > 0 && value.pricedCopies > 0
     val label = stringResource(if (partial) R.string.library_partial else R.string.library_value)
     val market = stringResource(value.source.marketName())
@@ -568,18 +562,23 @@ private fun ValueHero(value: CollectionValue, change: LibraryChange?, fan: List<
     val noPrice = stringResource(R.string.library_no_price)
     val openLabel = stringResource(R.string.library_value_open)
     val spoken = listOfNotNull(label, amount ?: noPrice, changeLabel?.spoken, coverage).joinToString(", ")
-    val showFan = fan.isNotEmpty() && !libraryNarrow()
+    val failed = remember(fan) { mutableStateSetOf<Any>() }
+    val images = fan.images(failed)
+    val showFan = images.isNotEmpty() && !libraryNarrow()
 
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp)) {
         if (showFan) {
             CardFan(
-                fan.size,
+                images.size,
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(end = maxWidth * 0.05f, top = 0.dp)
                     .width(maxWidth * 0.37f)
                     .height(122.dp),
-            ) { index, cardModifier -> FanCard(fan[index], cardModifier) }
+            ) { index, cardModifier ->
+                val image = images[index]
+                FanCard(image, cardModifier, onError = { failed.add(image) })
+            }
         }
         Column(
             Modifier
