@@ -42,6 +42,17 @@ internal class GradingSession : ViewModel() {
     var problem by mutableStateOf<Problem?>(null)
         private set
 
+    var profile by mutableStateOf<CenteringProfile?>(null)
+        private set
+    private var latest: CenteringProfile? = null
+
+    fun offerProfile(value: CenteringProfile) {
+        if (value.revision < (latest?.revision ?: 0)) return
+        latest = value
+        // Never change a card while its photos are being taken or reviewed.
+        if (front.shots.isEmpty() && !busy) profile = value
+    }
+
     var current: Face
         get() = if (stage == Stage.FRONT) front else back
         private set(value) { if (stage == Stage.FRONT) front = value else back = value }
@@ -56,6 +67,7 @@ internal class GradingSession : ViewModel() {
         if (busy) return
         front = Face()
         back = Face()
+        profile = latest
         sample = newSample()
         saveFailed = false
         showStage(Stage.FRONT)
@@ -119,6 +131,8 @@ internal class GradingSession : ViewModel() {
 
     fun shoot(camera: LifecycleCameraController, main: Executor) {
         if (busy || current.shots.size >= 3 || stage == Stage.RESULT) return
+        if (stage == Stage.FRONT && front.shots.isEmpty()) profile = latest
+        val correction = profile ?: return
         busy = true
         problem = null
         try {
@@ -140,7 +154,8 @@ internal class GradingSession : ViewModel() {
                                 }
                                 val shots = before + shot
                                 val analysis = if (shots.size < 3) null else inspect(shots.map { it.image.frame() }, isFront)
-                                Face(shots, analysis)
+                                val calibrated = analysis?.copy(borders = correction.applyTo(analysis.borders, isFront))
+                                Face(shots, calibrated)
                             }
                             current = next
                         } catch (e: CancellationException) {

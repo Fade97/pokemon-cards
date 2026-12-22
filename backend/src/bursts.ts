@@ -58,9 +58,25 @@ function valid(body: ArrayBuffer, grading: boolean): boolean {
   }
 }
 
+// The only public Lab resource. Never forward a bucket object or allow a caller-selected key.
+async function centering(bucket: R2Bucket): Promise<Response> {
+  const file = await bucket.get("profiles/android-centering-v1.json");
+  if (!file) return reply(404);
+  if (file.size > 1024) return reply(503);
+  const doc = await file.json<Record<string, unknown>>().catch(() => null);
+  if (!doc || doc.format !== 1) return reply(503);
+  const { revision, cards, front, back } = doc;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision <= 0 ||
+      typeof cards !== "number" || !Number.isInteger(cards) || cards < 5 || cards > 1000000 ||
+      typeof front !== "number" || !(front >= 0.5 && front <= 1.5) ||
+      typeof back !== "number" || !(back >= 0.5 && back <= 1.5)) return reply(503);
+  return Response.json({ format: 1, revision, cards, front, back }, { headers });
+}
+
 export default {
   async fetch(request: Request, env: BurstEnv): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/v1/android-centering") return centering(env.BURSTS);
     const upload = request.method === "PUT";
     const expected = upload ? env.UPLOAD_HASH : env.READ_HASH;
     const token = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];

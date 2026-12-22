@@ -51,6 +51,12 @@ internal fun GradingEntry(onOpen: () -> Unit) {
 @Composable
 internal fun GradingScreen(onBack: () -> Unit) {
     val session = viewModel<GradingSession>()
+    val app = LocalContext.current.applicationContext
+    LaunchedEffect(session.sample) {
+        val store = CenteringStore(app)
+        session.offerProfile(withContext(Dispatchers.IO) { store.local() })
+        withContext(Dispatchers.IO) { store.refresh() }?.let(session::offerProfile)
+    }
     var confirm by remember { mutableStateOf(false) }
     val exit: () -> Unit = {
         if (!session.busy) {
@@ -170,7 +176,7 @@ private fun CapturePane(session: GradingSession) {
                 ) { Text("Review front") }
                 Button(
                     onClick = { session.shoot(controller, ContextCompat.getMainExecutor(context)) },
-                    enabled = !session.busy && !failed && info != null, modifier = Modifier.weight(1f),
+                    enabled = session.profile != null && !session.busy && !failed && info != null, modifier = Modifier.weight(1f),
                 ) { Text(if (session.busy) "Checking…" else "Take photo") }
             }
         }
@@ -193,7 +199,7 @@ private fun Report(session: GradingSession) {
             var expanded by remember { mutableStateOf(false) }
             TextButton(onClick = { expanded = !expanded }) { Text("How the range works") }
             if (expanded) Text(
-                "The widest border share on either side sets the ceiling. Up to 55% allows 10, " +
+                "The widest border share on either side, rounded to the nearest percent, sets the ceiling. Up to 55% allows 10, " +
                     "60% allows 9, 65% allows 8, 70% allows 7 and anything wider allows 6. " +
                     "Wear starts at 10 and subtracts 1 for each minor mark, 3 for visible and 6 for major. " +
                     "The lower ceiling sets the upper end (minimum 2). The range extends up to two points below it.",
@@ -204,7 +210,7 @@ private fun Report(session: GradingSession) {
         HorizontalDivider()
         for ((stage, review) in listOf(Stage.FRONT to front, Stage.BACK to back)) {
             Text(stage.label, style = MaterialTheme.typography.titleLarge)
-            Text(review.borders.summary())
+            CenteringSummary(review.borders)
             if (stage == Stage.FRONT) Text("Finish · ${review.foil.label}")
             val marks = review.marks.filter { it.verdict != Verdict.DISMISS }
             if (marks.isEmpty()) Text("No confirmed marks")
@@ -219,6 +225,9 @@ private fun Report(session: GradingSession) {
 @Composable
 private fun CalibrationOptions(session: GradingSession) {
     val context = LocalContext.current
+    session.profile?.let { profile ->
+        Text("TAG centering · ${profile.cards} cards · v${profile.revision}", style = MaterialTheme.typography.bodySmall)
+    }
     if (!BurstUpload.paired(context)) {
         Text("Calibration requires a paired Dev installation.", style = MaterialTheme.typography.bodySmall)
         return

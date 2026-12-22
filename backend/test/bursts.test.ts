@@ -61,3 +61,24 @@ it("keeps calibration photos separate and requires six ordered images", async ()
   expect(await (await send(reader, "/../grading")).json()).toEqual({ hashes: [hash], cursor: null });
   expect(await (await send(reader, path)).arrayBuffer()).toEqual(bytes);
 });
+
+it("exposes only numeric centering parameters and never allows uploads to the profile", async () => {
+  const key = "profiles/android-centering-v1.json";
+  const url = "https://example.org/v1/android-centering";
+  const get = () => worker.fetch(new Request(url), config);
+  const profile = { format: 1, revision: 15, cards: 30, front: 1, back: 1.15 };
+  expect((await get()).status).toBe(404);
+  await config.BURSTS.put(key, JSON.stringify({ ...profile, records: { private: true } }));
+  expect(await (await get()).json()).toEqual(profile);
+  expect((await worker.fetch(new Request(url, { method: "PUT", headers: {
+    Authorization: "Bearer " + writer,
+  } }), config)).status).toBe(404);
+  expect((await worker.fetch(new Request(url + "/private"), config)).status).toBe(401);
+  expect((await worker.fetch(new Request("https://example.org/v1/grading"), config)).status).toBe(401);
+  for (const invalid of ["{", "null", JSON.stringify({ ...profile, back: 2 }),
+    JSON.stringify({ ...profile, front: "1" }), JSON.stringify({ ...profile, format: 2 })]) {
+    await config.BURSTS.put(key, invalid);
+    expect((await get()).status).toBe(503);
+  }
+  await config.BURSTS.delete(key);
+});

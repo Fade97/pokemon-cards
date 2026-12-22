@@ -4,7 +4,8 @@ The paired Android Develop app collects data only after **Calibration** is enabl
 Review the front, turn over, then finish the back with **Finish and sync to PC**. The app queues a complete
 set in private no-backup storage, retries transient failures and removes the queue file upon the private
 Worker's acknowledgement. A paused queue stays on the device until resumed. The calibration queue and the
-tilt burst queue share device provisioning but have separate pause switches. Ordinary grading stays offline.
+tilt burst queue share device provisioning but have separate pause switches. Ordinary grading processes
+photos locally and checks for aggregate profile updates.
 
 ## Desktop workflow
 
@@ -28,7 +29,7 @@ signed error of their repeats. With at least five distinct cards per device mode
 shows the additive correction (negative median error in percentage points) and the error when each card
 is excluded from its own fit. These are exploratory figures. Do a final evaluation on independent cards
 before applying any correction. Check known finishes separately from abstentions. Damage matches use
-one-to-one pairing on the same face and type within 40 rectified pixels. Nothing trains or changes the app
+one-to-one pairing on the same face and type within 40 rectified pixels. These phone captures do not train or change the app
 automatically. Only rectified crops are available for review, so this dataset cannot validate raw corner
 localization or recover detail lost during resampling or JPEG compression.
 
@@ -46,7 +47,8 @@ describe individual wear or print findings. Exclude centering from those arrays 
 The simulation applies the Develop rubric from `Inspection.kt` to the published centering and
 assumes a LIGHT verdict for each listed finding. The reports don't supply equivalent severity
 labels. This checks the scoring assumption only. It cannot measure image detection accuracy.
-External examples never enter the review queue, device corrections or damage matching.
+External examples never enter the review queue, per-phone statistics or damage matching.
+Only the separate Android profile below uses the scans for aggregate centering corrections.
 
 ### Calibrating centering from local scans
 
@@ -75,6 +77,44 @@ The back corner check counts near-white pixels on dark rims against the orange b
 and compares them with the German corner annotations. Unreported locations may have wear.
 Single exposures cannot check persistence under different lights or calibrate scratch detection.
 Phone measurements and the grade simulation use no scale from this file.
+
+## Android Dev centering
+
+Android measures a different printed edge from the desk. Fit its own profile by replaying the
+rectified TAG scans through the compiled Dev detector. This does not test camera perspective,
+light changes or three-shot agreement. The same examples informed detector development.
+Only the coefficient fit holds out complete cards. Verify new profiles with independent phone
+captures before drawing conclusions about accuracy. No TAG damage labels or grades go into the app.
+
+Run from the repo root with the ML environment and JDK 17. Use a strictly increasing numeric revision
+(e.g. UTC YYYYMMDD followed by a two-digit sequence). Check the per-face errors and sample counts.
+Each side stays at scale 1 unless its held-out mean absolute error improves. At least five complete
+measurements per side are required. If the detector changes, version the endpoint and asset together
+to avoid sending profiles to incompatible installations.
+
+```sh
+(cd android && ./gradlew :app:compileDevelopKotlin)
+python ml/grading_android.py "$CARDINDEX_DATA" --revision "$REVISION"
+```
+
+Publish only the resulting aggregate file with the Lab account. The dedicated Worker serves five
+numbers at `GET https://bursts.foilark.app/v1/android-centering`. All photo routes still require
+their respective private tokens. Keep the report data and individual measurements on Vulcan.
+The APK fallback in `android/app/src/develop/assets/centering.json` can stay at an older revision.
+To revert, publish the previous coefficients with a higher revision.
+
+```sh
+cd backend
+pnpm exec wrangler r2 object put foilark-lab-bursts/profiles/android-centering-v1.json \
+  --remote --file "$CARDINDEX_DATA/android-centering-v1.json" --content-type application/json \
+  --config wrangler.bursts.jsonc
+```
+
+On opening Grading or starting another card, Dev checks for a newer profile without sending a
+pairing credential, images or results. Offline it uses the newest valid cached or bundled profile.
+A capture keeps one revision through review. A manual guide move disables the correction for
+that axis until Reset. Only the displayed percentages and the provisional grade use adjusted
+values. Guides and the private calibration queue retain the original pixel distances.
 
 ## Aligning a tilted card
 
@@ -174,7 +214,7 @@ references never enter the six-photo metrics or device corrections.
   creation time, device model, app version and automatic predictions. No full camera frames are sent.
 - Run the burst deploy script after importer changes. The five-minute timer validates the private inboxes
   independently. The data root holds grading-inbox, grading-inbox.receipts and grading-reviews.sqlite3.
-  Back up the database separately. The remote bucket holds only the original uploads.
+  Back up the database separately. The remote bucket stores uploads and the separate numeric Dev profile.
 - Run this directory's deploy.sh on Vulcan to refresh the web service. It derives the owner login from
   OWNER_DEVICE (default Fabian-PC) in the tailnet, then installs a user service with a private Unix socket.
   On first setup, use the following command after checking that port 8443 is free. Match GRADING_ORIGIN
