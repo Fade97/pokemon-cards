@@ -8,6 +8,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.fabianduerkop.cardindex.recognition.Quad
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,6 +43,9 @@ internal class GradingSession : ViewModel() {
     var problem by mutableStateOf<Problem?>(null)
         private set
 
+    var outline by mutableStateOf<OutlineCheck?>(null)
+        private set
+
     var profile by mutableStateOf<CenteringProfile?>(null)
         private set
     private var latest: CenteringProfile? = null
@@ -50,7 +54,7 @@ internal class GradingSession : ViewModel() {
         if (value.revision < (latest?.revision ?: 0)) return
         latest = value
         // Never change a card while its photos are being taken or reviewed.
-        if (front.shots.isEmpty() && !busy) profile = value
+        if (front.shots.isEmpty() && !busy && outline == null) profile = value
     }
 
     var current: Face
@@ -132,48 +136,70 @@ internal class GradingSession : ViewModel() {
     fun shoot(camera: LifecycleCameraController, main: Executor) {
         if (busy || current.shots.size >= 3 || stage == Stage.RESULT) return
         if (stage == Stage.FRONT && front.shots.isEmpty()) profile = latest
-        val correction = profile ?: return
+        if (profile == null || outline != null) return
         busy = true
         problem = null
         try {
             camera.takePicture(main, object : ImageCapture.OnImageCapturedCallback() {
                 override fun onError(exception: ImageCaptureException) = failed()
                 override fun onCaptureSuccess(image: androidx.camera.core.ImageProxy) {
-                    viewModelScope.launch {
-                        try {
-                            val before = current.shots
-                            val isFront = stage == Stage.FRONT
-                            val next = withContext(Dispatchers.Default) {
-                                val shot = capture(image)
-                                for (other in before) {
-                                    compareShots(other.signature, shot.signature)?.let { throw Unusable(it) }
-                                }
-                                if (!isFront && before.isEmpty() &&
-                                    compareShots(front.shots.first().signature, shot.signature) != Problem.DIFFERENT) {
-                                    throw Unusable(Problem.TURN)
-                                }
-                                val shots = before + shot
-                                val analysis = if (shots.size < 3) null else inspect(shots.map { it.image.frame() }, isFront)
-                                val calibrated = analysis?.copy(borders = correction.applyTo(analysis.borders, isFront))
-                                Face(shots, calibrated)
-                            }
-                            current = next
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Unusable) {
-                            problem = e.reason
-                        } catch (_: Exception) {
-                            problem = Problem.PROCESSING
-                        } catch (_: UnsatisfiedLinkError) {
-                            problem = Problem.PROCESSING
-                        } finally {
-                            busy = false
-                        }
-                    }.invokeOnCompletion { image.close() }
+                    process { capture(image) }.invokeOnCompletion { image.close() }
                 }
             })
         } catch (_: RuntimeException) {
             failed()
+        }
+    }
+
+    fun retakeOutline() {
+        if (busy) return
+        outline = null
+        problem = null
+    }
+
+    fun useOutline(corners: Quad) {
+        val pending = outline ?: return
+        if (busy) return
+        busy = true
+        problem = null
+        process { rectifyShot(pending.source, corners) }
+    }
+
+    private fun process(read: () -> CaptureResult) = viewModelScope.launch {
+        try {
+            val result = withContext(Dispatchers.Default) { read() }
+            if (result is OutlineCheck) {
+                outline = result
+                return@launch
+            }
+            val shot = result as Shot
+            val before = current.shots
+            val isFront = stage == Stage.FRONT
+            val correction = checkNotNull(profile)
+            for (other in before) {
+                compareShots(other.signature, shot.signature)?.let { throw Unusable(it) }
+            }
+            if (!isFront && before.isEmpty() &&
+                compareShots(front.shots.first().signature, shot.signature) != Problem.DIFFERENT) {
+                throw Unusable(Problem.TURN)
+            }
+            val shots = before + shot
+            val review = if (shots.size < 3) null else withContext(Dispatchers.Default) {
+                val analysis = inspect(shots.map { it.image.frame() }, isFront)
+                analysis.copy(borders = correction.applyTo(analysis.borders, isFront))
+            }
+            outline = null
+            current = Face(shots, review)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Unusable) {
+            problem = e.reason
+        } catch (_: Exception) {
+            problem = Problem.PROCESSING
+        } catch (_: UnsatisfiedLinkError) {
+            problem = Problem.PROCESSING
+        } finally {
+            busy = false
         }
     }
 

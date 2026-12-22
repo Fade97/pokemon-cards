@@ -14,7 +14,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class Unusable(val reason: Problem) : Exception()
-internal data class Shot(val image: Bitmap, val signature: DoubleArray)
+internal sealed interface CaptureResult
+internal data class Shot(
+    val image: Bitmap, val signature: DoubleArray, val limitedDetail: Boolean = false,
+) : CaptureResult
+
+/** Stays on the device until this shot is accepted or discarded. */
+internal data class OutlineCheck(val source: Bitmap, val corners: Quad, val reason: Problem) : CaptureResult
 // Include 4 nominal mm of the mat on each side. Analysis coordinates still start at the card.
 internal const val PAD = 80
 internal const val PHOTO_W = W + 2 * PAD
@@ -46,14 +52,17 @@ private fun Bitmap.refine(q: Quad): Quad {
             val peak = (d - 1..d + 3).maxBy { contrast(color(it - 1), color(it + 1)) }
             picks += t to peak.toDouble()
         }
-        if (picks.size < 52) throw Unusable(Problem.OUTLINE)
+        if (picks.size < 48) throw Unusable(Problem.OUTLINE)
         // Median slope and intercept are insensitive to a few nicked or reflective samples.
         val slopes = mutableListOf<Double>()
         for ((t, d) in picks) for ((u, e) in picks) if (u - t > .25) slopes += (e - d) / (u - t)
         val slope = slopes.sorted()[slopes.size / 2]
         val intercepts = picks.map { (t, d) -> d - slope * t }.sorted()
         val offset = intercepts[intercepts.size / 2]
-        if (intercepts.count { abs(it - offset) <= 2.5 } < 48) throw Unusable(Problem.OUTLINE)
+        // A fixed pixel tolerance rejected the same foil edge more often at higher resolutions.
+        val tolerance = (tangent.norm() * .003).coerceIn(2.5, 6.0)
+        val inliers = picks.filter { (t, d) -> abs(d - slope * t - offset) <= tolerance }
+        if (inliers.size < 48 || inliers.last().first - inliers.first().first < .55) throw Unusable(Problem.OUTLINE)
         (a + normal * offset) to (tangent + normal * slope)
     }
     return intersectAll(lines)?.takeIf { it.looksLikeCard(1.09, 10.0) } ?: throw Unusable(Problem.OUTLINE)
@@ -71,56 +80,87 @@ private fun ImageProxy.decode(): Bitmap {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: throw Unusable(Problem.CAMERA)
 }
 
-/** The proxy is closed by the caller. Warp directly from sensor pixels to avoid another full-resolution copy. */
-internal fun capture(image: ImageProxy): Shot {
-    check(OpenCVLoader.initLocal())
+/** The caller closes the proxy. The original bitmap is only retained for manual recovery. */
+internal fun capture(image: ImageProxy): CaptureResult {
     val source = image.decode()
-    val target = try {
-        val bgr = RecognitionEngine.toBgr(source)
-        val q = try {
-            CardDetector.detect(bgr)?.quad ?: throw Unusable(Problem.OUTLINE)
-        } finally {
-            bgr.release()
-        }
-        if (!q.looksLikeCard(1.1, 12.0)) throw Unusable(Problem.OUTLINE)
-        val (w, h) = q.widthHeight()
-        if (w < W || h < H) throw Unusable(Problem.RESOLUTION)
-        if (q.any { it.x < 10 || it.x > source.width - 11 || it.y < 10 || it.y > source.height - 11 }) {
-            throw Unusable(Problem.OUTLINE)
-        }
+    var retained = false
+    try {
+        val result = capture(source, image.imageInfo.rotationDegrees)
+        retained = result is OutlineCheck && result.source === source
+        return result
+    } finally {
+        if (!retained) source.recycle()
+    }
+}
+
+internal fun capture(source: Bitmap, rotationDegrees: Int): CaptureResult {
+    check(OpenCVLoader.initLocal())
+    val bgr = RecognitionEngine.toBgr(source)
+    val q = try {
+        CardDetector.detect(bgr)?.quad
+    } finally {
+        bgr.release()
+    }
+    val rotation = Matrix().apply { setRotate(rotationDegrees.toFloat()) }
+    try {
+        if (q == null) throw Unusable(Problem.OUTLINE)
+        if (!q.looksLikeCard(1.15, 16.0)) throw Unusable(Problem.PERSPECTIVE)
         val refined = source.refine(q)
-        val rotation = Matrix().apply { setRotate(image.imageInfo.rotationDegrees.toFloat()) }
         val direction = refined[3] - refined[0]
         val vector = floatArrayOf(direction.x.toFloat(), direction.y.toFloat())
         rotation.mapVectors(vector)
-        if (abs(vector[1]) < abs(vector[0])) throw Unusable(Problem.OUTLINE)
-        val upright = if (vector[1] < 0) refined.roll(2) else refined
-        val src = FloatArray(8) { i ->
-            val p = upright[i / 2]
-            (if (i % 2 == 0) p.x else p.y).toFloat()
+        if (abs(vector[1]) < abs(vector[0])) {
+            // Some camera JPEGs already have upright pixels. Show the proposed orientation
+            // for confirmation rather than silently flipping a card or discarding the shot.
+            rotation.setRotate(if (source.height >= source.width) 0f else 90f)
+            throw Unusable(Problem.ROTATION)
         }
-        val dst = floatArrayOf(0f, 0f, W.toFloat(), 0f, W.toFloat(), H.toFloat(), 0f, H.toFloat())
-        val matrix = Matrix()
-        if (!matrix.setPolyToPoly(src, 0, dst, 0, 4)) throw Unusable(Problem.OUTLINE)
-        matrix.postTranslate(PAD.toFloat(), PAD.toFloat())
-        // Require real source pixels across the entire margin, including the far corners.
-        val inverse = Matrix()
-        if (!matrix.invert(inverse)) throw Unusable(Problem.OUTLINE)
-        val right = PHOTO_W.toFloat()
-        val bottom = PHOTO_H.toFloat()
-        val bounds = floatArrayOf(0f, 0f, right, 0f, right, bottom, 0f, bottom)
-        inverse.mapPoints(bounds)
-        if (bounds.indices.any { i ->
-                val extent = if (i % 2 == 0) source.width else source.height
-                bounds[i] !in 1f..(extent - 1f)
-            }) throw Unusable(Problem.OUTLINE)
-        Bitmap.createBitmap(PHOTO_W, PHOTO_H, Bitmap.Config.ARGB_8888).also {
-            Canvas(it).drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
-        }
-    } finally {
-        source.recycle()
+        return rectifyShot(source, if (vector[1] < 0) refined.roll(2) else refined)
+    } catch (e: Unusable) {
+        if (e.reason !in listOf(Problem.OUTLINE, Problem.PERSPECTIVE, Problem.MARGIN, Problem.RESOLUTION, Problem.ROTATION)) throw e
+        // Rotate only the recovery view. A normal shot gets a single perspective warp.
+        val photo = Bitmap.createBitmap(source, 0, 0, source.width, source.height, rotation, false)
+        val bounds = android.graphics.RectF(0f, 0f, source.width.toFloat(), source.height.toFloat())
+        rotation.mapRect(bounds)
+        val corners = q?.map { point ->
+            val xy = floatArrayOf(point.x.toFloat(), point.y.toFloat())
+            rotation.mapPoints(xy)
+            Pt((xy[0] - bounds.left).toDouble(), (xy[1] - bounds.top).toDouble())
+        }?.ordered()?.takeIf { points ->
+            points.looksLikeCard() && points[3].y > points[0].y &&
+                points.all { it.x in 0.0..photo.width.toDouble() && it.y in 0.0..photo.height.toDouble() }
+        } ?: CardDetector.centerCropFallback(photo.width, photo.height)
+        return OutlineCheck(photo, corners, e.reason)
     }
+}
+
+/** Both paths require a plausible card, genuine surrounding pixels and sufficient image detail. */
+internal fun rectifyShot(source: Bitmap, corners: Quad): Shot {
+    if (!corners.looksLikeCard(1.15, 16.0)) throw Unusable(Problem.PERSPECTIVE)
+    val (w, h) = corners.widthHeight()
+    // 10 samples per nominal mm is the minimum for a preview. Flag below-target detail explicitly.
+    if (w < W / 2 || h < H / 2) throw Unusable(Problem.RESOLUTION)
+    val src = FloatArray(8) { i ->
+        val p = corners[i / 2]
+        (if (i % 2 == 0) p.x else p.y).toFloat()
+    }
+    val dst = floatArrayOf(0f, 0f, W.toFloat(), 0f, W.toFloat(), H.toFloat(), 0f, H.toFloat())
+    val matrix = Matrix()
+    if (!matrix.setPolyToPoly(src, 0, dst, 0, 4)) throw Unusable(Problem.OUTLINE)
+    matrix.postTranslate(PAD.toFloat(), PAD.toFloat())
+    val inverse = Matrix()
+    if (!matrix.invert(inverse)) throw Unusable(Problem.OUTLINE)
+    val right = PHOTO_W.toFloat()
+    val bottom = PHOTO_H.toFloat()
+    val bounds = floatArrayOf(0f, 0f, right, 0f, right, bottom, 0f, bottom)
+    inverse.mapPoints(bounds)
+    if (bounds.indices.any { i ->
+            val extent = if (i % 2 == 0) source.width else source.height
+            bounds[i] !in 1f..(extent - 1f)
+        }) throw Unusable(Problem.MARGIN)
+    val target = Bitmap.createBitmap(PHOTO_W, PHOTO_H, Bitmap.Config.ARGB_8888)
+    Canvas(target).drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
     val frame = target.frame()
     frame.quality()?.let { throw Unusable(it) }
-    return Shot(target, frame.signature())
+    return Shot(target, frame.signature(), limitedDetail = w < W || h < H)
 }

@@ -60,7 +60,11 @@ internal fun GradingScreen(onBack: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     val exit: () -> Unit = {
         if (!session.busy) {
-            if (session.front.shots.isEmpty()) onBack() else confirm = true
+            when {
+                session.outline != null -> session.retakeOutline()
+                session.front.shots.isEmpty() -> onBack()
+                else -> confirm = true
+            }
         }
     }
     BackHandler(onBack = exit)
@@ -74,7 +78,9 @@ internal fun GradingScreen(onBack: () -> Unit) {
     DetailScaffold(stringResource(R.string.grading_title), onBack = exit) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             key(session.stage, session.current.review != null) {
+                val pending = session.outline
                 when {
+                    pending != null -> OutlinePane(session, pending)
                     session.stage == Stage.QUEUED -> Saved(session)
                     session.busy && session.current.review != null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     session.stage == Stage.RESULT -> Report(session)
@@ -95,10 +101,13 @@ internal fun GradingScreen(onBack: () -> Unit) {
 internal val lights = listOf("Diffuse", "Left", "Right")
 internal val Stage.label get() = if (this == Stage.FRONT) "Front" else "Back"
 
-private fun Problem.hint() = when (this) {
+internal fun Problem.hint() = when (this) {
     Problem.CAMERA -> "Camera unavailable. Close other camera apps and try again."
-    Problem.OUTLINE -> "Keep the card upright and parallel to the phone. Leave at least 5 mm of dark mat visible on all sides."
-    Problem.RESOLUTION -> "Move closer. The card needs at least 1260 × 1760 source pixels."
+    Problem.OUTLINE -> "Couldn’t trace all four edges automatically."
+    Problem.PERSPECTIVE -> "Check the four corners. If the card looks skewed, hold the phone parallel and retake."
+    Problem.ROTATION -> "Check the orientation. Retake if the top of the card is not facing up."
+    Problem.MARGIN -> "Part of the surrounding mat is missing. Leave at least 5 mm on all sides."
+    Problem.RESOLUTION -> "The card is too small. Move closer until it fills the guide."
     Problem.GLARE -> "Too much reflection. Move the lamp farther to the side."
     Problem.DARK -> "Too dark. Add soft light."
     Problem.BLUR -> "Too little fine detail. Tap to focus and hold still."
@@ -166,6 +175,9 @@ private fun CapturePane(session: GradingSession) {
                 1 -> "Keep the card still. Shine a lamp across the surface from the left at a low angle."
                 else -> "Move the same lamp to the right. Keep the card and phone in position."
             })
+            if (session.current.shots.lastOrNull()?.limitedDetail == true) {
+                Text("Limited detail. For finer marks, undo and move closer.", style = MaterialTheme.typography.bodySmall)
+            }
             if (session.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             val problem = if (failed) Problem.CAMERA else session.problem
             if (problem != null) Text(problem.hint(), color = MaterialTheme.colorScheme.error)
@@ -205,6 +217,9 @@ private fun Report(session: GradingSession) {
                     "The lower ceiling sets the upper end (minimum 2). The range extends up to two points below it.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+        }
+        if ((session.front.shots + session.back.shots).any { it.limitedDetail }) {
+            Text("Limited detail · Some photos were below 1260 × 1760 card pixels. Retake closer for fine wear.")
         }
         Text("Glare, print lines, dents and fine scratches can be missed. Finish does not affect the score.")
         HorizontalDivider()
@@ -271,6 +286,7 @@ private fun PhotoCheck(session: GradingSession) {
     val front = session.stage == Stage.FRONT
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("${session.stage.label} · ${session.sample}", style = MaterialTheme.typography.titleLarge)
+        if (session.current.shots.any { it.limitedDetail }) Text("Limited detail · Retake closer for fine wear.")
         Image(session.current.shots[light].image.asImageBitmap(), lights[light], Modifier.weight(1f).fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             lights.forEachIndexed { index, name ->

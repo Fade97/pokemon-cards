@@ -185,7 +185,7 @@ internal class Frame(private val pixels: IntArray) {
     }
 }
 
-internal enum class Problem { CAMERA, OUTLINE, RESOLUTION, GLARE, DARK, BLUR, DIFFERENT, TURN, LIGHT, PROCESSING }
+internal enum class Problem { CAMERA, OUTLINE, PERSPECTIVE, MARGIN, ROTATION, RESOLUTION, GLARE, DARK, BLUR, DIFFERENT, TURN, LIGHT, PROCESSING }
 
 internal fun compareShots(a: DoubleArray, b: DoubleArray): Problem? {
     val ma = a.average()
