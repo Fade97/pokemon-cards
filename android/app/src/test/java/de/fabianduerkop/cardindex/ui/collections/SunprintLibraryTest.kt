@@ -9,6 +9,7 @@ import de.fabianduerkop.cardindex.data.prices.PriceHistoryCodec
 import de.fabianduerkop.cardindex.data.prices.CollectionValue
 import de.fabianduerkop.cardindex.model.PriceSource
 import de.fabianduerkop.cardindex.model.PriceVariant
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -96,6 +97,57 @@ class SunprintLibraryTest {
         assertTrue(row(0).points.isEmpty())
         assertTrue(row(20, 19).points.isEmpty())
         assertEquals(listOf(95L, 100L), row(0, 5).points.map { it.amountMinor })
+    }
+
+    private fun fanPrint(id: String, price: Long, set: String = "set", image: String? = "https://cards/$id"): LibraryRow {
+        val base = row()
+        return base.copy(
+            card = print.copy(id = id, setId = set, imageUrl = image),
+            quote = base.quote!!.copy(amountMinor = price),
+        )
+    }
+
+    @Test
+    fun fanShowsHighestPricedPrintsEvenFromOneSetWithTheMostValuableInFront() {
+        val owned = listOf(
+            fanPrint("fourth", 20, "another"), fanPrint("second", 358),
+            fanPrint("first", 2837), fanPrint("third", 273),
+        )
+        assertEquals(
+            listOf("third", "second", "first").map { "https://cards/$it/low.webp" },
+            LibraryFan(owned, "EUR", preferOwn = false).images(),
+        )
+    }
+
+    @Test
+    fun fanSkipsMissingAndFailedImagesAndShrinksWhenItRunsOutOfCards() {
+        val owned = listOf(
+            fanPrint("missing", 900, image = null), fanPrint("blank", 800, image = "  "),
+            fanPrint("broken", 700), fanPrint("a", 600), fanPrint("b", 500), fanPrint("c", 400),
+        )
+        val fan = LibraryFan(owned, "EUR", preferOwn = false)
+        val broken = "https://cards/broken/low.webp"
+        val (a, b, c) = listOf("a", "b", "c").map { "https://cards/$it/low.webp" }
+        assertEquals(listOf(c, b, a), fan.images(setOf(broken)))
+        assertEquals(listOf(c, b), fan.images(setOf(broken, a)))
+        assertEquals(listOf(c), fan.images(setOf(broken, a, b)))
+        assertTrue(fan.images(setOf(broken, a, b, c)).isEmpty())
+    }
+
+    @Test
+    fun fanUsesPreferredImageThenOtherSourceBeforeDroppingThePrint() {
+        val photo = File("copy.jpg")
+        val url = "https://cards/first/low.webp"
+        val first = fanPrint("first", 900).copy(ownPhoto = photo)
+        val own = LibraryFan(listOf(first), "EUR", preferOwn = true)
+        val catalog = LibraryFan(listOf(first), "EUR", preferOwn = false)
+        assertEquals(listOf(photo), own.images())
+        assertEquals(listOf(url), own.images(setOf(photo)))
+        assertEquals(listOf(url), catalog.images())
+        assertEquals(listOf(photo), catalog.images(setOf(url)))
+        assertTrue(catalog.images(setOf(url, photo)).isEmpty())
+        val local = first.copy(card = first.card.copy(imageUrl = null))
+        assertEquals(listOf(photo), LibraryFan(listOf(local), "EUR", preferOwn = false).images())
     }
 
     @Test

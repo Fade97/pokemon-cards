@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import de.fabianduerkop.cardindex.R
 import de.fabianduerkop.cardindex.data.prices.PriceDirection
 import de.fabianduerkop.cardindex.data.prices.PricePoint
@@ -451,10 +453,16 @@ internal fun CardFan(count: Int, modifier: Modifier = Modifier, cardWidth: Float
 
 private val FanShadow = Color(0x8836192B)
 
-/** A real card of the fan: its face, or the numbered placeholder while it loads. */
+/** Keep this decorative slot transparent until the image loads. Failed images are replaced by the caller. */
 @Composable
-internal fun FanCard(row: LibraryRow, modifier: Modifier) {
-    CardImage(card = row.card, localId = row.card.localId, printedTotal = row.total, modifier = modifier)
+internal fun FanCard(image: Any, modifier: Modifier, onError: () -> Unit) {
+    AsyncImage(
+        model = image,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.aspectRatio(CARD_ASPECT).clip(MaterialTheme.shapes.small),
+        onError = { onError() },
+    )
 }
 
 /**
