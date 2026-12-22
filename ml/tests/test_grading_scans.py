@@ -69,3 +69,18 @@ def test_stale_scan_results_are_hidden(tmp_path, monkeypatch):
     assert web.scan_calibration(reports)
     os.utime(cache, (1, 1))
     assert web.scan_calibration(reports) is None
+
+
+def test_android_profile_ships_only_aggregate_scales():
+    from grading_android import profile
+
+    rows = {str(cert): {
+        "front": {"raw": [45, 54], "reference": [45, 54]},
+        "back": {"raw": [45, 54], "reference": [44, 54.8]},
+    } for cert in range(5)}
+    result, summary = profile(rows, 42)
+    assert result == dict(format=1, revision=42, cards=5, front=1., back=pytest.approx(1.2))
+    assert summary["back"]["heldOut"] == pytest.approx(0)
+    rows["0"]["front"]["raw"] = [None, None]
+    with pytest.raises(ValueError):
+        profile(rows, 43)

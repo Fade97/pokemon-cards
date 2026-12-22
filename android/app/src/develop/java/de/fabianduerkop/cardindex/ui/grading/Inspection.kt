@@ -11,10 +11,17 @@ internal const val H = 1760
 
 internal enum class Edge { LEFT, RIGHT, TOP, BOTTOM }
 
-internal data class Borders(val left: Int, val right: Int, val top: Int, val bottom: Int) {
-    fun ratio(a: Int, b: Int) = (100.0 * a / (a + b)).roundToInt()
-    val horizontal get() = ratio(left, right)
-    val vertical get() = ratio(top, bottom)
+internal data class Borders(
+    val left: Int, val right: Int, val top: Int, val bottom: Int,
+    val horizontalScale: Double = 1.0, val verticalScale: Double = 1.0,
+) {
+    // Scale deviations from 50% before rounding. Guides and calibration uploads stay in raw pixels.
+    private fun ratio(a: Int, b: Int, scale: Double) =
+        (50 + (100.0 * a / (a + b) - 50) * scale).coerceIn(0.0, 100.0)
+    val leftPercent get() = ratio(left, right, horizontalScale)
+    val topPercent get() = ratio(top, bottom, verticalScale)
+    val horizontal get() = leftPercent.roundToInt()
+    val vertical get() = topPercent.roundToInt()
     val imbalance get() = maxOf(abs(horizontal - 50), abs(vertical - 50))
     operator fun get(edge: Edge) = when (edge) {
         Edge.LEFT -> left
@@ -23,10 +30,10 @@ internal data class Borders(val left: Int, val right: Int, val top: Int, val bot
         Edge.BOTTOM -> bottom
     }
     fun adjusted(edge: Edge, distance: Int) = when (edge) {
-        Edge.LEFT -> copy(left = distance)
-        Edge.RIGHT -> copy(right = distance)
-        Edge.TOP -> copy(top = distance)
-        Edge.BOTTOM -> copy(bottom = distance)
+        Edge.LEFT -> copy(left = distance, horizontalScale = 1.0)
+        Edge.RIGHT -> copy(right = distance, horizontalScale = 1.0)
+        Edge.TOP -> copy(top = distance, verticalScale = 1.0)
+        Edge.BOTTOM -> copy(bottom = distance, verticalScale = 1.0)
     }
 }
 
@@ -124,28 +131,50 @@ internal class Frame(private val pixels: IntArray) {
     }
 
     private fun border(edge: Edge): Int? {
-        val votes = IntArray(145)
-        // Follow the first sustained colour transition from the plain rim inwards.
+        // A foil fleck or a scratch can be the first contrast change on many scanlines.
+        // Vote for sustained transitions along the whole edge, once per line and distance.
+        val support = IntArray(96)
+        val strength = IntArray(96)
+        val locations = IntArray(96)
+        val gradient = IntArray(96)
         for (n in 10 until 90) {
-            fun sample(d: Int): Int = when (edge) {
-                Edge.LEFT -> get(d, H * n / 100)
-                Edge.RIGHT -> get(W - 1 - d, H * n / 100)
-                Edge.TOP -> get(W * n / 100, d)
-                Edge.BOTTOM -> get(W * n / 100, H - 1 - d)
+            fun sample(d: Int): Int {
+                var r = 0
+                var g = 0
+                var b = 0
+                for (offset in -3..3) {
+                    val pixel = when (edge) {
+                        Edge.LEFT -> get(d, H * n / 100 + offset)
+                        Edge.RIGHT -> get(W - 1 - d, H * n / 100 + offset)
+                        Edge.TOP -> get(W * n / 100 + offset, d)
+                        Edge.BOTTOM -> get(W * n / 100 + offset, H - 1 - d)
+                    }
+                    r += red(pixel)
+                    g += green(pixel)
+                    b += blue(pixel)
+                }
+                return ((r / 7) shl 16) or ((g / 7) shl 8) or (b / 7)
             }
-            val reference = sample(10)
-            for (d in 16..138) {
-                if (contrast(reference, sample(d + 3)) < 22 || contrast(reference, sample(d + 5)) < 18) continue
-                if (contrast(sample(d - 3), sample(d + 3)) < 17) continue
-                val peak = (d - 2..d + 4).maxBy { contrast(sample(it - 1), sample(it + 1)) }
-                for (k in peak - 2..peak + 2) votes[k]++
-                break
+            val row = IntArray(96) { sample(it) }
+            for (d in 13..93) {
+                gradient[d] = (contrast(row[d - 2], row[d + 1]) + contrast(row[d - 1], row[d])) / 2
+            }
+            for (d in 20..88) {
+                val peak = (d - 2..d + 2).maxBy { gradient[it] }
+                if (gradient[peak] < 9 || contrast(row[peak - 3], row[peak + 2]) < 10) continue
+                if (gradient[peak] <= gradient[peak - 1] || gradient[peak] < gradient[peak + 1]) continue
+                support[d]++
+                strength[d] += minOf(gradient[peak], 42)
+                locations[d] += peak
             }
         }
-        val mode = votes.indices.maxBy { votes[it] }
-        if (votes[mode] < 44) return null
-        return (mode - 3..mode + 3).filter { it in votes.indices && votes[it] >= votes[mode] * .9 }
-            .average().roundToInt()
+        val best = strength.indices.maxBy { strength[it] }
+        if (support[best] < 44) return null
+        // Prefer a continuous outer print line to a second, stronger inner frame.
+        val center = (20 until best - 5).firstOrNull {
+            support[it] >= 60 && strength[it] >= .90 * strength[best]
+        } ?: best
+        return (locations[center].toDouble() / support[center]).roundToInt()
     }
 
     fun borders(): Borders? {
@@ -156,7 +185,7 @@ internal class Frame(private val pixels: IntArray) {
     }
 }
 
-internal enum class Problem { CAMERA, OUTLINE, RESOLUTION, GLARE, DARK, BLUR, DIFFERENT, TURN, LIGHT, PROCESSING }
+internal enum class Problem { CAMERA, OUTLINE, PERSPECTIVE, MARGIN, ROTATION, RESOLUTION, GLARE, DARK, BLUR, DIFFERENT, TURN, LIGHT, PROCESSING }
 
 internal fun compareShots(a: DoubleArray, b: DoubleArray): Problem? {
     val ma = a.average()

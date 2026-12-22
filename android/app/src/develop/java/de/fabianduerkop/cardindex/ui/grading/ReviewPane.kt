@@ -44,8 +44,22 @@ internal val Verdict.label get() = when (this) {
     Verdict.SEVERE -> "Major"
 }
 internal fun Mark.location() = "${x * 100 / W}% across, ${y * 100 / H}% down"
-internal fun Borders?.summary(): String = if (this == null) "No consistent border detected"
-    else "Left / right   $horizontal / ${100 - horizontal}     ·     Top / bottom   $vertical / ${100 - vertical}"
+@Composable
+internal fun CenteringSummary(borders: Borders?) {
+    if (borders == null) {
+        Text("No consistent border detected")
+        return
+    }
+    fun share(value: Double) = "%.1f / %.1f".format(value, 100 - value)
+    Text("Left / right   ${share(borders.leftPercent)}     ·     Top / bottom   ${share(borders.topPercent)}")
+    val axes = when {
+        borders.horizontalScale != 1.0 && borders.verticalScale != 1.0 -> "both axes"
+        borders.horizontalScale != 1.0 -> "left / right"
+        borders.verticalScale != 1.0 -> "top / bottom"
+        else -> return
+    }
+    Text("TAG adjustment · $axes · experimental on phone photos", style = MaterialTheme.typography.bodySmall)
+}
 
 private val middle = Offset(W / 2f, H / 2f)
 private data class Lens(val at: Offset = middle, val zoom: Float = 1f) {
@@ -196,7 +210,7 @@ internal fun ReviewPane(session: GradingSession) {
 
             HorizontalDivider()
             Text("Centering", style = MaterialTheme.typography.titleMedium)
-            Text(review.borders.summary())
+            CenteringSummary(review.borders)
             Text("Match the cyan lines to the inner edges of the printed border. Leave borderless cards unrated.",
                 style = MaterialTheme.typography.bodySmall)
             Row(Modifier.horizontalScroll(rememberScrollState())) {

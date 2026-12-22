@@ -51,10 +51,20 @@ internal fun GradingEntry(onOpen: () -> Unit) {
 @Composable
 internal fun GradingScreen(onBack: () -> Unit) {
     val session = viewModel<GradingSession>()
+    val app = LocalContext.current.applicationContext
+    LaunchedEffect(session.sample) {
+        val store = CenteringStore(app)
+        session.offerProfile(withContext(Dispatchers.IO) { store.local() })
+        withContext(Dispatchers.IO) { store.refresh() }?.let(session::offerProfile)
+    }
     var confirm by remember { mutableStateOf(false) }
     val exit: () -> Unit = {
         if (!session.busy) {
-            if (session.front.shots.isEmpty()) onBack() else confirm = true
+            when {
+                session.outline != null -> session.retakeOutline()
+                session.front.shots.isEmpty() -> onBack()
+                else -> confirm = true
+            }
         }
     }
     BackHandler(onBack = exit)
@@ -68,7 +78,9 @@ internal fun GradingScreen(onBack: () -> Unit) {
     DetailScaffold(stringResource(R.string.grading_title), onBack = exit) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             key(session.stage, session.current.review != null) {
+                val pending = session.outline
                 when {
+                    pending != null -> OutlinePane(session, pending)
                     session.stage == Stage.QUEUED -> Saved(session)
                     session.busy && session.current.review != null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     session.stage == Stage.RESULT -> Report(session)
@@ -89,10 +101,13 @@ internal fun GradingScreen(onBack: () -> Unit) {
 internal val lights = listOf("Diffuse", "Left", "Right")
 internal val Stage.label get() = if (this == Stage.FRONT) "Front" else "Back"
 
-private fun Problem.hint() = when (this) {
+internal fun Problem.hint() = when (this) {
     Problem.CAMERA -> "Camera unavailable. Close other camera apps and try again."
-    Problem.OUTLINE -> "Keep the card upright and parallel to the phone. Leave at least 5 mm of dark mat visible on all sides."
-    Problem.RESOLUTION -> "Move closer. The card needs at least 1260 × 1760 source pixels."
+    Problem.OUTLINE -> "Couldn’t trace all four edges automatically."
+    Problem.PERSPECTIVE -> "Check the four corners. If the card looks skewed, hold the phone parallel and retake."
+    Problem.ROTATION -> "Check the orientation. Retake if the top of the card is not facing up."
+    Problem.MARGIN -> "Part of the surrounding mat is missing. Leave at least 5 mm on all sides."
+    Problem.RESOLUTION -> "The card is too small. Move closer until it fills the guide."
     Problem.GLARE -> "Too much reflection. Move the lamp farther to the side."
     Problem.DARK -> "Too dark. Add soft light."
     Problem.BLUR -> "Too little fine detail. Tap to focus and hold still."
@@ -160,6 +175,9 @@ private fun CapturePane(session: GradingSession) {
                 1 -> "Keep the card still. Shine a lamp across the surface from the left at a low angle."
                 else -> "Move the same lamp to the right. Keep the card and phone in position."
             })
+            if (session.current.shots.lastOrNull()?.limitedDetail == true) {
+                Text("Limited detail. For finer marks, undo and move closer.", style = MaterialTheme.typography.bodySmall)
+            }
             if (session.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             val problem = if (failed) Problem.CAMERA else session.problem
             if (problem != null) Text(problem.hint(), color = MaterialTheme.colorScheme.error)
@@ -170,7 +188,7 @@ private fun CapturePane(session: GradingSession) {
                 ) { Text("Review front") }
                 Button(
                     onClick = { session.shoot(controller, ContextCompat.getMainExecutor(context)) },
-                    enabled = !session.busy && !failed && info != null, modifier = Modifier.weight(1f),
+                    enabled = session.profile != null && !session.busy && !failed && info != null, modifier = Modifier.weight(1f),
                 ) { Text(if (session.busy) "Checking…" else "Take photo") }
             }
         }
@@ -193,18 +211,21 @@ private fun Report(session: GradingSession) {
             var expanded by remember { mutableStateOf(false) }
             TextButton(onClick = { expanded = !expanded }) { Text("How the range works") }
             if (expanded) Text(
-                "The widest border share on either side sets the ceiling. Up to 55% allows 10, " +
+                "The widest border share on either side, rounded to the nearest percent, sets the ceiling. Up to 55% allows 10, " +
                     "60% allows 9, 65% allows 8, 70% allows 7 and anything wider allows 6. " +
                     "Wear starts at 10 and subtracts 1 for each minor mark, 3 for visible and 6 for major. " +
                     "The lower ceiling sets the upper end (minimum 2). The range extends up to two points below it.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        if ((session.front.shots + session.back.shots).any { it.limitedDetail }) {
+            Text("Limited detail · Some photos were below 1260 × 1760 card pixels. Retake closer for fine wear.")
+        }
         Text("Glare, print lines, dents and fine scratches can be missed. Finish does not affect the score.")
         HorizontalDivider()
         for ((stage, review) in listOf(Stage.FRONT to front, Stage.BACK to back)) {
             Text(stage.label, style = MaterialTheme.typography.titleLarge)
-            Text(review.borders.summary())
+            CenteringSummary(review.borders)
             if (stage == Stage.FRONT) Text("Finish · ${review.foil.label}")
             val marks = review.marks.filter { it.verdict != Verdict.DISMISS }
             if (marks.isEmpty()) Text("No confirmed marks")
@@ -219,6 +240,9 @@ private fun Report(session: GradingSession) {
 @Composable
 private fun CalibrationOptions(session: GradingSession) {
     val context = LocalContext.current
+    session.profile?.let { profile ->
+        Text("TAG centering · ${profile.cards} cards · v${profile.revision}", style = MaterialTheme.typography.bodySmall)
+    }
     if (!BurstUpload.paired(context)) {
         Text("Calibration requires a paired Dev installation.", style = MaterialTheme.typography.bodySmall)
         return
@@ -262,6 +286,7 @@ private fun PhotoCheck(session: GradingSession) {
     val front = session.stage == Stage.FRONT
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("${session.stage.label} · ${session.sample}", style = MaterialTheme.typography.titleLarge)
+        if (session.current.shots.any { it.limitedDetail }) Text("Limited detail · Retake closer for fine wear.")
         Image(session.current.shots[light].image.asImageBitmap(), lights[light], Modifier.weight(1f).fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             lights.forEachIndexed { index, name ->

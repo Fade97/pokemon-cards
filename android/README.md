@@ -193,7 +193,14 @@ Open **Settings → Developer tools → Card grading · Beta**. Use a single bar
 dark matte surface. Keep the camera parallel and leave at least 5 mm of mat visible on each side. Take three photos per face,
 first in soft light, then with a low lamp from the left and from the right. Move the lamp, keeping
 the phone and card still. The app checks framing, resolution, clipping, detail and similarity.
-A low-resolution card, an inconsistent view or too little lighting change calls for another shot.
+If the automatic outline fails, **Check card outline** keeps the captured photo. Drag the four
+circles to the intersections of the straight outer edges, leaving the rounded corners inside,
+and select **Use photo**. Choose **Retake** if the surrounding mat is cropped. Only the rectified
+image can enter the calibration queue. The original frame stays in memory during adjustment.
+
+Aim for at least 1260 × 1760 source pixels on the card. The app allows a preliminary inspection
+down to 630 × 880 with a limited-detail warning. Move closer for fine wear. Insufficient detail,
+an inconsistent view or too little lighting change still calls for another shot.
 
 The detector refits the four outer edges and rectifies the card to 1260 × 1760. Inspection photos
 include 80 additional pixels of the actual mat on each side for checking edges and corners. Only the
